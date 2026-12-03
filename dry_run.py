@@ -1,6 +1,7 @@
 """Prepare and execute an XY-only dry run; never pass source commands to Marlin."""
 
 import math
+import secrets
 import threading
 import time
 from dataclasses import dataclass
@@ -167,7 +168,7 @@ class DryRun:
         self.stop = threading.Event()
         self.gate = threading.Condition(self.guard)
         self.paused = False
-        self.revision = 0
+        self.revision = secrets.randbits(40)
         self.xy = None
         self.started = None
         self.plan = None
