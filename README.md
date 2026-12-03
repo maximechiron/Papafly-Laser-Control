@@ -27,9 +27,11 @@ lorsque la machine est à l’arrêt.
 1. Importe un G-code ou choisis **Préparer** dans la bibliothèque du Pi.
    Papafly vérifie le parcours dans la table configurée et affiche
    l’aperçu. La durée présentée est indicative, hors accélérations.
-2. Choisis éventuellement un profil matière. Il règle l’avance des
-   segments de coupe en conservant la puissance et l’avance des trajets.
-   Le choix **Vitesse du fichier** préserve les avances du fichier.
+2. Règle séparément **Coupe** et **À vide**, ou choisis un profil matière.
+   Un champ vide conserve l’avance programmée dans le G-code pour cette
+   catégorie. Le profil peut mémoriser l’une ou les deux valeurs. Une
+   modification des avances change le fichier préparé, à retransférer.
+   Les commandes de puissance du fichier sont conservées.
 3. Machine à l’arrêt et laser physiquement hors tension, envoie le
    fichier sur la carte SD laissée dans l’Arduino. Le transfert s’exécute
    en arrière-plan, avec une progression affichée dans le navigateur.
@@ -38,7 +40,10 @@ lorsque la machine est à l’arrêt.
    le fichier sur la carte et demande à Marlin de le démarrer. Les segments
    colorés correspondent aux mouvements lus sur la carte. La lecture peut
    précéder leur exécution. Le viseur affiche la position planifiée par
-   Marlin, sans synchroniser le planificateur.
+   Marlin, sans synchroniser le planificateur. Lorsqu’une réponse tarde,
+   le tableau de bord conserve le dernier relevé et signale l’attente.
+   Pour éviter de redémarrer l’Arduino pendant la découpe, le suivi
+   n’ouvre pas automatiquement une nouvelle connexion USB.
 
 Le panneau Carte SD liste et supprime les G-codes présents à sa racine.
 Il permet aussi de récupérer l’export préparé. La bibliothèque du Pi
