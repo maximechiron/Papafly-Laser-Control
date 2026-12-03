@@ -1,5 +1,6 @@
 """Read and manage the SD card through existing Marlin commands."""
 
+from bisect import bisect_right
 import hashlib
 import re
 import secrets
@@ -100,3 +101,26 @@ def delete_file(motion, name):
     motion.command("M30 /" + name)
     if any(item["name"] == name for item in list_files(motion)):
         raise ValueError("Marlin ne confirme pas la suppression du fichier.")
+
+
+class SDTrace:
+    """Map Marlin's byte cursor to preview moves, for either SD line ending."""
+
+    def __init__(self, plan, revision):
+        self.revision = revision
+        self.preview = plan.preview
+        self.peak = plan.peak
+        self.limits = plan.limits
+        self.active = True
+        self.offsets_by_size = {}
+        for newline in (1, 2):
+            ends = []
+            offset = 0
+            for line in plan.sd_lines:
+                offset += len(line.encode("ascii")) + newline
+                ends.append(offset)
+            self.offsets_by_size[offset] = [ends[index] for index in plan.sd_move_lines]
+
+    def progress(self, offset, size):
+        ends = self.offsets_by_size.get(size)
+        return bisect_right(ends, offset) if ends is not None else None
