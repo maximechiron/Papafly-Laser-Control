@@ -7,9 +7,7 @@ MODES = {"G17", "G21", "G90", "G91", "M5"}
 WORD = re.compile(r"([A-Z])([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+))")
 
 
-def parse_job(raw):
-    lines = []
-    laser_on = False
+def read_commands(raw):
     for number, line in enumerate(raw.decode("utf-8-sig").split("\n"), 1):
         command = line.partition(";")[0].strip(" \t\r").upper()
         if not command:
@@ -25,6 +23,13 @@ def parse_job(raw):
                 raise ValueError(f"Ligne {number} : paramètre incorrect.")
             args[word[1]] = float(word[2])
             rest = rest.lstrip(" \t")[word.end():]
+        yield number, command, code, args
+
+
+def parse_job(raw):
+    lines = []
+    laser_on = False
+    for number, command, code, args in read_commands(raw):
         allowed = MOVES.get(code, "S" if code == "M3" else "")
         if code not in MOVES and code not in MODES and code != "M3":
             raise ValueError(f"Ligne {number} : {code} non pris en charge.")
