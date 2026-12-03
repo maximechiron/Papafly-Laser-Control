@@ -1,0 +1,94 @@
+"""Controlled bench motions around the X/Y minimum switches."""
+
+import re
+from time import monotonic
+
+from usb_probe import identify_connection, open_usb
+
+NUMBER = r"-?\d+(?:\.\d+)?"
+POSITION = re.compile(rf"^X:({NUMBER})\s+Y:({NUMBER})(?:\s|$)")
+DIRECTIONS = {"left": (-1, 0), "right": (1, 0), "down": (0, -1), "up": (0, 1)}
+TRAVEL_MM = 10
+
+
+class MotionRejected(ValueError):
+    pass
+
+
+class MotionTest:
+    def __init__(self):
+        self.device = None
+        self.position = None
+
+    def close(self):
+        device, self.device = self.device, None
+        self.position = None
+        if device is not None:
+            device.close()
+
+    def connect(self):
+        if self.device is None:
+            self.device = open_usb()
+            firmware = identify_connection(self.device)
+            if not (firmware.startswith("FIRMWARE_NAME:Marlin ")
+                    and "MACHINE_TYPE:MarlinLaser " in firmware
+                    and "AXIS_COUNT:2 " in firmware):
+                raise ValueError("Le firmware détecté ne correspond pas au MarlinLaser XY attendu.")
+
+    def command(self, command, timeout=15):
+        self.device.write((command + "\n").encode("ascii"))
+        deadline = monotonic() + timeout
+        replies = []
+        while monotonic() < deadline:
+            reply = self.device.readline().decode("ascii", errors="replace").strip()
+            if reply.startswith(("Error:", "echo:Unknown command", "!!")) or reply == "start":
+                raise ValueError(f"Marlin a interrompu {command} : {reply}")
+            if reply == "ok" or reply.startswith("ok "):
+                return replies
+            if reply:
+                replies.append(reply)
+        raise TimeoutError(f"Marlin n’a pas confirmé {command}.")
+
+    def check_idle(self):
+        if "Not SD printing" not in self.command("M27"):
+            raise ValueError("Marlin ne confirme pas que la carte SD est à l’arrêt.")
+
+    def read_position(self):
+        self.command("M400")
+        for reply in self.command("M114"):
+            match = POSITION.match(reply)
+            if match:
+                return [float(value) for value in match.groups()]
+        raise ValueError("Marlin n’a pas renvoyé la position X/Y.")
+
+    def home(self):
+        self.connect()
+        self.check_idle()
+        self.command("M5")
+        self.command("G28 X Y", timeout=120)
+        position = self.read_position()
+        if position != [0, 0]:
+            raise ValueError(f"L’origine rapportée par Marlin est {position}, au lieu de X0 Y0.")
+        self.position = position
+        return position
+
+    def jog(self, direction, step):
+        if self.position is None:
+            raise MotionRejected("Fais d’abord la prise d’origine USB.")
+        if not isinstance(direction, str) or direction not in DIRECTIONS or type(step) is not int or step not in (1, 5):
+            raise MotionRejected("Déplacement USB invalide.")
+        self.check_idle()
+        position = self.read_position()
+        if position != self.position:
+            raise ValueError("La position a changé hors de Papafly. Refais la prise d’origine.")
+        target = [coordinate + delta * step for coordinate, delta in zip(position, DIRECTIONS[direction])]
+        if not all(0 <= coordinate <= TRAVEL_MM for coordinate in target):
+            raise MotionRejected(f"Le test est limité à X0–{TRAVEL_MM} et Y0–{TRAVEL_MM} mm.")
+        self.command("M5")
+        self.command("G21")
+        self.command("G90")
+        self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F300")
+        self.position = self.read_position()
+        if self.position != target:
+            raise ValueError(f"Position inattendue après déplacement : {self.position}.")
+        return self.position
