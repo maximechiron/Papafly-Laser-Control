@@ -31,7 +31,7 @@ class MotionTestCases(unittest.TestCase):
     def test_homed_jog_waits_until_move_complete(self):
         self.motion.position = [0, 0]
         self.assertEqual(self.motion.jog("right", 5), [5, 0])
-        self.assertEqual(self.sent, ["M27", "M400", "M114", "M5", "G21", "G90",
+        self.assertEqual(self.sent, ["M27", "M400", "M114", "M5", "G21", "G90", "M203", "M201", "M204", "M220",
                                      "G1 X5.00 Y0.00 F300", "M400", "M114"])
 
     def test_blocks_negative_travel(self):
@@ -70,6 +70,31 @@ class MotionTestCases(unittest.TestCase):
             with self.subTest(x=x, y=y), self.assertRaises(ValueError):
                 self.motion.move_to(x, y, bounds=(1930, 1575))
         self.assertFalse(any(line.startswith("G1") for line in self.sent))
+
+    def test_requested_feed_can_exceed_old_manual_cap(self):
+        self.motion.position = [0, 0]
+        self.assertEqual(self.motion.move_to(122, 0, speed=12000), [122, 0])
+        self.assertIn("G1 X122.00 Y0.00 F6000", self.sent)
+
+    def test_reads_reported_axis_limits_and_speed_factor(self):
+        original = self.motion.command
+
+        def command(code, timeout=15):
+            table = {"M203": ["echo:  M203 X50.00 Y70.00"], "M220": ["FR:50%"]}
+            return table[code] if code in table else original(code, timeout)
+
+        self.motion.command = command
+        self.motion.position = [0, 0]
+        self.assertEqual(self.motion.move_to(122, 0, speed=12000), [122, 0])
+        self.assertIn("G1 X122.00 Y0.00 F6000", self.sent)
+
+    def test_estimates_profile_using_marlin_configuration(self):
+        from usb_motion import MoveEstimate
+
+        track = MoveEstimate.between([0, 0], [100, 0], 200, [80, 90], [500, 500], 200)
+        self.assertEqual(track.speed, 80)
+        self.assertAlmostEqual(track.ramp, .4)
+        self.assertAlmostEqual(track.duration, 1.65)
 
 class SerialReplyTests(unittest.TestCase):
     def test_waits_until_a_split_acknowledgement_is_complete(self):
