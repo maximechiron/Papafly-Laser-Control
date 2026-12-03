@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from jobs import parse_job
+from dry_run import DryRun, prepare
 from usb_probe import identify_usb
 from usb_motion import MotionRejected, MotionTest
 
@@ -91,6 +92,8 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.machine.lock:
                 snapshot = self.server.machine.snapshot()
             self.respond(200, snapshot)
+        elif self.path == "/api/dry-status":
+            self.respond(200, self.server.dry_run.status())
         else:
             self.respond(404, {"error": "Page introuvable."})
 
@@ -115,6 +118,22 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Termine la découpe en cours avant de charger un fichier.")
                     machine.filename, machine.lines = filename, job
                     machine.elapsed, machine.mode = 0, "idle"
+            elif self.path == "/api/dry-file":
+                dimensions = [int(self.headers.get(name, "0"))
+                              for name in ("X-Width", "X-Height", "X-Speed")]
+                filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
+                self.server.dry_run.load(prepare(data, *dimensions), filename)
+                self.respond(200, self.server.dry_run.status())
+                return
+            elif self.path == "/api/dry-action":
+                if data == b"start-with-laser-power-off":
+                    self.server.dry_run.start(self.server.motion, self.server.usb_lock)
+                elif data == b"cancel":
+                    self.server.dry_run.cancel()
+                else:
+                    raise ValueError("Commande d’essai invalide.")
+                self.respond(200, self.server.dry_run.status())
+                return
             elif self.path == "/api/usb":
                 if data != b"confirm-idle":
                     raise ValueError("Confirme que la machine est à l’arrêt.")
@@ -135,12 +154,12 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     action = command.get("action")
                     if action == "home" and command.get("confirm") is True:
-                        position = motion.home()
+                        position = motion.home(command.get("homeX", 2400), command.get("homeY", 2400))
                     elif action == "disconnect":
                         motion.close()
                         position = None
                     else:
-                        position = motion.jog(action, command.get("step"))
+                        position = motion.jog(action, command.get("step"), command.get("feed", 300))
                 except MotionRejected:
                     raise
                 except (ValueError, OSError):
@@ -176,5 +195,6 @@ if __name__ == "__main__":
         server.machine = Simulator()
         server.usb_lock = threading.Lock()
         server.motion = MotionTest()
+        server.dry_run = DryRun()
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
         server.serve_forever()
