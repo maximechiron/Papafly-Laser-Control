@@ -4,6 +4,7 @@ from bisect import bisect_right
 import hashlib
 import re
 import secrets
+import threading
 
 ENTRY = re.compile(r"([A-Z0-9_~-]{1,8}\.(?:GCO|GCODE|G))\s+(\d+)", re.IGNORECASE)
 
@@ -37,7 +38,7 @@ def numbered(number, command):
     return record
 
 
-def upload_file(motion, lines, first=None):
+def upload_file(motion, lines, first=None, on_progress=None):
     """Write a numbered text program with the laser power physically isolated."""
     name, data = prepared_file(lines)
     first = first if first is not None else 100000 + secrets.randbelow(900000000)
@@ -51,8 +52,10 @@ def upload_file(motion, lines, first=None):
     try:
         # Wait for each acknowledgement. If Marlin resets, the large sequence
         # number cannot match the fresh session's next expected line.
-        for packet in packets:
+        for index, packet in enumerate(packets, 1):
             motion.command(packet)
+            if on_progress is not None:
+                on_progress(index)
         if "Done saving file." not in motion.command("M29"):
             raise ValueError("La fermeture du fichier sur la carte SD n’a pas été confirmée.")
     except (ValueError, OSError):
@@ -124,3 +127,51 @@ class SDTrace:
     def progress(self, offset, size):
         ends = self.offsets_by_size.get(size)
         return bisect_right(ends, offset) if ends is not None else None
+
+
+class SDTransfer:
+    """An SD write outlives the initiating browser request."""
+
+    def __init__(self):
+        self.guard = threading.Lock()
+        self.snapshot = {"state": "idle"}
+
+    def status(self):
+        with self.guard:
+            return dict(self.snapshot)
+
+    def start(self, server, revision, lines):
+        if not server.usb_lock.acquire(blocking=False):
+            raise ValueError("Une commande USB est déjà en cours.")
+        with self.guard:
+            self.snapshot = {"state": "writing", "revision": revision, "total": len(lines), "written": 0}
+        try:
+            threading.Thread(target=self.write, args=(server, lines), daemon=True).start()
+        except RuntimeError as error:
+            with self.guard:
+                self.snapshot.update(state="error", error="Le transfert n’a pas pu démarrer.")
+            server.usb_lock.release()
+            raise ValueError("Le transfert n’a pas pu démarrer.") from error
+        return self.status()
+
+    def write(self, server, lines):
+        try:
+            server.motion.connect()
+            name = upload_file(server.motion, lines, on_progress=self.progress)
+            server.sd_monitor = True
+            server.sd_checked = 0.
+            with self.guard:
+                self.snapshot.update(state="done", name=name)
+        except (ValueError, OSError) as error:
+            try:
+                server.motion.close()
+            finally:
+                server.sd_monitor = False
+                with self.guard:
+                    self.snapshot.update(state="error", error=str(error))
+        finally:
+            server.usb_lock.release()
+
+    def progress(self, written):
+        with self.guard:
+            self.snapshot["written"] = written
