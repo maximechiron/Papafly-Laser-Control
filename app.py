@@ -1,6 +1,7 @@
 """Local web simulator for the Papafly controller."""
 
 import base64
+import gzip
 import hashlib
 import hmac
 import json
@@ -10,11 +11,12 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from jobs import parse_job
 from dry_run import DryRun, prepare
-from sd_job import SDTrace, delete_file, list_files, start_file, upload_file
+from sd_job import SDTrace, SDTransfer, delete_file, list_files, start_file
+from workspace import Workspace
 from usb_probe import identify_usb
 from usb_motion import POSITION, MotionRejected, MotionTest
 
@@ -71,6 +73,12 @@ class Handler(BaseHTTPRequestHandler):
         if code == 401:
             self.send_header("WWW-Authenticate", 'Basic realm="Papafly"')
         self.send_header("Content-Type", content_type)
+        accepted = self.headers.get("Accept-Encoding", "")
+        if content_type == "application/json" and len(data) >= 1024:
+            self.send_header("Vary", "Accept-Encoding")
+            if re.search(r"(?:^|,)\s*gzip\s*(?:,|$)", accepted, re.IGNORECASE):
+                data = gzip.compress(data, compresslevel=3, mtime=0)
+                self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -93,6 +101,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/settings":
+            self.respond(200, self.server.workspace.settings())
+        elif self.path == "/api/library":
+            self.respond(200, {"files": self.server.workspace.files()})
+        elif self.path.startswith("/api/library-file/"):
+            identifier = self.path.rsplit("/", 1)[-1]
+            try:
+                name, data = self.server.workspace.get(identifier)
+            except ValueError as error:
+                self.respond(404, {"error": str(error)})
+                return
+            self.respond(200, data, "application/octet-stream",
+                         {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe="")})
+        elif self.path == "/api/transfer":
+            snapshot = self.server.transfer.status()
+            snapshot["position"] = self.server.motion.position
+            self.respond(200, snapshot)
         elif self.path == "/api/status":
             with self.server.machine.lock:
                 snapshot = self.server.machine.snapshot()
@@ -195,14 +220,44 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Termine la découpe en cours avant de charger un fichier.")
                     machine.filename, machine.lines = filename, job
                     machine.elapsed, machine.mode = 0, "idle"
-            elif self.path == "/api/dry-file":
+            elif self.path == "/api/settings":
+                self.respond(200, self.server.workspace.save_settings(json.loads(data)))
+                return
+            elif self.path == "/api/library-delete":
+                self.server.workspace.delete(data.decode("ascii"))
+                self.respond(200, {"files": self.server.workspace.files()})
+                return
+            elif self.path in {"/api/dry-file", "/api/library-open"}:
                 dimensions = [int(self.headers.get(name, "0"))
                               for name in ("X-Width", "X-Height", "X-Speed")]
-                filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
                 selected_feed = self.headers.get("X-Cut-Speed")
                 cut_speed = int(selected_feed) if selected_feed else None
-                self.server.dry_run.load(prepare(data, *dimensions, cut_speed=cut_speed), filename)
+                if self.path == "/api/library-open":
+                    source_id = data.decode("ascii")
+                    filename, source = self.server.workspace.get(source_id)
+                else:
+                    source = data
+                    filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
+                plan = prepare(source, *dimensions, cut_speed=cut_speed)
+                if self.path == "/api/dry-file":
+                    entry = self.server.workspace.add(filename, source)
+                    source_id, filename = entry["id"], entry["name"]
+                self.server.dry_run.load(plan, filename, source_id)
                 self.respond(200, self.server.dry_run.status())
+                return
+            elif self.path == "/api/sd-upload":
+                command = json.loads(data)
+                if not isinstance(command, dict) or command.get("confirm") is not True:
+                    raise ValueError("Le transfert doit être confirmé avec le laser hors tension.")
+                dry = self.server.dry_run
+                with dry.guard:
+                    revision = command.get("revision")
+                    if type(revision) is not int or revision != dry.revision:
+                        raise ValueError("Le fichier a changé. Recharge-le avant le transfert.")
+                    if dry.plan is None or dry.plan.sd_lines is None:
+                        raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
+                    sd_lines = list(dry.plan.sd_lines)
+                self.respond(202, self.server.transfer.start(self.server, revision, sd_lines))
                 return
             elif self.path == "/api/dry-action":
                 if data == b"start-with-laser-power-off":
@@ -215,13 +270,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Commande d’essai invalide.")
                 self.respond(200, self.server.dry_run.status())
                 return
-            elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start", "/api/sd-upload"}:
+            elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start"}:
                 if not self.server.usb_lock.acquire(blocking=False):
                     self.respond(409, {"error": "Une commande USB est déjà en cours."})
                     return
                 try:
                     motion = self.server.motion
-                    if motion.device is None and self.path != "/api/sd-upload":
+                    if motion.device is None:
                         raise ValueError("Connecte d’abord Marlin avec le bouton Suivi SD ou Origine USB.")
                     if self.path == "/api/sd-files":
                         motion.check_idle()
@@ -240,19 +295,10 @@ class Handler(BaseHTTPRequestHandler):
                             if dry.plan is None or dry.plan.sd_lines is None:
                                 raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
                             sd_lines = list(dry.plan.sd_lines)
-                            trace = SDTrace(dry.plan, dry.revision) if self.path == "/api/sd-start" else None
-                        if self.path == "/api/sd-upload":
-                            try:
-                                motion.connect()
-                                name = upload_file(motion, sd_lines)
-                            except (OSError, ValueError):
-                                motion.close()
-                                self.server.sd_monitor = False
-                                raise
-                        else:
-                            name = start_file(motion, sd_lines)
-                            self.server.sd_trace = trace
-                            self.server.sd_status_cache = {"state": "starting"}
+                            trace = SDTrace(dry.plan, dry.revision)
+                        name = start_file(motion, sd_lines)
+                        self.server.sd_trace = trace
+                        self.server.sd_status_cache = {"state": "starting"}
                         self.server.sd_monitor = True
                         self.server.sd_checked = 0.
                         result = {"name": name}
@@ -335,6 +381,9 @@ if __name__ == "__main__":
     with ThreadingHTTPServer((address, port), Handler) as server:
         server.authorization = b"Basic " + base64.b64encode(f"papafly:{password}".encode())
         server.machine = Simulator()
+        workspace_path = Path(os.environ.get("PAPAFLY_DATA", Path.home() / ".local/share/papafly"))
+        server.workspace = Workspace(workspace_path / "workspace.sqlite")
+        server.transfer = SDTransfer()
         server.usb_lock = threading.Lock()
         server.motion = MotionTest()
         server.dry_run = DryRun()
