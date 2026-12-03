@@ -21,7 +21,7 @@ def read_identification(device, timeout=5):
     raise TimeoutError("Aucune identification Marlin complète reçue à 250 000 bauds.")
 
 
-def identify_usb():
+def open_usb():
     try:
         import serial
     except ImportError as error:
@@ -34,13 +34,24 @@ def identify_usb():
         raise ValueError("Plusieurs ports USB série détectés. Débranche les autres appareils série.")
 
     try:
-        with serial.Serial(str(ports[0]), 250000, timeout=.2, write_timeout=1, exclusive=True) as device:
-            # Opening the serial port can reset the Mega.
-            sleep(3)
-            device.reset_input_buffer()
-            device.write(b"M115\n")
-            identification = read_identification(device)
+        device = serial.Serial(str(ports[0]), 250000, timeout=.2, write_timeout=1, exclusive=True)
     except serial.SerialException as error:
         raise ValueError(f"Impossible d’utiliser {ports[0]} : {error}") from error
+    try:
+        # Opening the serial port can reset the Mega.
+        sleep(3)
+        device.reset_input_buffer()
+        return device
+    except OSError:
+        device.close()
+        raise
 
-    return {"port": str(ports[0]), "firmware": identification}
+
+def identify_connection(device):
+    device.write(b"M115\n")
+    return read_identification(device)
+
+
+def identify_usb():
+    with open_usb() as device:
+        return {"port": device.port, "firmware": identify_connection(device)}
