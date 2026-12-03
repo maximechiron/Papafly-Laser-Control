@@ -230,12 +230,12 @@ class DryRun:
             if self.plan is None or self.state in {"running", "paused"}:
                 raise ValueError("Charge un fichier, puis termine tout essai en cours.")
             if motion.position != [0, 0]:
-                raise ValueError("Refais la prise d’origine USB avant de lancer le fichier.")
+                raise ValueError("Relance Home auto avant de lancer le fichier.")
             if not usb_lock.acquire(blocking=False):
                 raise ValueError("Le port USB est occupé.")
             if motion.position != [0, 0]:
                 usb_lock.release()
-                raise ValueError("Refais la prise d’origine USB avant de lancer le fichier.")
+                raise ValueError("Relance Home auto avant de lancer le fichier.")
             self.state, self.progress, self.error = "running", 0, ""
             self.stop.clear()
             self.paused = False
@@ -253,7 +253,7 @@ class DryRun:
         state, failure = "done", ""
         try:
             if motion.position != [0, 0]:
-                raise ValueError("Refais la prise d’origine USB avant de lancer le fichier.")
+                raise ValueError("Relance Home auto avant de lancer le fichier.")
             motion.check_idle()
             if motion.read_position() != [0, 0]:
                 raise ValueError("Marlin ne se trouve plus à l’origine.")
