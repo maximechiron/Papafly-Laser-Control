@@ -8,7 +8,7 @@
 :root{color-scheme:dark;--base:#0d1416;--surface:#141e20;--raised:#1a2829;--line:#344443;--text:#eef2e8;--muted:#a6b8ad;--green:#a9e3b2;--green-dark:#162c21;--gold:#ffcb83;--danger:#ffaea3;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font:15px system-ui,sans-serif;background:var(--base);color:var(--text)}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a,input,select,summary{outline-offset:3px}a{color:inherit}h1,h2,p{margin:0}p{line-height:1.55}.muted{color:var(--muted)}small{font-size:.77rem}button,select,input[type=number],.button{background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px 12px}.button{display:inline-flex;align-items:center;text-decoration:none}.button[hidden]{display:none}button:enabled,.button,summary{cursor:pointer}button:disabled{opacity:.42}button:hover:enabled,.button:hover{border-color:var(--green)}button.primary,.button.primary{color:#102518;background:var(--green);border-color:var(--green);font-weight:750}.danger{color:var(--danger)}.error{color:var(--danger);min-height:1.25em;overflow-wrap:anywhere}input[type=number]{width:100%;font-family:var(--mono)}input[type=file]{width:100%;min-width:0;color:var(--muted)}input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;margin-right:8px;cursor:pointer}
 .shell{max-width:1540px;margin:auto;padding:0 24px 24px}.header{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);margin-bottom:20px}.brand{display:flex;align-items:center;gap:13px}.brandmark{width:38px;height:38px;display:grid;place-items:center;background:var(--green);color:#14291c;border-radius:10px;font:800 22px var(--mono)}.brand h1{font-size:1.33rem;letter-spacing:-.04em}.brand small{color:var(--muted)}.chip{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:100px;padding:7px 12px;color:var(--muted);font:12px var(--mono);white-space:nowrap}.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:#697c74}.chip[data-live="true"]::before{background:var(--green)}.dashboard{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(310px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:16px;min-width:0}.panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.panel h2{font-size:1.06rem;letter-spacing:-.015em}.visual{padding:0;overflow:hidden}.visual .panel-header{padding:14px 16px;margin:0}.controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}.controls button{min-height:32px;padding:4px 9px}.map{position:relative;background:#101918;touch-action:none}.map canvas{display:block;width:100%;height:clamp(290px,49vh,580px);cursor:grab}.map canvas:active{cursor:grabbing}.empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:35px;color:var(--muted);background:#101918aa}.empty[hidden]{display:none}.empty strong{font-size:1.18rem;color:var(--text);margin-bottom:6px}.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem}.legend label{display:flex;align-items:center;gap:5px}.legend .keys{display:flex;gap:13px;flex-wrap:wrap}.swatch{display:inline-block;width:11px;height:3px;background:var(--gold);vertical-align:middle;margin-right:4px}.swatch.travel{background:#668d86}.swatch.done{background:var(--green)}
-.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.telemetry div{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}.telemetry small{display:block;color:var(--muted);margin-bottom:4px}.telemetry strong{font:600 clamp(.76rem,1.6vw,1.15rem) var(--mono);overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.fields label{display:grid;gap:4px;color:var(--muted);font-size:.76rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.actions button{flex:0 1 auto}.status{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:.82rem}.status strong{color:var(--text);font:600 .85rem var(--mono);overflow-wrap:anywhere}progress{width:100%;height:9px;accent-color:var(--green)}.callout{border-left:2px solid var(--gold);padding:6px 9px;background:#ffcb8310;color:var(--gold);font-size:.78rem;margin-bottom:11px}.pad{display:grid;grid-template-columns:repeat(3,44px);gap:5px}.pad button{padding:0;font:700 19px var(--mono)}.motion-row{display:flex;gap:14px;align-items:center}.motion-row .status{margin-top:0}.nested{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.compact{font-size:.82rem;color:var(--muted)}summary{font-weight:650;color:var(--text)}details[open] summary{margin-bottom:10px}.simulation{margin-top:16px}.simulation .stack{grid-template-columns:1fr 1fr}.connection-result{overflow-wrap:anywhere}footer{margin-top:16px;color:var(--muted);font-size:.76rem}
+.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.telemetry div{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}.telemetry small{display:block;color:var(--muted);margin-bottom:4px}.telemetry strong{font:600 clamp(.76rem,1.6vw,1.15rem) var(--mono);overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.fields input[type=text],.fields select{width:100%;min-width:0;background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px}.fields label{display:grid;gap:4px;color:var(--muted);font-size:.76rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.actions button{flex:0 1 auto}.status{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:.82rem}.status strong{color:var(--text);font:600 .85rem var(--mono);overflow-wrap:anywhere}progress{width:100%;height:9px;accent-color:var(--green)}.callout{border-left:2px solid var(--gold);padding:6px 9px;background:#ffcb8310;color:var(--gold);font-size:.78rem;margin-bottom:11px}.pad{display:grid;grid-template-columns:repeat(3,44px);gap:5px}.pad button{padding:0;font:700 19px var(--mono)}.motion-row{display:flex;gap:14px;align-items:center}.motion-row .status{margin-top:0}.nested{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.compact{font-size:.82rem;color:var(--muted)}summary{font-weight:650;color:var(--text)}details[open] summary{margin-bottom:10px}.simulation{margin-top:16px}.simulation .stack{grid-template-columns:1fr 1fr}.connection-result{overflow-wrap:anywhere}footer{margin-top:16px;color:var(--muted);font-size:.76rem}
 @media(max-width:900px){.shell{padding:0 12px 18px}.dashboard{grid-template-columns:1fr}.map canvas{height:clamp(260px,43vh,430px)}.header{min-height:62px;margin-bottom:12px}}@media(max-width:480px){.panel{padding:12px}.visual{padding:0}.chip{padding:5px 8px;font-size:10px}.brand small{display:none}.brand h1{font-size:1.12rem}.simulation .stack{grid-template-columns:1fr}.visual .panel-header{padding:9px 10px}.visual h2{font-size:.92rem}}
 </style>
 </head>
@@ -24,23 +24,23 @@
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
       <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Ajuster</button>
     </div></div>
-    <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>Le parcours s’affiche après la vérification.</span></div></div>
+    <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>La vérification commence à la sélection du fichier.</span></div></div>
     <div class="legend"><div class="keys">
       <label><input id="show-travel" type="checkbox" checked><span><i class="swatch travel"></i>Trajets</span></label>
       <label><input id="show-cut" type="checkbox" checked><span><i class="swatch"></i>Coupe prévue</span></label>
-      <span><i class="swatch done"></i>Parcouru en essai</span>
     </div><span id="bounds">mm</span></div>
   </section>
   <section class="telemetry" aria-label="Mesures machine">
     <div><small>X mesuré par Marlin</small><strong id="actual-x">—</strong></div>
     <div><small>Y mesuré par Marlin</small><strong id="actual-y">—</strong></div>
-    <div><small>Segments terminés</small><strong id="segment-count">—</strong></div>
+    <div><small>Segments du fichier</small><strong id="segment-count">—</strong></div>
   </section>
   <section class="panel">
     <div class="panel-header"><h2>Carte SD · découpe</h2><span class="chip" id="sd-state">Suivi inactif</span></div>
-    <p class="compact">Après un essai terminé, copie le G-code exporté sur la carte SD de l’Arduino. Lance la découpe depuis l’écran de la machine. Connecte le suivi avant le départ.</p>
-    <div class="actions"><a class="button primary" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code SD</a><button id="sd-link">Activer le suivi SD</button></div>
+    <p class="compact">Télécharge le fichier préparé, puis copie-le à la racine de la carte SD de l’Arduino. Après avoir réinséré la carte, fais l’origine USB et lance la découpe depuis Papafly.</p>
+    <div class="actions"><a class="button" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code préparé</a><button id="sd-link">Connecter le suivi SD</button><button id="sd-list">Afficher les fichiers</button></div>
     <div class="status"><progress id="sd-progress" max="100" value="0" aria-label="Lecture de la carte SD"></progress><p id="sd-info">Le suivi affiche la lecture du fichier par Marlin.</p></div>
+    <div id="sd-directory" class="status" aria-label="Fichiers à la racine de la carte"></div>
   </section>
 </div>
 <aside class="stack">
@@ -50,20 +50,20 @@
     <div class="fields">
       <label>Zone X (mm)<input id="dry-width" type="number" min="1" max="2500" value="150"></label>
       <label>Zone Y (mm)<input id="dry-height" type="number" min="1" max="1700" value="150"></label>
-      <label>Avance maxi (mm/min)<input id="dry-speed" type="number" min="60" max="2400" value="600"></label>
+      <label>Matière<select id="material" aria-label="Profil matière"></select></label>
     </div>
-    <button id="dry-prepare">Vérifier et afficher</button>
     <p class="error" id="dry-error" role="status"></p>
-    <div class="nested">
-      <div class="panel-header"><h2>Essai sur la machine</h2></div>
-      <p class="callout">Alimentation laser physiquement coupée. Dégage la zone et fais l’origine USB avant de lancer.</p>
-      <div class="actions">
-        <button id="dry-start" class="primary" disabled>Lancer l’essai</button>
-        <button id="dry-pause" disabled>Pause</button>
-        <button id="dry-stop" class="danger" disabled>Arrêter</button>
+    <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong></div>
+    <div class="actions"><button id="dry-start" class="primary" disabled>Lancer la découpe SD</button></div>
+    <details class="nested">
+      <summary>Gérer les profils matière</summary>
+      <div class="fields">
+        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
+        <label>Avance de coupe (mm/min)<input id="material-feed" type="number" min="60" max="6000"></label>
       </div>
-      <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><progress id="dry-progress" max="100" value="0" aria-label="Progression de l’essai"></progress></div>
-    </div>
+      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
+      <p class="error" id="material-message" role="status"></p>
+    </details>
   </section>
   <section class="panel">
     <div class="panel-header"><h2>Déplacements USB</h2><select id="usb-step" aria-label="Pas USB"><option value="1">1 mm</option><option value="5">5 mm</option></select></div>
@@ -86,17 +86,6 @@
   </section>
 </aside>
 </main>
-<details class="panel simulation">
-  <summary>Simulation hors machine</summary>
-  <div class="stack">
-    <div><p id="position">X 0 mm · Y 0 mm</p><label for="step">Pas</label> <select id="step"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10" selected>10 mm</option><option value="50">50 mm</option></select>
-      <div class="pad"><span></span><button data-action="up" aria-label="Simulation Y positif">↑</button><span></span><button data-action="left" aria-label="Simulation X négatif">←</button><button data-action="home" aria-label="Origine simulée">⌂</button><button data-action="right" aria-label="Simulation X positif">→</button><span></span><button data-action="down" aria-label="Simulation Y négatif">↓</button></div>
-    </div>
-    <div><input type="file" id="file" accept=".gcode,.gco,.g,.nc" aria-label="G-code pour la simulation"><button id="upload">Charger dans le simulateur</button><p id="job" class="muted">Aucun fichier chargé</p><p id="state">Prêt</p><progress id="progress" max="100" value="0" aria-label="Progression simulée"></progress>
-      <div class="actions"><button data-action="start" disabled>Lancer</button><button data-action="pause" disabled>Pause</button><button data-action="resume" disabled>Reprendre</button><button data-action="cancel" disabled>Annuler</button></div><p id="message" class="error" role="status"></p>
-    </div>
-  </div>
-</details>
 <footer>MarlinLaser · liaison USB série</footer>
 </div>
 <script>
@@ -178,13 +167,15 @@ function setConnection(connected){
   $('link-state').dataset.live=String(connected);
   $('link-state').textContent=connected?'Marlin connecté':'USB à connecter';
 }
-function activeDry(){return ['running','paused'].includes(dryState.state)}
+function activeDry(){return starting}
 function sdBusy(){return ['reading','unknown'].includes(sdState)}
 function updateMotion(){
   document.querySelectorAll('[data-motion]').forEach(button=>{
     button.disabled=busy||activeDry()||sdBusy()||(!usbPosition&&!['home','disconnect'].includes(button.dataset.motion));
   });
   $('usb-test').disabled=activeDry()||sdBusy();
+  $('sd-list').disabled=activeDry()||sdBusy();
+  updateLaunch();
 }
 async function showDry(state, forceFit=false) {
   const previous=dryState;
@@ -195,42 +186,91 @@ async function showDry(state, forceFit=false) {
   }
   $('empty').hidden=plan.length>0;
   $('bounds').textContent=state.peak?state.peak.map(n=>n.toFixed(1)).join(' × ')+' mm depuis X0 Y0':'mm';
-  $('segment-count').textContent=state.total?state.progress+' / '+state.total:'—';
-  $('dry-progress').value=state.total?100*state.progress/state.total:0;
-  const labels={idle:'Aucun parcours vérifié',ready:'Parcours vérifié',running:'Essai en cours',paused:'En pause',done:'Essai terminé',cancelled:'Essai arrêté',error:'Essai interrompu'};
-  $('dry-status').textContent=(state.stopping?'Arrêt demandé':labels[state.state])+(state.filename?' · '+state.filename:'');
-  $('dry-start').disabled=starting||!verified||state.state!=='ready'||sdBusy();
-  $('dry-stop').disabled=!activeDry()||state.stopping;
-  $('dry-pause').disabled=!activeDry()||state.stopping;
-  $('dry-pause').textContent=state.state==='paused'?'Reprendre':'Pause';
-  $('dry-prepare').disabled=activeDry();
-  $('sd-download').hidden=!state.can_download;
-  if(state.error)$('dry-error').textContent=state.error;
-  if(state.xy&&(activeDry()||state.progress!==previous.progress||state.state!==previous.state))setActual(state.xy);
-  updateMotion();
-  if(forceFit)fit();else if(previous.progress!==state.progress||JSON.stringify(previous.xy)!==JSON.stringify(state.xy))draw();
+  $('segment-count').textContent=state.total?String(state.total):'—';
+  $('dry-status').textContent=state.filename?(state.can_download?'Validé · ':'Incompatible pour la découpe · ')+state.filename:'Aucun parcours vérifié';
+  updateLaunch();
+  if(forceFit)fit();else if(previous.progress!==state.progress)draw();
 }
-async function postDry(path,body,headers){
-  $('dry-error').textContent='';
-  try{const state=await request(path,body,headers);if(path==='/api/dry-file')verified=true;await showDry(state);}
-  catch(error){$('dry-error').textContent=error.message;}
+function updateLaunch(){
+  $('dry-start').disabled=starting||busy||!verified||!dryState.can_download||sdBusy()||!usbPosition;
+  $('sd-download').hidden=!verified||!dryState.can_download;
+  if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
 }
-for(const id of ['dry-file','dry-width','dry-height','dry-speed']){
-  $(id).addEventListener('change',()=>{verified=false;$('dry-start').disabled=true;});
+let pendingVerification = false, changeNumber = 0;
+async function verifySelected(){
+  const requested = ++changeNumber;
+  verified=false;updateLaunch();
+  if(pendingVerification)return;
+  pendingVerification=true;
+  let handled=requested;
+  try {
+    do {
+      handled=changeNumber;
+      const file=$('dry-file').files[0];
+      if(!file)break;
+      $('dry-error').textContent='';
+      $('dry-status').textContent='Vérification en cours…';
+      const profile=materials.find(p=>p.name===$('material').value);
+      const headers={'X-Filename':encodeURIComponent(file.name),'X-Width':$('dry-width').value,'X-Height':$('dry-height').value,'X-Speed':'600'};
+      if(profile)headers['X-Cut-Speed']=String(profile.feed);
+      try {
+        const state=await request('/api/dry-file',file,headers);
+        if(handled===changeNumber){verified=true;await showDry(state);}
+      } catch(error) {
+        if(handled===changeNumber){plan=[];seen=-1;$('empty').hidden=false;draw();$('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';}
+      }
+    } while(handled!==changeNumber);
+  } finally {pendingVerification=false;updateLaunch();}
 }
-$('dry-prepare').onclick=()=>{
-  const file=$('dry-file').files[0];
-  if(!file){$('dry-error').textContent='Sélectionne un fichier G-code.';return;}
-  verified=false;$('dry-start').disabled=true;
-  postDry('/api/dry-file',file,{'X-Filename':encodeURIComponent(file.name),'X-Width':$('dry-width').value,'X-Height':$('dry-height').value,'X-Speed':$('dry-speed').value});
+for(const id of ['dry-file','dry-width','dry-height','material']){
+  $(id).addEventListener('change',verifySelected);
+}
+let materials=[];
+try{const saved=JSON.parse(localStorage.getItem('papafly:materials')||'[]');if(Array.isArray(saved))materials=saved;}catch(error){}
+let editing=null;
+function refreshMaterials(selected=''){
+  $('material').replaceChildren(new Option('Vitesse du fichier',''));
+  for(const entry of materials)$('material').add(new Option(entry.name+' · '+entry.feed+' mm/min',entry.name));
+  $('material').value=selected;
+}
+function editMaterial(name){
+  const entry=materials.find(p=>p.name===name);
+  editing=entry?entry.name:null;
+  $('material-name').value=entry?.name||'';
+  $('material-feed').value=entry?.feed||'';
+  $('material-delete').disabled=!entry;
+}
+function writeMaterials(){
+  try{localStorage.setItem('papafly:materials',JSON.stringify(materials));$('material-message').textContent='';}
+  catch(error){$('material-message').textContent='Le navigateur ne permet pas de conserver ces profils.';}
+}
+refreshMaterials();editMaterial('');
+$('material').addEventListener('change',()=>editMaterial($('material').value));
+$('material-new').onclick=()=>{editMaterial('');$('material-name').focus();};
+$('material-save').onclick=()=>{
+  const name=$('material-name').value.trim(), feed=Number($('material-feed').value);
+  if(!name||!Number.isInteger(feed)||feed<60||feed>6000){$('material-message').textContent='Renseigne un nom et une avance entre 60 et 6000 mm/min.';return;}
+  if(materials.some(p=>p.name===name&&p.name!==editing)){$('material-message').textContent='Ce nom de profil existe déjà.';return;}
+  materials=materials.filter(p=>p.name!==editing);
+  materials.push({name,feed});writeMaterials();refreshMaterials(name);editMaterial(name);verifySelected();
+};
+$('material-delete').onclick=()=>{
+  if(!editing||!confirm('Supprimer ce profil matière ?'))return;
+  materials=materials.filter(p=>p.name!==editing);writeMaterials();refreshMaterials();editMaterial('');verifySelected();
 };
 $('dry-start').onclick=async()=>{
-  if(starting||!verified||!confirm('Confirme que l’alimentation laser est physiquement coupée et que toute la zone de test est dégagée.'))return;
-  starting=true;$('dry-start').disabled=true;usbPosition=null;updateMotion();
-  await postDry('/api/dry-action','start-with-laser-power-off');starting=false;
+  if(starting||!verified||!dryState.can_download||!usbPosition||
+     !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la carte SD contient le fichier préparé.'))return;
+  starting=true;updateMotion();updateLaunch();
+  try{
+    const data=await request('/api/sd-start',JSON.stringify({revision:dryState.revision,confirm:true}));
+    usbPosition=null;setActual(null);
+    $('dry-error').textContent='';
+    $('sd-info').textContent='Départ confirmé par Marlin · '+data.name;
+    await pollSD();
+  } catch(error){$('dry-error').textContent=error.message;}
+  finally{starting=false;updateMotion();updateLaunch();}
 };
-$('dry-pause').onclick=()=>postDry('/api/dry-action',dryState.state==='paused'?'resume':'pause');
-$('dry-stop').onclick=()=>postDry('/api/dry-action','cancel');
 document.querySelectorAll('[data-motion]').forEach(button=>{
   button.onclick=async()=>{
     if(busy||activeDry()||sdBusy())return;
@@ -274,35 +314,42 @@ async function pollSD(){
   if(data.state==='error'){usbPosition=null;setConnection(false);}
   updateMotion();
 }
-const simButtons=[...document.querySelectorAll('[data-action]')];
-async function pollSim(){
-  if(!document.querySelector('.simulation').open)return;
-  const state=await request('/api/status');
-  $('position').textContent='X '+state.xy[0]+' mm · Y '+state.xy[1]+' mm';
-  $('job').textContent=state.file||'Aucun fichier chargé';
-  $('state').textContent={idle:'Prêt',running:'Simulation en cours',paused:'En pause',finished:'Terminée',cancelled:'Annulée'}[state.mode];
-  $('progress').value=state.progress;
-  const running=state.mode==='running',paused=state.mode==='paused';
-  const actions={start:!running&&!paused&&state.lines,pause:running,resume:paused,cancel:running||paused};
-  simButtons.forEach(button=>{const action=button.dataset.action;button.disabled=!(action in actions?actions[action]:!running&&!paused);});
+function showFiles(files){
+  const directory=$('sd-directory');
+  directory.replaceChildren();
+  if(!files.length){directory.textContent='Aucun G-code à la racine.';return;}
+  for(const file of files){
+    const row=document.createElement('div'), label=document.createElement('span'), remove=document.createElement('button');
+    row.className='actions';label.textContent=file.name+' · '+file.size+' octets';
+    remove.textContent='Supprimer';remove.className='danger';
+    remove.onclick=async()=>{
+      if(sdBusy()||!confirm('Supprimer définitivement '+file.name+' de la carte SD ?'))return;
+      try{const data=await request('/api/sd-delete',file.name);showFiles(data.files);}
+      catch(error){$('sd-info').textContent=error.message;}
+    };
+    row.append(label);
+    if(verified&&file.name===dryState.sd_name){
+      const download=document.createElement('a');download.href='/api/sd-download';
+      download.className='button';download.textContent='Retélécharger l’export';row.append(download);
+    }
+    row.append(remove);directory.append(row);
+  }
 }
-async function simPost(path,body,headers){
-  try{$('message').textContent='';await request(path,body,headers);await pollSim();}
-  catch(error){$('message').textContent=error.message;}
-}
-simButtons.forEach(button=>{button.onclick=()=>simPost('/api/action',JSON.stringify({action:button.dataset.action,step:Number($('step').value)}));});
-$('upload').onclick=()=>{const file=$('file').files[0];if(file)simPost('/api/file',file,{'X-Filename':encodeURIComponent(file.name)});};
-document.querySelector('.simulation').ontoggle=()=>pollSim().catch(error=>$('message').textContent=error.message);
-const settingIds=['dry-width','dry-height','dry-speed','home-x','home-y','jog-feed','usb-step'];
+$('sd-list').onclick=async()=>{
+  try{const data=await request('/api/sd-files','list');showFiles(data.files);}
+  catch(error){$('sd-directory').textContent=error.message;}
+};
+const settingIds=['dry-width','dry-height','home-x','home-y','jog-feed','usb-step'];
 for(const id of settingIds){
   try{const value=localStorage.getItem('papafly:'+id);if(value)$(id).value=value;}catch(error){}
   $(id).addEventListener('change',()=>{try{localStorage.setItem('papafly:'+id,$(id).value);}catch(error){}});
 }
 async function refresh(){
-  try{await showDry(await request('/api/dry-status'));await Promise.all([pollSD(),pollSim()]);}
+  try{await pollSD();}
   catch(error){$('link-state').textContent='Connexion au Pi interrompue';}
   finally{window.setTimeout(refresh,850);}
 }
+showDry({revision:0, state:'idle'}).catch(error=>$('dry-error').textContent=error.message);
 refresh();
 </script>
 </body>
