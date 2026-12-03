@@ -10,7 +10,7 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual(plan.final_position, [5, 0])
 
     def test_rejects_arc_between_safe_endpoints_if_it_leaves_table(self):
-        with self.assertRaisesRegex(ValueError, "sort de la zone"):
+        with self.assertRaisesRegex(ValueError, "hors de la table"):
             prepare(b"G1 X2 Y0.5\nG3 X4 Y0.5 I1 J0", 10, 10, 600)
 
     def test_valid_arc_and_relative_xy(self):
@@ -21,3 +21,11 @@ class DryRunTests(unittest.TestCase):
     def test_rejects_unexpected_command(self):
         with self.assertRaises(ValueError):
             prepare(b"G1 X1\nM42 P5 S255", 10, 10, 600)
+
+    def test_uses_the_configured_full_table(self):
+        plan = prepare(b"G0 X1930 Y1575 F900", 1930, 1575, 600)
+        self.assertEqual(plan.peak, (1930, 1575))
+        with self.assertRaisesRegex(ValueError, "1930 × 1575 mm"):
+            prepare(b"G0 X1930.1 Y1575 F900", 1930, 1575, 600)
+        with self.assertRaisesRegex(ValueError, "1930 × 1575 mm"):
+            prepare(b"G0 X1930 Y1575.1 F900", 1930, 1575, 600)
