@@ -5,7 +5,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from jobs import MOVES, read_commands
+from jobs import MOVES, dwell_milliseconds, read_commands
 from sd_job import prepared_file
 
 
@@ -68,6 +68,9 @@ def prepare(raw, width, height, speed, cut_speed=None):
     sd_lines = ["M5", "G21", "G90"]
     sd_move_lines = []
     for line, _, code, args in read_commands(raw):
+        if code == "G4":
+            sd_lines.append(f"G4 P{dwell_milliseconds(line, args)}")
+            continue
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
                 raise ValueError(f"Ligne {line} : paramètres incompatibles avec {code}.")
@@ -118,8 +121,11 @@ def prepare(raw, width, height, speed, cut_speed=None):
                 drawing.append([round(center[0] + radius * math.cos(angle), 4),
                                 round(center[1] + radius * math.sin(angle), 4)])
             drawing.append(target)
-        for x, y in points:
-            if not (0 <= x <= width and 0 <= y <= height):
+        for index, (x, y) in enumerate(points):
+            # Rounded I/J exports can put an arc extremum a fraction of a
+            # motor step over a boundary. Programmed endpoints stay strict.
+            tolerance = .001 if index else 0
+            if not (-tolerance <= x <= width + tolerance and -tolerance <= y <= height + tolerance):
                 raise ValueError(
                     f"Ligne {line} : X {numeric(x)} mm, Y {numeric(y)} mm "
                     f"hors de la table configurée ({width} × {height} mm)."
