@@ -45,3 +45,17 @@ class MotionTestCases(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.motion.jog("right", 5)
         self.assertEqual(self.sent, ["M27"])
+
+
+class SerialReplyTests(unittest.TestCase):
+    def test_waits_until_a_split_acknowledgement_is_complete(self):
+        from collections import deque
+        from types import SimpleNamespace
+        from usb_motion import MotionTest
+
+        pending = deque([b"X:1 Y:", b"2\n", b"o", b"k\n"])
+        writes = []
+        motion = MotionTest()
+        motion.device = SimpleNamespace(write=writes.append, readline=pending.popleft)
+        self.assertEqual(motion.command("M114", timeout=None), ["X:1 Y:2"])
+        self.assertEqual(writes, [b"M114\n"])
