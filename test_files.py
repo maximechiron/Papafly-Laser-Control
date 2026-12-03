@@ -10,9 +10,13 @@ class JobTests(unittest.TestCase):
         ])
 
     def test_rejects_controller_commands_and_hidden_suffix(self):
-        for command in (b"M29", b"m112", b"G1 X2:M29", b"M3 I", b"G1 Z2", b"M3 S256", b"M5\x00"):
+        for command in (b"M29", b"m112", b"G1 X2:M29", b"M3 I", b"G1 A2", b"M3 S256", b"M5\x00"):
             with self.subTest(command=command), self.assertRaises(ValueError):
                 parse_job(b"G21\n" + command + b"\nM5")
+
+    def test_imports_zero_padded_codes_and_exporter_z_words(self):
+        source = b"G00 X1 Y2\nM3\nG01 X3 Z-1\nG02 X4 Y2 I0.5 J0 Z-1\nG03 X3 Y2 I-0.5 J0\nM5"
+        self.assertEqual(len(parse_job(source)), 6)
 
     def test_requires_laser_off_at_end(self):
         with self.assertRaises(ValueError):
