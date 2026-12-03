@@ -37,3 +37,13 @@ Papafly, clique sur **Identifier l’Arduino**. Le diagnostic ouvre le port
 à 250 000 bauds et affiche la réponse à M115. L’ouverture du port peut
 redémarrer l’Arduino. L’interface reste en simulation pour les déplacements
 et les découpes.
+
+## Essai des déplacements réels
+
+La section **Déplacements réels X/Y** utilise le port série du Mega. Avec
+l’alimentation du laser physiquement coupée et le trajet dégagé, lance la
+prise d’origine depuis cette section, puis utilise les flèches USB. Le test
+est limité à la zone X0–10 mm, Y0–10 mm, à 300 mm/min, par pas de 1 ou 5 mm.
+N’utilise pas les commandes de l’écran du Mega pendant ce test. Déconnecte
+l’USB dans Papafly à la fin de l’essai. Les commandes de découpe en haut de
+la page restent en simulation.
