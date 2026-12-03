@@ -71,3 +71,18 @@ l’essai, ne pilote pas la machine depuis son écran. Après l’essai, refais
 l’origine avant de déplacer la tête depuis Papafly. Ce parcours est
 envoyé par USB. La coupe réelle et la fonction Fin de coupe SD ne sont
 pas exécutées dans ce mode.
+
+## Démarrer automatiquement avec le Pi
+
+Une fois le dossier copié sur le Raspberry Pi, lance depuis la session SSH
+`cd ~/Papafly-Laser-Control && bash installer-service.sh`. Le script installe
+le service `papafly.service`, qui écoute uniquement sur `192.168.0.100:8080` avec les droits du
+compte du Pi et démarre automatiquement. Choisis le mot de passe de
+l’interface à la première installation. Il est lu depuis un fichier protégé.
+
+Ouvre `http://192.168.0.100:8080/` avec l’identifiant `papafly`. Si le DHCP
+attribue une autre IP au Pi, le service devra être reconfiguré. Tu peux fermer
+SSH. Pour une mise à jour, copie les nouveaux fichiers et lance
+`sudo systemctl restart papafly` depuis le Pi lorsque la machine est à
+l’arrêt. Pour lire les journaux, lance
+`sudo journalctl -u papafly -n 30 --no-pager`.
