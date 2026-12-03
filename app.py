@@ -14,7 +14,7 @@ from urllib.parse import unquote
 
 from jobs import parse_job
 from dry_run import DryRun, prepare
-from sd_job import delete_file, list_files, start_file
+from sd_job import delete_file, list_files, start_file, upload_file
 from usb_probe import identify_usb
 from usb_motion import MotionRejected, MotionTest
 
@@ -190,13 +190,13 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Commande d’essai invalide.")
                 self.respond(200, self.server.dry_run.status())
                 return
-            elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start"}:
+            elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start", "/api/sd-upload"}:
                 if not self.server.usb_lock.acquire(blocking=False):
                     self.respond(409, {"error": "Une commande USB est déjà en cours."})
                     return
                 try:
                     motion = self.server.motion
-                    if motion.device is None:
+                    if motion.device is None and self.path != "/api/sd-upload":
                         raise ValueError("Connecte d’abord Marlin avec le bouton Suivi SD ou Origine USB.")
                     if self.path == "/api/sd-files":
                         motion.check_idle()
@@ -215,7 +215,16 @@ class Handler(BaseHTTPRequestHandler):
                             if dry.plan is None or dry.plan.sd_lines is None:
                                 raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
                             sd_lines = list(dry.plan.sd_lines)
-                        name = start_file(motion, sd_lines)
+                        if self.path == "/api/sd-upload":
+                            try:
+                                motion.connect()
+                                name = upload_file(motion, sd_lines)
+                            except (OSError, ValueError):
+                                motion.close()
+                                self.server.sd_monitor = False
+                                raise
+                        else:
+                            name = start_file(motion, sd_lines)
                         self.server.sd_monitor = True
                         self.server.sd_checked = 0.
                         result = {"name": name}
