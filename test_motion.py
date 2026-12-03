@@ -18,8 +18,9 @@ class MotionTestCases(unittest.TestCase):
             return ["SD printing byte 1/100" if self.busy else "Not SD printing"]
         if command == "M114":
             return ["X:%.2f Y:%.2f Count X:0 Y:0" % tuple(self.position)]
-        if command == "G1 X5.00 Y0.00 F300":
-            self.position = [5, 0]
+        if command.startswith("G1 X"):
+            x, y = command.split()[1:3]
+            self.position = [float(x[1:]), float(y[1:])]
         return []
 
     def test_jog_requires_homing(self):
@@ -46,6 +47,17 @@ class MotionTestCases(unittest.TestCase):
             self.motion.jog("right", 5)
         self.assertEqual(self.sent, ["M27"])
 
+
+    def test_jog_uses_the_configured_machine_table(self):
+        self.motion.position = [0, 0]
+        self.assertEqual(self.motion.jog("right", 50, bounds=(1930, 1575)), [50, 0])
+        self.assertIn("G1 X50.00 Y0.00 F300", self.sent)
+
+    def test_jog_cannot_pass_the_configured_table_edge(self):
+        self.motion.position = self.position = [1929, 0]
+        with self.assertRaisesRegex(ValueError, "1930"):
+            self.motion.jog("right", 5, bounds=(1930, 1575))
+        self.assertFalse(any(line.startswith("G1") for line in self.sent))
 
 class SerialReplyTests(unittest.TestCase):
     def test_waits_until_a_split_acknowledgement_is_complete(self):
