@@ -1,0 +1,39 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from workspace import Workspace
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / "workspace.sqlite"
+        self.store = Workspace(self.path)
+
+    def test_preferences_survive_restart_and_detect_a_stale_editor(self):
+        settings = self.store.settings()
+        settings["table"]["x"] = 1900
+        settings["materials"] = [{"name": "Tissu", "feed": 500}]
+        updated = self.store.save_settings(settings)
+        self.assertEqual(Workspace(self.path).settings(), updated)
+        with self.assertRaises(ValueError):
+            self.store.save_settings(settings)
+
+    def test_library_deduplicates_and_preserves_original_bytes(self):
+        gcode = b"G21\r\nG1 X1\r\n"
+        first = self.store.add("découpe.gcode", gcode)
+        second = self.store.add("copie.gcode", gcode)
+        self.assertEqual(first["id"], second["id"])
+        self.assertEqual(len(self.store.files()), 1)
+        self.assertEqual(Workspace(self.path).get(first["id"])[1], gcode)
+        self.store.delete(first["id"])
+        self.assertEqual(self.store.files(), [])
+
+    def test_rejects_out_of_range_machine_settings(self):
+        settings = self.store.settings()
+        settings["table"]["x"] = 10000
+        with self.assertRaises(ValueError):
+            self.store.save_settings(settings)
+        self.assertEqual(self.store.settings()["table"]["x"], 1930)
