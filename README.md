@@ -27,3 +27,13 @@ Dans le firmware actuel, M25 suspend la lecture SD. Les commandes déjà en file
 ```sh
 python3 -m unittest
 ```
+
+## Identifier l’Arduino depuis le Pi
+
+Avec le Pi connecté à Internet, installe la dépendance sur le Pi avec
+`sudo apt install python3-serial`. Coupe physiquement l’alimentation laser,
+arrête toute découpe, puis relie le Mega au port USB hôte du Pi. Dans la page
+Papafly, clique sur **Identifier l’Arduino**. Le diagnostic ouvre le port
+à 250 000 bauds et affiche la réponse à M115. L’ouverture du port peut
+redémarrer l’Arduino. L’interface reste en simulation pour les déplacements
+et les découpes.
