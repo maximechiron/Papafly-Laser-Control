@@ -1,15 +1,46 @@
 """Manual X/Y movement within the configured machine table."""
 
-from math import hypot
+from dataclasses import dataclass
+from math import floor, hypot, sqrt
 import re
 from time import monotonic
 
 from usb_probe import identify_connection, open_usb
-from workspace import DEFAULT_TABLE, JOG_STEPS
+from workspace import DEFAULT_TABLE, JOG_STEPS, MAX_EXACT_INT
 
 NUMBER = r"-?\d+(?:\.\d+)?"
 POSITION = re.compile(rf"^X:({NUMBER})\s+Y:({NUMBER})(?:\s|$)")
 DIRECTIONS = {"left": (-1, 0), "right": (1, 0), "down": (0, -1), "up": (0, 1)}
+
+
+@dataclass(frozen=True)
+class MoveEstimate:
+    speed: float
+    acceleration: float
+    ramp: float
+    duration: float
+
+    @classmethod
+    def between(cls, origin, target, requested, feeds, accelerations, travel_acceleration):
+        deltas = [abs(end - start) for start, end in zip(origin, target)]
+        distance = hypot(*deltas)
+        axes = [i for i, delta in enumerate(deltas) if delta]
+        speed = min(requested, *(feeds[i] * distance / deltas[i] for i in axes))
+        acceleration = min(travel_acceleration,
+                           *(accelerations[i] * distance / deltas[i] for i in axes))
+        peak = min(speed, sqrt(distance * acceleration))
+        ramp = peak / acceleration
+        duration = ramp + distance / peak
+        return cls(peak, acceleration, ramp, duration)
+
+
+def setting(replies, code, axis, fallback):
+    for reply in replies:
+        match = re.search(rf"(?:^|\s){code}\s+.*?\b{axis}({NUMBER})(?=\s|$)", reply)
+        # G-code replies put the first axis immediately after the command.
+        if match and float(match[1]) > 0:
+            return float(match[1])
+    return fallback
 
 
 class MotionRejected(ValueError):
@@ -20,10 +51,12 @@ class MotionTest:
     def __init__(self):
         self.device = None
         self.position = None
+        self.active_move = None
 
     def close(self):
         device, self.device = self.device, None
         self.position = None
+        self.active_move = None
         if device is not None:
             device.close()
 
@@ -94,11 +127,19 @@ class MotionTest:
         target = [coordinate + delta * step for coordinate, delta in zip(self.position, DIRECTIONS[direction])]
         return self.move_to(*target, speed, bounds=bounds)
 
+    def move_snapshot(self):
+        active = self.active_move
+        if active is None:
+            return None
+        origin, target, estimate, started = active
+        return {"from": origin, "to": target, "ramp": estimate.ramp,
+                "duration": estimate.duration, "elapsed": monotonic() - started}
+
     def move_to(self, x, y, speed=300, *, bounds=DEFAULT_TABLE):
         if self.position is None:
             raise MotionRejected("Lance d’abord Home auto.")
-        if type(speed) is not int or not 60 <= speed <= 2400:
-            raise MotionRejected("Choisis une avance entre 60 et 2400 mm/min.")
+        if type(speed) is not int or not 1 <= speed <= MAX_EXACT_INT:
+            raise MotionRejected("Saisis une avance entière positive en mm/min.")
         if not all(type(value) in (int, float) and 0 <= value <= limit for value, limit in zip((x, y), bounds)):
             raise MotionRejected(f"Destination hors table : X0–{bounds[0]} mm, Y0–{bounds[1]} mm.")
         target = [round(x, 2), round(y, 2)]
@@ -108,12 +149,36 @@ class MotionTest:
             raise ValueError("La position a changé hors de Papafly. Relance Home auto.")
         if position == target:
             return position
-        distance = hypot(target[0] - position[0], target[1] - position[1])
         self.command("M5")
         self.command("G21")
         self.command("G90")
-        self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{speed}")
-        self.position = self.read_position(timeout=15 + 60 * distance / speed)
-        if self.position != target:
-            raise ValueError(f"Position inattendue après déplacement : {self.position}.")
-        return self.position
+        rate_report = self.command("M203")
+        accel_report = self.command("M201")
+        travel_report = self.command("M204")
+        multiplier_report = self.command("M220")
+        feeds = [setting(rate_report, "M203", axis, 100.) for axis in "XY"]
+        accelerations = [setting(accel_report, "M201", axis, 500.) for axis in "XY"]
+        travel_acceleration = setting(travel_report, "M204", "T", 300.)
+        multiplier = next((int(reply[3:-1]) / 100 for reply in multiplier_report
+                           if re.fullmatch(r"FR:-?\d+%", reply)), 1.)
+        if multiplier <= 0:
+            raise MotionRejected("Le facteur de vitesse de Marlin doit être supérieur à zéro.")
+        deltas = [abs(end - start) for start, end in zip(position, target)]
+        distance = hypot(*deltas)
+        maximum = min(limit * distance / delta for limit, delta in zip(feeds, deltas) if delta)
+        effective_feed = min(speed, floor(maximum * 60000 / multiplier) / 1000)
+        if effective_feed <= 0:
+            raise MotionRejected("Marlin rapporte une limite de déplacement trop basse.")
+        estimate = MoveEstimate.between(position, target, effective_feed * multiplier / 60,
+                                        feeds, accelerations, travel_acceleration)
+        feed_word = f"{effective_feed:.3f}".rstrip("0").rstrip(".")
+        started = monotonic()
+        self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{feed_word}")
+        self.active_move = (position, target, estimate, started)
+        try:
+            self.position = self.read_position(timeout=15 + 2 * estimate.duration)
+            if self.position != target:
+                raise ValueError(f"Position inattendue après déplacement : {self.position}.")
+            return self.position
+        finally:
+            self.active_move = None
