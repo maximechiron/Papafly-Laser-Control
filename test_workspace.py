@@ -44,3 +44,9 @@ class WorkspaceTests(unittest.TestCase):
                                {"name": "Trajets rapides", "feed": None, "travel": 4000}]
         saved = self.store.save_settings(values)
         self.assertEqual(saved["materials"], values["materials"])
+
+    def test_saves_manual_feed_above_the_old_limit(self):
+        values = self.store.settings()
+        values["motion"]["feed"] = 12000
+        saved = self.store.save_settings(values)
+        self.assertEqual(saved["motion"]["feed"], 12000)
