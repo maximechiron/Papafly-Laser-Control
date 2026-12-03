@@ -37,7 +37,7 @@
   </section>
   <section class="panel">
     <div class="panel-header"><h2>Carte SD · découpe</h2><span class="chip" id="sd-state">Suivi inactif</span></div>
-    <p class="compact">Télécharge le fichier préparé, puis copie-le à la racine de la carte SD de l’Arduino. Après avoir réinséré la carte, fais l’origine USB et lance la découpe depuis Papafly.</p>
+    <p class="compact">Laisse la carte dans l’Arduino. Papafly envoie le fichier par USB, puis vérifie sa taille sur la carte avant le départ.</p>
     <div class="actions"><a class="button" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code préparé</a><button id="sd-link">Connecter le suivi SD</button><button id="sd-list">Afficher les fichiers</button></div>
     <div class="status"><progress id="sd-progress" max="100" value="0" aria-label="Lecture de la carte SD"></progress><p id="sd-info">Le suivi affiche la lecture du fichier par Marlin.</p></div>
     <div id="sd-directory" class="status" aria-label="Fichiers à la racine de la carte"></div>
@@ -54,7 +54,7 @@
     </div>
     <p class="error" id="dry-error" role="status"></p>
     <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong></div>
-    <div class="actions"><button id="dry-start" class="primary" disabled>Lancer la découpe SD</button></div>
+    <div class="actions"><button id="sd-upload" class="primary" disabled>Envoyer sur la carte SD</button><button id="dry-start" disabled>Lancer la découpe SD</button></div>
     <details class="nested">
       <summary>Gérer les profils matière</summary>
       <div class="fields">
@@ -102,6 +102,7 @@ const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null;
+let transferring = false, uploadedRevision = null;
 const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
 const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
 function fit() {
@@ -167,7 +168,7 @@ function setConnection(connected){
   $('link-state').dataset.live=String(connected);
   $('link-state').textContent=connected?'Marlin connecté':'USB à connecter';
 }
-function activeDry(){return starting}
+function activeDry(){return starting || transferring}
 function sdBusy(){return ['reading','unknown'].includes(sdState)}
 function updateMotion(){
   document.querySelectorAll('[data-motion]').forEach(button=>{
@@ -192,7 +193,10 @@ async function showDry(state, forceFit=false) {
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
 }
 function updateLaunch(){
-  $('dry-start').disabled=starting||busy||!verified||!dryState.can_download||sdBusy()||!usbPosition;
+  const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!activeDry();
+  $('sd-upload').disabled=!ready;
+  $('dry-start').disabled=!ready||!usbPosition||uploadedRevision!==dryState.revision;
+  for(const id of ['dry-file','dry-width','dry-height','material'])$(id).disabled=activeDry();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
 }
@@ -258,15 +262,33 @@ $('material-delete').onclick=()=>{
   if(!editing||!confirm('Supprimer ce profil matière ?'))return;
   materials=materials.filter(p=>p.name!==editing);writeMaterials();refreshMaterials();editMaterial('');verifySelected();
 };
+$('sd-upload').onclick=async()=>{
+  if(transferring||!verified||!dryState.can_download||sdBusy()||
+     !confirm('Vérifie que la machine est à l’arrêt et que l’alimentation laser est physiquement coupée. Laisse la carte SD dans l’Arduino pendant le transfert.'))return;
+  const revision=dryState.revision;
+  transferring=true;uploadedRevision=null;updateMotion();
+  $('dry-error').textContent='';
+  $('dry-status').textContent='Transfert USB vers la carte SD…';
+  try {
+    const data=await request('/api/sd-upload',JSON.stringify({revision,confirm:true}));
+    if(dryState.revision===revision)uploadedRevision=revision;
+    $('dry-status').textContent='Carte SD vérifiée · '+data.name;
+    setConnection(true);
+  } catch(error) {
+    usbPosition=null;
+    $('dry-status').textContent='Transfert interrompu';
+    $('dry-error').textContent=error.message;
+  } finally {transferring=false;updateMotion();}
+};
 $('dry-start').onclick=async()=>{
-  if(starting||!verified||!dryState.can_download||!usbPosition||
-     !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la carte SD contient le fichier préparé.'))return;
+  if(activeDry()||!verified||!dryState.can_download||!usbPosition||uploadedRevision!==dryState.revision||
+     !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la machine est prête à découper.'))return;
   starting=true;updateMotion();updateLaunch();
   try{
     const data=await request('/api/sd-start',JSON.stringify({revision:dryState.revision,confirm:true}));
     usbPosition=null;setActual(null);
     $('dry-error').textContent='';
-    $('sd-info').textContent='Départ confirmé par Marlin · '+data.name;
+    $('dry-status').textContent='Départ confirmé par Marlin · '+data.name;
     await pollSD();
   } catch(error){$('dry-error').textContent=error.message;}
   finally{starting=false;updateMotion();updateLaunch();}
