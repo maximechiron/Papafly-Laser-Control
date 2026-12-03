@@ -1,5 +1,6 @@
 """Manual X/Y movement within the configured machine table."""
 
+from math import hypot
 import re
 from time import monotonic
 
@@ -90,20 +91,29 @@ class MotionTest:
             raise MotionRejected("Lance d’abord Home auto.")
         if not isinstance(direction, str) or direction not in DIRECTIONS or type(step) is not int or step not in JOG_STEPS:
             raise MotionRejected("Déplacement USB invalide.")
+        target = [coordinate + delta * step for coordinate, delta in zip(self.position, DIRECTIONS[direction])]
+        return self.move_to(*target, speed, bounds=bounds)
+
+    def move_to(self, x, y, speed=300, *, bounds=DEFAULT_TABLE):
+        if self.position is None:
+            raise MotionRejected("Lance d’abord Home auto.")
         if type(speed) is not int or not 60 <= speed <= 2400:
             raise MotionRejected("Choisis une avance entre 60 et 2400 mm/min.")
+        if not all(type(value) in (int, float) and 0 <= value <= limit for value, limit in zip((x, y), bounds)):
+            raise MotionRejected(f"Destination hors table : X0–{bounds[0]} mm, Y0–{bounds[1]} mm.")
+        target = [round(x, 2), round(y, 2)]
         self.check_idle()
         position = self.read_position()
         if position != self.position:
             raise ValueError("La position a changé hors de Papafly. Relance Home auto.")
-        target = [coordinate + delta * step for coordinate, delta in zip(position, DIRECTIONS[direction])]
-        if not all(0 <= coordinate <= limit for coordinate, limit in zip(target, bounds)):
-            raise MotionRejected(f"Destination hors table : X0–{bounds[0]} mm, Y0–{bounds[1]} mm.")
+        if position == target:
+            return position
+        distance = hypot(target[0] - position[0], target[1] - position[1])
         self.command("M5")
         self.command("G21")
         self.command("G90")
         self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{speed}")
-        self.position = self.read_position(timeout=15 + 60 * step / speed)
+        self.position = self.read_position(timeout=15 + 60 * distance / speed)
         if self.position != target:
             raise ValueError(f"Position inattendue après déplacement : {self.position}.")
         return self.position
