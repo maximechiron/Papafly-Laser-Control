@@ -90,3 +90,41 @@ class SDTransferTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ouvert"):
             self.upload(Serial(), self.lines, first=200000)
         self.assertFalse(any("M3 S35" in command for command in wire))
+
+
+class BackgroundTransferTests(unittest.TestCase):
+    def test_keeps_the_usb_lock_and_reports_progress_after_request(self):
+        import threading
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from sd_job import SDTransfer
+
+        motion = SimpleNamespace(connect=lambda: None)
+        server = SimpleNamespace(motion=motion, usb_lock=threading.Lock(),
+                                 sd_monitor=False, sd_checked=0.)
+        gate = threading.Event()
+        wrote = threading.Event()
+
+        def mock_upload(device, lines, on_progress):
+            self.assertIs(device, motion)
+            on_progress(1)
+            wrote.set()
+            gate.wait(2)
+            return "PF123456.GCO"
+
+        transfer = SDTransfer()
+        with patch("sd_job.upload_file", side_effect=mock_upload):
+            state = transfer.start(server, 4, ["M5", "G21"])
+            self.assertEqual(state["state"], "writing")
+            self.assertTrue(wrote.wait(2))
+            self.assertEqual(transfer.status()["written"], 1)
+            self.assertFalse(server.usb_lock.acquire(blocking=False))
+            gate.set()
+            for _ in range(100):
+                if not server.usb_lock.locked():
+                    break
+                time.sleep(.01)
+            self.assertEqual(transfer.status()["state"], "done")
+            self.assertEqual(transfer.status()["revision"], 4)
+            self.assertTrue(server.sd_monitor)
