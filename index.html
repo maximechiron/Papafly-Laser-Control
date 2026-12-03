@@ -116,6 +116,7 @@ const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null;
 let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
+let transferGeneration = -1, transferFinished = false, transferSession = null;
 let libraryFiles = [], librarySource = null, settingsRevision = 0, savingSettings = false;
 let sdView = null, sdRead = 0;
 const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
@@ -411,7 +412,18 @@ $('sd-upload').onclick=async()=>{
   } finally {transferRequest=false;updateMotion();}
 };
 function showTransfer(data){
-  if(transferRequest&&data.state==='idle')return;
+  if(transferSession!==null&&data.session!==transferSession){
+    transferGeneration=-1;transferFinished=false;transferKey='';transferRevision=null;
+    uploadedRevision=null;verified=false;usbPosition=null;transferring=false;
+    $('dry-status').textContent='Papafly a redémarré. Prépare le fichier depuis la bibliothèque.';
+  }
+  transferSession=data.session;
+  const generation=data.generation;
+  if(generation<transferGeneration||
+     (generation===transferGeneration&&transferFinished&&data.state==='writing')||
+     (transferRequest&&generation<=transferGeneration&&data.state!=='writing'))return;
+  if(generation!==transferGeneration){transferGeneration=generation;transferFinished=false;}
+  if(data.state==='done'||data.state==='error')transferFinished=true;
   if(!busy&&!starting&&!sdBusy()&&Array.isArray(data.position))usbPosition=data.position;
   transferring=data.state==='writing';
   $('transfer-progress').hidden=!transferring;
@@ -420,7 +432,7 @@ function showTransfer(data){
     $('transfer-meter').value=data.written;
     $('transfer-count').textContent=data.written+' / '+data.total+' lignes écrites';
   }
-  const key=data.revision+':'+data.state;
+  const key=generation+':'+data.state;
   if(key!==transferKey){
     transferKey=key;
     if(data.state==='done'){
