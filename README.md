@@ -1,2 +1,29 @@
-# Papafly-Laser-Control
-Interface web pour la découpeuse Papafly sur Raspberry Pi. Prototype de simulation.
+# Papafly Laser Control
+
+Prototype en français d'une interface de commande pour la découpeuse de tissu Papafly. Le simulateur fonctionne sans Arduino et ne communique avec aucun port série.
+
+## Essayer sur un ordinateur ou sur le Raspberry Pi
+
+Installe Raspberry Pi OS Lite sur la microSD avec Raspberry Pi Imager. Pendant la personnalisation, renseigne le Wi-Fi et le compte du Pi. La box attribue l'adresse IP par DHCP. Tu peux la retrouver dans la liste des appareils de la box.
+
+Copie le dossier du projet sur le Pi. Avec Python 3, depuis ce dossier, lance le simulateur avec un mot de passe de ton choix.
+
+```sh
+PAPAFLY_PASSWORD='remplacer-par-un-mot-de-passe' PAPAFLY_BIND=0.0.0.0 python3 app.py
+```
+
+Ouvre `http://ADRESSE_DU_PI:8080/` depuis ton réseau local. Le nom d'utilisateur est `papafly`. Le serveur utilise HTTP et doit rester sur un réseau de confiance. Pour un essai sur le même ordinateur, enlève `PAPAFLY_BIND=0.0.0.0`.
+
+Déplace la tête simulée, charge un fichier G-code, puis teste le départ, la pause, la reprise et l'annulation. Le fichier est gardé en mémoire jusqu'au redémarrage du serveur. L'import accepte des programmes XY en millimètres avec G0–G3 et M3/M5, ainsi que G17, G21, G90 et G91. Si le laser est activé dans le fichier, le programme doit le couper avant la fin.
+
+## Intégration matérielle à réaliser
+
+Le Raspberry Pi Zero 2 W communiquera via un port USB hôte du HAT avec l'Arduino Mega 2560 à 250 000 bauds. Le travail doit s'exécuter sur la carte SD de MarlinLaser pour conserver la finition Papafly. La réalisation doit vérifier la transaction d'écriture sur carte, la position réelle et la synchronisation entre l'écran et le navigateur.
+
+Dans le firmware actuel, M25 suspend la lecture SD. Les commandes déjà en file et la puissance laser doivent être prises en compte avant d'exposer une pause réelle. Vérifier la coupure du PWM en pause, la reprise pendant le mouvement et l'annulation, d'abord avec l'alimentation laser débranchée.
+
+## Tests
+
+```sh
+python3 -m unittest
+```
