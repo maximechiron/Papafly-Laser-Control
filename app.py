@@ -14,6 +14,7 @@ from urllib.parse import unquote
 
 from jobs import parse_job
 from dry_run import DryRun, prepare
+from sd_job import delete_file, list_files, start_file
 from usb_probe import identify_usb
 from usb_motion import MotionRejected, MotionTest
 
@@ -173,7 +174,9 @@ class Handler(BaseHTTPRequestHandler):
                 dimensions = [int(self.headers.get(name, "0"))
                               for name in ("X-Width", "X-Height", "X-Speed")]
                 filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
-                self.server.dry_run.load(prepare(data, *dimensions), filename)
+                selected_feed = self.headers.get("X-Cut-Speed")
+                cut_speed = int(selected_feed) if selected_feed else None
+                self.server.dry_run.load(prepare(data, *dimensions, cut_speed=cut_speed), filename)
                 self.respond(200, self.server.dry_run.status())
                 return
             elif self.path == "/api/dry-action":
@@ -186,6 +189,39 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     raise ValueError("Commande d’essai invalide.")
                 self.respond(200, self.server.dry_run.status())
+                return
+            elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start"}:
+                if not self.server.usb_lock.acquire(blocking=False):
+                    self.respond(409, {"error": "Une commande USB est déjà en cours."})
+                    return
+                try:
+                    motion = self.server.motion
+                    if motion.device is None:
+                        raise ValueError("Connecte d’abord Marlin avec le bouton Suivi SD ou Origine USB.")
+                    if self.path == "/api/sd-files":
+                        motion.check_idle()
+                        result = {"files": list_files(motion)}
+                    elif self.path == "/api/sd-delete":
+                        delete_file(motion, data.decode("ascii"))
+                        result = {"files": list_files(motion)}
+                    else:
+                        command = json.loads(data)
+                        if not isinstance(command, dict) or command.get("confirm") is not True:
+                            raise ValueError("Le départ de la découpe doit être confirmé.")
+                        dry = self.server.dry_run
+                        with dry.guard:
+                            if type(command.get("revision")) is not int or command["revision"] != dry.revision:
+                                raise ValueError("Le fichier a changé. Recharge-le avant de lancer.")
+                            if dry.plan is None or dry.plan.sd_lines is None:
+                                raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
+                            sd_lines = list(dry.plan.sd_lines)
+                        name = start_file(motion, sd_lines)
+                        self.server.sd_monitor = True
+                        self.server.sd_checked = 0.
+                        result = {"name": name}
+                finally:
+                    self.server.usb_lock.release()
+                self.respond(200, result)
                 return
             elif self.path == "/api/sd-link":
                 if data != b"confirm-idle":
