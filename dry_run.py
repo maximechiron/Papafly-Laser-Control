@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass
 
 from jobs import MOVES, read_commands
+from sd_job import prepared_file
 
 
 @dataclass
@@ -16,6 +17,7 @@ class Plan:
     peak: tuple
     preview: list
     sd_lines: list
+    sd_name: str
 
 
 def arc_geometry(start, target, center, clockwise):
@@ -45,9 +47,11 @@ def numeric(value):
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def prepare(raw, width, height, speed):
+def prepare(raw, width, height, speed, cut_speed=None):
     if not (1 <= width <= 2500 and 1 <= height <= 1700 and 60 <= speed <= 2400):
         raise ValueError("Dimensions ou vitesse hors plage.")
+    if cut_speed is not None and not 60 <= cut_speed <= 6000:
+        raise ValueError("Avance matière hors plage (60 à 6000 mm/min).")
     position = [0., 0.]
     relative = False
     feed = speed
@@ -122,13 +126,16 @@ def prepare(raw, width, height, speed):
             power_seen = True
             if original_feed is None or code == "G0":
                 sd_valid = False
-        sd_lines.append(path_command + (f" F{numeric(original_feed)}" if original_feed is not None else ""))
+        sd_feed = cut_speed if powered and cut_speed is not None else original_feed
+        sd_lines.append(path_command + (f" F{numeric(sd_feed)}" if sd_feed is not None else ""))
         position = target
     if not commands:
         raise ValueError("Aucun déplacement XY trouvé.")
     sd_lines.append("M5")
+    exportable = sd_valid and power_seen and not powered
+    name = prepared_file(sd_lines)[0] if exportable else None
     return Plan(commands, position, (width, height), tuple(peak), preview,
-                sd_lines if sd_valid and power_seen and not powered else None)
+                sd_lines if exportable else None, name)
 
 
 class DryRun:
@@ -161,9 +168,10 @@ class DryRun:
                         peak=self.plan.peak if self.plan else None,
                         total=len(self.plan.commands) if self.plan else 0,
                         revision=self.revision, xy=self.xy, stopping=self.stop.is_set() and self.state in {"running", "paused"},
-                        can_download=self.state == "done" and self.plan.sd_lines is not None,
+                        can_download=self.state in {"ready", "done"} and self.plan.sd_lines is not None,
                         limits=self.plan.limits if self.plan else None,
-                        preview_available=bool(self.plan))
+                        preview_available=bool(self.plan),
+                        sd_name=self.plan.sd_name if self.plan else None)
 
     def preview(self):
         with self.guard:
@@ -171,8 +179,8 @@ class DryRun:
 
     def download(self):
         with self.guard:
-            if self.state != "done" or not self.plan or self.plan.sd_lines is None:
-                raise ValueError("Termine l’essai d’un fichier compatible avant l’export SD.")
+            if self.state not in {"ready", "done"} or not self.plan or self.plan.sd_lines is None:
+                raise ValueError("Charge un fichier de découpe compatible avant l’export SD.")
             return ("\n".join(self.plan.sd_lines) + "\n").encode("ascii")
 
     def change_pause(self, paused):
