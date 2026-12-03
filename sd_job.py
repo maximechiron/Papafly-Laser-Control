@@ -134,7 +134,9 @@ class SDTransfer:
 
     def __init__(self):
         self.guard = threading.Lock()
-        self.snapshot = {"state": "idle"}
+        self.generation = 0
+        self.session = secrets.token_hex(8)
+        self.snapshot = {"state": "idle", "generation": self.generation, "session": self.session}
 
     def status(self):
         with self.guard:
@@ -144,7 +146,9 @@ class SDTransfer:
         if not server.usb_lock.acquire(blocking=False):
             raise ValueError("Une commande USB est déjà en cours.")
         with self.guard:
-            self.snapshot = {"state": "writing", "revision": revision, "total": len(lines), "written": 0}
+            self.generation += 1
+            self.snapshot = {"state": "writing", "generation": self.generation, "session": self.session,
+                             "revision": revision, "total": len(lines), "written": 0}
         try:
             threading.Thread(target=self.write, args=(server, lines), daemon=True).start()
         except RuntimeError as error:
