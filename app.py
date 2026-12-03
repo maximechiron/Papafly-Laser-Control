@@ -14,9 +14,9 @@ from urllib.parse import unquote
 
 from jobs import parse_job
 from dry_run import DryRun, prepare
-from sd_job import delete_file, list_files, start_file, upload_file
+from sd_job import SDTrace, delete_file, list_files, start_file, upload_file
 from usb_probe import identify_usb
-from usb_motion import MotionRejected, MotionTest
+from usb_motion import POSITION, MotionRejected, MotionTest
 
 MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
@@ -99,6 +99,12 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, snapshot)
         elif self.path == "/api/preview":
             self.respond(200, self.server.dry_run.preview())
+        elif self.path == "/api/sd-preview":
+            trace = self.server.sd_trace
+            if trace is None:
+                self.respond(404, {"error": "Aucun parcours SD associé."})
+                return
+            self.respond(200, {"revision": trace.revision, "segments": trace.preview, "peak": trace.peak, "limits": trace.limits})
         elif self.path == "/api/sd-download":
             try:
                 content = self.server.dry_run.download()
@@ -130,14 +136,33 @@ class Handler(BaseHTTPRequestHandler):
                     server.sd_monitor = False
                     server.sd_status_cache = {"state": "offline"}
                 else:
-                    replies = motion.command("M27", timeout=4)
+                    replies = motion.command("M27", timeout=8)
                     line = next((r for r in replies if r.startswith("SD printing byte ")), "")
                     match = re.fullmatch(r"SD printing byte (\d+)/(\d+)", line)
                     if match:
                         motion.position = None
-                        server.sd_status_cache = {"state": "reading", "bytes": int(match[1]), "size": int(match[2])}
+                        offset, size = int(match[1]), int(match[2])
+                        snapshot = {"state": "reading", "bytes": offset, "size": size}
+                        trace = server.sd_trace
+                        if trace is not None and trace.active:
+                            segments = trace.progress(offset, size)
+                            if segments is not None:
+                                snapshot.update(revision=trace.revision, segments_read=segments, total_segments=len(trace.preview))
+                        # The stock firmware reports the planner's XY coordinates.
+                        # Use M114 directly so SD execution never waits on M400.
+                        for response in motion.command("M114", timeout=8):
+                            position = POSITION.match(response)
+                            if position:
+                                snapshot["planned_xy"] = [float(value) for value in position.groups()]
+                                break
+                        server.sd_status_cache = snapshot
                     elif "Not SD printing" in replies:
-                        server.sd_status_cache = {"state": "idle"}
+                        if server.sd_trace is not None:
+                            server.sd_trace.active = False
+                        previous = server.sd_status_cache
+                        server.sd_status_cache = {"state": "idle",
+                                                  "last_read": previous.get("bytes", previous.get("last_read", 0)),
+                                                  "last_size": previous.get("size", previous.get("last_size", 0))}
                     else:
                         server.sd_status_cache = {"state": "unknown"}
                 server.sd_checked = time.monotonic()
@@ -215,6 +240,7 @@ class Handler(BaseHTTPRequestHandler):
                             if dry.plan is None or dry.plan.sd_lines is None:
                                 raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
                             sd_lines = list(dry.plan.sd_lines)
+                            trace = SDTrace(dry.plan, dry.revision) if self.path == "/api/sd-start" else None
                         if self.path == "/api/sd-upload":
                             try:
                                 motion.connect()
@@ -225,6 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                                 raise
                         else:
                             name = start_file(motion, sd_lines)
+                            self.server.sd_trace = trace
+                            self.server.sd_status_cache = {"state": "starting"}
                         self.server.sd_monitor = True
                         self.server.sd_checked = 0.
                         result = {"name": name}
@@ -311,6 +339,7 @@ if __name__ == "__main__":
         server.motion = MotionTest()
         server.dry_run = DryRun()
         server.sd_monitor = False
+        server.sd_trace = None
         server.sd_checked = 0.
         server.sd_status_cache = {"state": "offline"}
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
