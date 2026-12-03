@@ -53,7 +53,10 @@ pas sa copie sur la carte de l’Arduino.
 
 Le panneau **Commande machine** regroupe les axes X et Y, le choix du
 pas (1, 5, 10 ou 50 mm) et **Home auto**. Les déplacements manuels sont
-bornés par les dimensions enregistrées de la table.
+bornés par les dimensions enregistrées de la table. Dans **Parcours XY**,
+le bouton **Pointer** arme un déplacement unique vers le prochain point
+cliqué. Le bouton **Table** permet d’afficher toute la surface. Les
+glissements déplacent la vue et la touche Échap quitte le mode Pointer.
 
 Les champs de table et les vitesses de déplacement peuvent être conservés
 avec **Enregistrer les réglages sur le Pi**. Les profils matière sont
