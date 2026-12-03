@@ -12,6 +12,7 @@ from urllib.parse import unquote
 
 from jobs import parse_job
 from usb_probe import identify_usb
+from usb_motion import MotionRejected, MotionTest
 
 MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
@@ -118,8 +119,36 @@ class Handler(BaseHTTPRequestHandler):
                 if data != b"confirm-idle":
                     raise ValueError("Confirme que la machine est à l’arrêt.")
                 with self.server.usb_lock:
+                    if self.server.motion.device is not None:
+                        raise ValueError("Déconnecte le test X/Y avant de relancer le diagnostic.")
                     result = identify_usb()
                 self.respond(200, result)
+                return
+            elif self.path == "/api/usb-motion":
+                command = json.loads(data)
+                if not isinstance(command, dict):
+                    raise ValueError("Commande USB invalide.")
+                motion = self.server.motion
+                if not self.server.usb_lock.acquire(blocking=False):
+                    self.respond(409, {"error": "Une commande USB est déjà en cours."})
+                    return
+                try:
+                    action = command.get("action")
+                    if action == "home" and command.get("confirm") is True:
+                        position = motion.home()
+                    elif action == "disconnect":
+                        motion.close()
+                        position = None
+                    else:
+                        position = motion.jog(action, command.get("step"))
+                except MotionRejected:
+                    raise
+                except (ValueError, OSError):
+                    motion.close()
+                    raise
+                finally:
+                    self.server.usb_lock.release()
+                self.respond(200, {"xy": position})
                 return
             elif self.path == "/api/action":
                 command = json.loads(data)
@@ -130,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.respond(404, {"error": "Page introuvable."})
                 return
-        except (ValueError, TypeError, TimeoutError) as error:
+        except (ValueError, TypeError, OSError) as error:
             self.respond(400, {"error": str(error)})
             return
         self.respond(200, {"ok": True})
@@ -146,5 +175,6 @@ if __name__ == "__main__":
         server.authorization = b"Basic " + base64.b64encode(f"papafly:{password}".encode())
         server.machine = Simulator()
         server.usb_lock = threading.Lock()
+        server.motion = MotionTest()
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
         server.serve_forever()
