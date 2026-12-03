@@ -9,8 +9,12 @@ import time
 import unicodedata
 
 
+DEFAULT_TABLE = (1930, 1575)
+JOG_STEPS = (1, 5, 10, 50)
+
+
 def defaults():
-    return dict(table={"x": 1930, "y": 1575},
+    return dict(table=dict(zip(('x', 'y'), DEFAULT_TABLE)),
                 motion={"homeX": 2400, "homeY": 2400, "feed": 300, "step": 1},
                 materials=[], material="")
 
@@ -34,10 +38,10 @@ def validate_settings(payload):
         "motion": {"homeX": bounded(motion.get("homeX"), 300, 2400, "Origine X"),
                    "homeY": bounded(motion.get("homeY"), 300, 2400, "Origine Y"),
                    "feed": bounded(motion.get("feed"), 60, 2400, "Avance manuelle"),
-                   "step": bounded(motion.get("step"), 1, 5, "Pas manuel")},
+                   "step": bounded(motion.get("step"), min(JOG_STEPS), max(JOG_STEPS), "Pas manuel")},
     }
-    if normalized["motion"]["step"] not in (1, 5):
-        raise ValueError("Le pas manuel doit être de 1 ou 5 mm.")
+    if normalized["motion"]["step"] not in JOG_STEPS:
+        raise ValueError("Le pas manuel doit être de 1, 5, 10 ou 50 mm.")
     materials = payload.get("materials")
     if not isinstance(materials, list):
         raise ValueError("Liste de matières invalide.")
