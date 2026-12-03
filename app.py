@@ -117,6 +117,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/transfer":
             snapshot = self.server.transfer.status()
             snapshot["position"] = self.server.motion.position
+            snapshot["motion"] = self.server.motion.move_snapshot()
             self.respond(200, snapshot)
         elif self.path == "/api/status":
             with self.server.machine.lock:
