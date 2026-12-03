@@ -149,55 +149,75 @@ class Handler(BaseHTTPRequestHandler):
     def sd_status(self):
         server = self.server
         if not server.sd_monitor:
-            self.respond(200, {"state": "offline"})
+            cached = server.sd_status_cache
+            self.respond(200, cached if cached.get("state") == "error" else {"state": "offline"})
             return
-        if not server.usb_lock.acquire(blocking=False):
-            self.respond(200, server.sd_status_cache)
-            return
+        if time.monotonic() - server.sd_checked >= .85 and server.usb_lock.acquire(blocking=False):
+            server.sd_polling = True
+            server.sd_poll_started = time.monotonic()
+            try:
+                threading.Thread(target=self.refresh_sd_status, daemon=True).start()
+            except RuntimeError:
+                server.sd_polling = False
+                server.usb_lock.release()
+        snapshot = dict(server.sd_status_cache)
+        if server.sd_polling and time.monotonic() - server.sd_poll_started >= 3:
+            snapshot["waiting"] = True
+        self.respond(200, snapshot)
+
+    def refresh_sd_status(self):
+        server = self.server
         try:
-            if time.monotonic() - server.sd_checked >= .85:
-                motion = server.motion
-                if motion.device is None:
-                    server.sd_monitor = False
-                    server.sd_status_cache = {"state": "offline"}
-                else:
-                    replies = motion.command("M27", timeout=8)
-                    line = next((r for r in replies if r.startswith("SD printing byte ")), "")
-                    match = re.fullmatch(r"SD printing byte (\d+)/(\d+)", line)
-                    if match:
-                        motion.position = None
-                        offset, size = int(match[1]), int(match[2])
-                        snapshot = {"state": "reading", "bytes": offset, "size": size}
-                        trace = server.sd_trace
-                        if trace is not None and trace.active:
-                            segments = trace.progress(offset, size)
-                            if segments is not None:
-                                snapshot.update(revision=trace.revision, segments_read=segments, total_segments=len(trace.preview))
-                        # The stock firmware reports the planner's XY coordinates.
-                        # Use M114 directly so SD execution never waits on M400.
-                        for response in motion.command("M114", timeout=8):
-                            position = POSITION.match(response)
-                            if position:
-                                snapshot["planned_xy"] = [float(value) for value in position.groups()]
-                                break
-                        server.sd_status_cache = snapshot
-                    elif "Not SD printing" in replies:
-                        if server.sd_trace is not None:
-                            server.sd_trace.active = False
-                        previous = server.sd_status_cache
-                        server.sd_status_cache = {"state": "idle",
-                                                  "last_read": previous.get("bytes", previous.get("last_read", 0)),
-                                                  "last_size": previous.get("size", previous.get("last_size", 0))}
-                    else:
-                        server.sd_status_cache = {"state": "unknown"}
-                server.sd_checked = time.monotonic()
+            motion = server.motion
+            if motion.device is None:
+                server.sd_monitor = False
+                server.sd_status_cache = {"state": "offline"}
+                return
+            # Keep ownership of the serial response until it arrives. Marlin
+            # can defer host queries behind an SD move; never send a second
+            # question or reset the link just because the reply is delayed.
+            replies = motion.command("M27", timeout=None)
+            match = next((found for reply in replies
+                          if (found := re.fullmatch(r"SD printing byte (\d+)/(\d+)", reply))), None)
+            if match:
+                motion.position = None
+                offset, size = int(match[1]), int(match[2])
+                snapshot = {"state": "reading", "bytes": offset, "size": size}
+                trace = server.sd_trace
+                if trace is not None and trace.active:
+                    segments = trace.progress(offset, size)
+                    if segments is not None:
+                        snapshot.update(revision=trace.revision, segments_read=segments, total_segments=len(trace.preview))
+                # Show SD progress before requesting the planner's position.
+                previous = server.sd_status_cache
+                if previous.get("state") == "reading" and previous.get("revision") == snapshot.get("revision"):
+                    if "planned_xy" in previous:
+                        snapshot["planned_xy"] = previous["planned_xy"]
+                server.sd_status_cache = snapshot
+                for response in motion.command("M114", timeout=None):
+                    position = POSITION.match(response)
+                    if position:
+                        server.sd_status_cache = dict(snapshot, planned_xy=[float(value) for value in position.groups()])
+                        break
+            elif "Not SD printing" in replies:
+                if server.sd_trace is not None:
+                    server.sd_trace.active = False
+                previous = server.sd_status_cache
+                server.sd_status_cache = {"state": "idle",
+                                          "last_read": previous.get("bytes", previous.get("last_read", 0)),
+                                          "last_size": previous.get("size", previous.get("last_size", 0))}
+            else:
+                server.sd_status_cache = {"state": "unknown"}
         except (ValueError, OSError) as error:
             server.sd_monitor = False
-            server.motion.close()
-            server.sd_status_cache = {"state": "error", "error": str(error)}
+            try:
+                server.motion.close()
+            finally:
+                server.sd_status_cache = {"state": "error", "error": str(error)}
         finally:
+            server.sd_checked = time.monotonic()
+            server.sd_polling = False
             server.usb_lock.release()
-        self.respond(200, server.sd_status_cache)
 
     def do_POST(self):
         if not self.authorized():
@@ -232,13 +252,15 @@ class Handler(BaseHTTPRequestHandler):
                               for name in ("X-Width", "X-Height", "X-Speed")]
                 selected_feed = self.headers.get("X-Cut-Speed")
                 cut_speed = int(selected_feed) if selected_feed else None
+                travel_feed = self.headers.get("X-Travel-Speed")
+                travel_speed = int(travel_feed) if travel_feed else None
                 if self.path == "/api/library-open":
                     source_id = data.decode("ascii")
                     filename, source = self.server.workspace.get(source_id)
                 else:
                     source = data
                     filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
-                plan = prepare(source, *dimensions, cut_speed=cut_speed)
+                plan = prepare(source, *dimensions, cut_speed=cut_speed, travel_speed=travel_speed)
                 if self.path == "/api/dry-file":
                     entry = self.server.workspace.add(filename, source)
                     source_id, filename = entry["id"], entry["name"]
@@ -390,6 +412,8 @@ if __name__ == "__main__":
         server.sd_monitor = False
         server.sd_trace = None
         server.sd_checked = 0.
+        server.sd_polling = False
+        server.sd_poll_started = 0.
         server.sd_status_cache = {"state": "offline"}
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
         server.serve_forever()
