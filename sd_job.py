@@ -76,7 +76,7 @@ def start_file(motion, lines):
     name, data = prepared_file(lines)
     valid_sizes = {len(data), len(data) + len(lines)}
     if motion.position != [0, 0]:
-        raise ValueError("Fais la prise d’origine USB avant de lancer la découpe.")
+        raise ValueError("Lance Home auto avant la découpe.")
     motion.check_idle()
     if motion.read_position() != [0, 0]:
         raise ValueError("Marlin ne se trouve plus à l’origine.")
