@@ -316,6 +316,9 @@ class Handler(BaseHTTPRequestHandler):
                                 raise ValueError("Le fichier a changé. Recharge-le avant de lancer.")
                             if dry.plan is None or dry.plan.sd_lines is None:
                                 raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
+                            table = self.server.workspace.settings()["table"]
+                            if any(value > table[axis] for value, axis in zip(dry.plan.peak, ("x", "y"))):
+                                raise ValueError("Le parcours dépasse les dimensions enregistrées de la table.")
                             sd_lines = list(dry.plan.sd_lines)
                             trace = SDTrace(dry.plan, dry.revision)
                         name = start_file(motion, sd_lines)
@@ -348,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Confirme que la machine est à l’arrêt.")
                 with self.server.usb_lock:
                     if self.server.motion.device is not None:
-                        raise ValueError("Déconnecte le test X/Y avant de relancer le diagnostic.")
+                        raise ValueError("Déconnecte les commandes USB avant de relancer le diagnostic.")
                     result = identify_usb()
                 self.respond(200, result)
                 return
@@ -369,7 +372,9 @@ class Handler(BaseHTTPRequestHandler):
                         motion.close()
                         position = None
                     else:
-                        position = motion.jog(action, command.get("step"), command.get("feed", 300))
+                        table = self.server.workspace.settings()["table"]
+                        position = motion.jog(action, command.get("step"), command.get("feed", 300),
+                                              bounds=(table["x"], table["y"]))
                 except MotionRejected:
                     raise
                 except (ValueError, OSError):
