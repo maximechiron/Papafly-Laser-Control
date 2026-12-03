@@ -8,8 +8,10 @@
 :root{color-scheme:dark;--base:#0d1416;--surface:#141e20;--raised:#1a2829;--line:#344443;--text:#eef2e8;--muted:#a6b8ad;--green:#a9e3b2;--green-dark:#162c21;--gold:#ffcb83;--danger:#ffaea3;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font:15px system-ui,sans-serif;background:var(--base);color:var(--text)}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a,input,select,summary{outline-offset:3px}a{color:inherit}h1,h2,p{margin:0}p{line-height:1.55}.muted{color:var(--muted)}small{font-size:.77rem}button,select,input[type=number],.button{background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px 12px}.button{display:inline-flex;align-items:center;text-decoration:none}.button[hidden]{display:none}button:enabled,.button,summary{cursor:pointer}button:disabled{opacity:.42}button:hover:enabled,.button:hover{border-color:var(--green)}button.primary,.button.primary{color:#102518;background:var(--green);border-color:var(--green);font-weight:750}.danger{color:var(--danger)}.error{color:var(--danger);min-height:1.25em;overflow-wrap:anywhere}input[type=number]{width:100%;font-family:var(--mono)}input[type=file]{width:100%;min-width:0;color:var(--muted)}input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;margin-right:8px;cursor:pointer}
 .shell{max-width:1540px;margin:auto;padding:0 24px 24px}.header{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);margin-bottom:20px}.brand{display:flex;align-items:center;gap:13px}.brandmark{width:38px;height:38px;display:grid;place-items:center;background:var(--green);color:#14291c;border-radius:10px;font:800 22px var(--mono)}.brand h1{font-size:1.33rem;letter-spacing:-.04em}.brand small{color:var(--muted)}.chip{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:100px;padding:7px 12px;color:var(--muted);font:12px var(--mono);white-space:nowrap}.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:#697c74}.chip[data-live="true"]::before{background:var(--green)}.dashboard{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(310px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:16px;min-width:0}.panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.panel h2{font-size:1.06rem;letter-spacing:-.015em}.visual{padding:0;overflow:hidden}.visual .panel-header{padding:14px 16px;margin:0}.controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}.controls button{min-height:32px;padding:4px 9px}.map{position:relative;background:#101918;touch-action:none}.map canvas{display:block;width:100%;height:clamp(290px,49vh,580px);cursor:grab}.map canvas:active{cursor:grabbing}.empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:35px;color:var(--muted);background:#101918aa}.empty[hidden]{display:none}.empty strong{font-size:1.18rem;color:var(--text);margin-bottom:6px}.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem}.legend label{display:flex;align-items:center;gap:5px}.legend .keys{display:flex;gap:13px;flex-wrap:wrap}.swatch{display:inline-block;width:11px;height:3px;background:var(--gold);vertical-align:middle;margin-right:4px}.swatch.travel{background:#668d86}.swatch.done{background:var(--green)}
-.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.telemetry div{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}.telemetry small{display:block;color:var(--muted);margin-bottom:4px}.telemetry strong{font:600 clamp(.76rem,1.6vw,1.15rem) var(--mono);overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.fields input[type=text],.fields select{width:100%;min-width:0;background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px}.fields label{display:grid;gap:4px;color:var(--muted);font-size:.76rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.actions button{flex:0 1 auto}.status{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:.82rem}.status strong{color:var(--text);font:600 .85rem var(--mono);overflow-wrap:anywhere}progress{width:100%;height:9px;accent-color:var(--green)}.callout{border-left:2px solid var(--gold);padding:6px 9px;background:#ffcb8310;color:var(--gold);font-size:.78rem;margin-bottom:11px}.pad{display:grid;grid-template-columns:repeat(3,44px);gap:5px}.pad button{padding:0;font:700 19px var(--mono)}.motion-row{display:flex;gap:14px;align-items:center}.motion-row .status{margin-top:0}.nested{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.compact{font-size:.82rem;color:var(--muted)}summary{font-weight:650;color:var(--text)}details[open] summary{margin-bottom:10px}.simulation{margin-top:16px}.simulation .stack{grid-template-columns:1fr 1fr}.connection-result{overflow-wrap:anywhere}footer{margin-top:16px;color:var(--muted);font-size:.76rem}
+.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.telemetry div{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}.telemetry small{display:block;color:var(--muted);margin-bottom:4px}.telemetry strong{font:600 clamp(.76rem,1.6vw,1.15rem) var(--mono);overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.search,.fields input[type=text],.fields select{width:100%;min-width:0;background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px}.fields label{display:grid;gap:4px;color:var(--muted);font-size:.76rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.actions button{flex:0 1 auto}.status{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:.82rem}.status strong{color:var(--text);font:600 .85rem var(--mono);overflow-wrap:anywhere}progress{width:100%;height:9px;accent-color:var(--green)}.callout{border-left:2px solid var(--gold);padding:6px 9px;background:#ffcb8310;color:var(--gold);font-size:.78rem;margin-bottom:11px}.pad{display:grid;grid-template-columns:repeat(3,44px);gap:5px}.pad button{padding:0;font:700 19px var(--mono)}.motion-row{display:flex;gap:14px;align-items:center}.motion-row .status{margin-top:0}.nested{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.compact{font-size:.82rem;color:var(--muted)}summary{font-weight:650;color:var(--text)}details[open] summary{margin-bottom:10px}.simulation{margin-top:16px}.simulation .stack{grid-template-columns:1fr 1fr}.connection-result{overflow-wrap:anywhere}footer{margin-top:16px;color:var(--muted);font-size:.76rem}
 @media(max-width:900px){.shell{padding:0 12px 18px}.dashboard{grid-template-columns:1fr}.map canvas{height:clamp(260px,43vh,430px)}.header{min-height:62px;margin-bottom:12px}}@media(max-width:480px){.panel{padding:12px}.visual{padding:0}.chip{padding:5px 8px;font-size:10px}.brand small{display:none}.brand h1{font-size:1.12rem}.simulation .stack{grid-template-columns:1fr}.visual .panel-header{padding:9px 10px}.visual h2{font-size:.92rem}}
+
+.library-list{max-height:290px;overflow:auto;margin-top:8px}.file-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.82rem}.file-row:last-child{border-bottom:0}.file-row .file-name{min-width:0;overflow-wrap:anywhere;flex:1}.file-row .actions{margin:0;gap:4px;justify-content:flex-end}.file-row .actions>*{min-height:32px;padding:4px 8px}.file-row[data-selected=true] .file-name{color:var(--green)}.transfer-progress{margin-top:8px}.transfer-progress[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -54,9 +56,10 @@
       <label>Matière<select id="material" aria-label="Profil matière"></select></label>
     </div>
     <p class="error" id="dry-error" role="status"></p>
-    <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong></div>
+    <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><p id="job-recipe"></p></div>
     <div class="actions"><button id="sd-upload" class="primary" disabled>Envoyer sur la carte SD</button><button data-motion="home">Prendre l’origine USB</button><button id="dry-start" disabled>Lancer la découpe SD</button></div>
     <p class="compact status" id="launch-reason" role="status">Choisis un fichier G-code.</p>
+    <div class="transfer-progress" id="transfer-progress" hidden><progress id="transfer-meter" max="1" value="0" aria-label="Écriture sur la carte SD"></progress><p id="transfer-count" class="compact"></p></div>
     <details class="nested">
       <summary>Gérer les profils matière</summary>
       <div class="fields">
@@ -66,6 +69,12 @@
       <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
       <p class="error" id="material-message" role="status"></p>
     </details>
+  </section>
+  <section class="panel">
+    <div class="panel-header"><h2>Bibliothèque du Pi</h2><span id="library-count" class="chip">0 fichier</span></div>
+    <input class="search" type="search" id="library-search" placeholder="Rechercher un fichier" aria-label="Rechercher dans la bibliothèque">
+    <div id="library-list" class="library-list"></div>
+    <p id="library-message" class="error" role="status"></p>
   </section>
   <section class="panel">
     <div class="panel-header"><h2>Déplacements USB</h2><select id="usb-step" aria-label="Pas USB"><option value="1">1 mm</option><option value="5">5 mm</option></select></div>
@@ -85,6 +94,8 @@
       <div class="actions"><button id="usb-test">Identifier l’Arduino</button><button data-motion="disconnect">Déconnecter l’USB</button></div>
       <p id="usb-result" class="connection-result compact" role="status"></p>
     </details>
+    <div class="actions"><button id="save-settings">Enregistrer les réglages sur le Pi</button></div>
+    <p id="settings-message" class="compact status" role="status">Les réglages enregistrés sont partagés entre tes navigateurs.</p>
   </section>
 </aside>
 </main>
@@ -104,10 +115,31 @@ const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null;
-let transferring = false, uploadedRevision = null;
+let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
+let libraryFiles = [], librarySource = null, settingsRevision = 0, savingSettings = false;
 let sdView = null, sdRead = 0;
 const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
 const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
+const pathCache = new WeakMap();
+function tracePath(path, points){
+  if(points.length<2)return;
+  path.moveTo(points[0][0],points[0][1]);
+  for(let i=1;i<points.length;i++)path.lineTo(points[i][0],points[i][1]);
+}
+function cachedPaths(segments, count){
+  let cache=pathCache.get(segments);
+  if(!cache){
+    cache={cut:new Path2D(),travel:new Path2D(),doneCut:new Path2D(),doneTravel:new Path2D(),count:0};
+    for(const [powered,points] of segments)tracePath(powered?cache.cut:cache.travel,points);
+    pathCache.set(segments,cache);
+  }
+  if(count<cache.count){cache.doneCut=new Path2D();cache.doneTravel=new Path2D();cache.count=0;}
+  for(;cache.count<Math.min(count,segments.length);cache.count++){
+    const [powered,points]=segments[cache.count];
+    tracePath(powered?cache.doneCut:cache.doneTravel,points);
+  }
+  return cache;
+}
 function tableSize() {
   const x = $('table-x').valueAsNumber, y = $('table-y').valueAsNumber;
   return Number.isInteger(x) && x >= 1 && x <= 2500 && Number.isInteger(y) && y >= 1 && y <= 1700 ? [x,y] : null;
@@ -140,17 +172,17 @@ function draw() {
   }
   const cut = $('show-cut').checked, travel = $('show-travel').checked;
   const completed = sdView ? sdRead : 0, segments = sdView?.segments || plan;
-  for (const layer of ['travel','cut','done']) {
-    ctx.strokeStyle=colors[layer];ctx.lineWidth=layer==='travel'?1:1.75;
-    ctx.beginPath();
-    segments.forEach(([powered, points], index)=>{
-      if ((powered && !cut) || (!powered && !travel)) return;
-      if ((index < completed ? 'done' : powered ? 'cut' : 'travel') !== layer) return;
-      const [x,y]=world(points[0]);ctx.moveTo(x,y);
-      for(let i=1;i<points.length;i++){const [px,py]=world(points[i]);ctx.lineTo(px,py);}
-    });
-    ctx.stroke();
+  const paths=cachedPaths(segments,completed);
+  ctx.save();
+  ctx.transform(view.scale,0,0,-view.scale,view.x,view.y);
+  if(travel){ctx.strokeStyle=colors.travel;ctx.lineWidth=1/view.scale;ctx.stroke(paths.travel);}
+  if(cut){ctx.strokeStyle=colors.cut;ctx.lineWidth=1.75/view.scale;ctx.stroke(paths.cut);}
+  if(completed){
+    ctx.strokeStyle=colors.done;ctx.lineWidth=1.75/view.scale;
+    if(travel)ctx.stroke(paths.doneTravel);
+    if(cut)ctx.stroke(paths.doneCut);
   }
+  ctx.restore();
   if(actual){
     const [x,y]=world(actual);
     ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
@@ -204,8 +236,16 @@ async function showDry(state, forceFit=false) {
   $('bounds').textContent=state.peak?state.peak.map(n=>n.toFixed(1)).join(' × ')+' mm depuis X0 Y0':'mm';
   $('segment-count').textContent=state.total?String(state.total):'—';
   $('dry-status').textContent=state.filename?(state.can_download?'Validé · ':'Incompatible pour la découpe · ')+state.filename:'Aucun parcours vérifié';
+  const nominal=Number.isFinite(state.nominal_seconds)?' · '+durationText(state.nominal_seconds)+' hors accélérations':'';
+  $('job-recipe').textContent=state.filename?(state.cut_speed?'Coupe '+state.cut_speed+' mm/min':'Avances du fichier')+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
+}
+function durationText(seconds){
+  if(seconds<60)return seconds+' s';
+  const minutes=Math.floor(seconds/60);
+  return minutes<60?minutes+' min '+String(seconds%60).padStart(2,'0')+' s':
+    Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0')+' min';
 }
 function atOrigin(){
   return usbPosition?.[0]===0 && usbPosition?.[1]===0;
@@ -220,6 +260,7 @@ function updateLaunch(){
   else if(starting)reason='Demande de départ en cours.';
   else if(sdBusy())reason='Marlin signale un fichier SD ouvert ou un état SD inconnu.';
   else if(busy)reason='Commande de déplacement en cours.';
+  else if(pendingVerification)reason='Vérification du fichier en cours.';
   else if(!verified)reason='Choisis un fichier G-code compatible.';
   else if(!dryState.can_download)reason='Ce fichier ne peut pas être utilisé pour la découpe.';
   else if(!uploaded)reason='Envoie le fichier vers la carte SD.';
@@ -235,32 +276,36 @@ async function verifySelected(){
   const requested = ++changeNumber;
   verified=false;updateLaunch();
   if(pendingVerification)return;
-  pendingVerification=true;
+  pendingVerification=true;updateLaunch();
   let handled=requested;
   try {
     do {
       handled=changeNumber;
-      const file=$('dry-file').files[0];
-      if(!file)break;
+      const file=$('dry-file').files[0], saved=librarySource;
+      if(!file&&!saved)break;
       $('dry-error').textContent='';
       $('dry-status').textContent='Vérification en cours…';
       const profile=materials.find(p=>p.name===$('material').value);
-      const headers={'X-Filename':encodeURIComponent(file.name),'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
+      const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
+      if(file)headers['X-Filename']=encodeURIComponent(file.name);
       if(profile)headers['X-Cut-Speed']=String(profile.feed);
       try {
-        const state=await request('/api/dry-file',file,headers);
-        if(handled===changeNumber){verified=true;sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';await showDry(state);}
+        const state=await request(saved?'/api/library-open':'/api/dry-file',saved||file,headers);
+        if(handled===changeNumber){
+          verified=true;sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
+          librarySource=state.source_id;$('dry-file').value='';await showDry(state);loadLibrary();
+        }
       } catch(error) {
         if(handled===changeNumber){plan=[];seen=-1;$('empty').hidden=false;draw();$('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';}
       }
     } while(handled!==changeNumber);
   } finally {pendingVerification=false;updateLaunch();}
 }
-for(const id of ['dry-file','table-x','table-y','material']){
-  $(id).addEventListener('change',()=>{if(!$('dry-file').files.length)fit();verifySelected();});
+$('dry-file').addEventListener('change',()=>{librarySource=null;verifySelected();});
+for(const id of ['table-x','table-y','material']){
+  $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource)fit();verifySelected();});
 }
 let materials=[];
-try{const saved=JSON.parse(localStorage.getItem('papafly:materials')||'[]');if(Array.isArray(saved))materials=saved;}catch(error){}
 let editing=null;
 function refreshMaterials(selected=''){
   $('material').replaceChildren(new Option('Vitesse du fichier',''));
@@ -274,42 +319,125 @@ function editMaterial(name){
   $('material-feed').value=entry?.feed||'';
   $('material-delete').disabled=!entry;
 }
-function writeMaterials(){
-  try{localStorage.setItem('papafly:materials',JSON.stringify(materials));$('material-message').textContent='';}
-  catch(error){$('material-message').textContent='Le navigateur ne permet pas de conserver ces profils.';}
+function currentSettings(){
+  const number=id=>Number($(id).value);
+  return {revision:settingsRevision,table:{x:number('table-x'),y:number('table-y')},
+    motion:{homeX:number('home-x'),homeY:number('home-y'),feed:number('jog-feed'),step:number('usb-step')},
+    materials,material:$('material').value};
+}
+function applySettings(data){
+  settingsRevision=data.revision;
+  $('table-x').value=data.table.x;$('table-y').value=data.table.y;
+  $('home-x').value=data.motion.homeX;$('home-y').value=data.motion.homeY;
+  $('jog-feed').value=data.motion.feed;$('usb-step').value=data.motion.step;
+  materials=data.materials;refreshMaterials(data.material);editMaterial(data.material);
+}
+async function loadSettings(){
+  const data=await request('/api/settings');
+  if(data.revision===0){
+    // One-time migration from the same browser used by the earlier console.
+    const fields=[['table-x','table','x',1,2500],['table-y','table','y',1,1700],['home-x','motion','homeX',300,2400],['home-y','motion','homeY',300,2400],['jog-feed','motion','feed',60,2400],['usb-step','motion','step',1,5]];
+    let migrate=false;
+    try{
+      for(const [id,group,key,low,high] of fields){
+        const value=Number(localStorage.getItem('papafly:'+id));
+        if(Number.isInteger(value)&&value>=low&&value<=high&&(key!=='step'||[1,5].includes(value))){
+          data[group][key]=value;migrate=true;
+        }
+      }
+      const old=JSON.parse(localStorage.getItem('papafly:materials')||'[]');
+      if(Array.isArray(old)){
+        const names=new Set();
+        data.materials=old.filter(item=>{
+          if(typeof item?.name!=='string'||!item.name.trim()||item.name.length>48||names.has(item.name.trim())||
+             !Number.isInteger(item.feed)||item.feed<60||item.feed>6000)return false;
+          names.add(item.name.trim());return true;
+        });
+        migrate=migrate||data.materials.length>0;
+      }
+    }catch(error){}
+    if(migrate){
+      try{applySettings(await request('/api/settings',JSON.stringify(data)));return;}
+      catch(error){applySettings(await request('/api/settings'));return;}
+    }
+  }
+  applySettings(data);
+}
+async function saveSettings(messageId='settings-message'){
+  if(savingSettings)return false;
+  savingSettings=true;$('save-settings').disabled=true;
+  const message=$(messageId);
+  try{
+    const saved=await request('/api/settings',JSON.stringify(currentSettings()));
+    settingsRevision=saved.revision;message.textContent='Enregistré sur le Pi.';
+    return true;
+  }catch(error){message.textContent=error.message;return false;}
+  finally{savingSettings=false;$('save-settings').disabled=false;}
 }
 refreshMaterials();editMaterial('');
+$('save-settings').onclick=()=>saveSettings();
 $('material').addEventListener('change',()=>editMaterial($('material').value));
 $('material-new').onclick=()=>{editMaterial('');$('material-name').focus();};
-$('material-save').onclick=()=>{
+$('material-save').onclick=async()=>{
+  if(savingSettings)return;
   const name=$('material-name').value.trim(), feed=Number($('material-feed').value);
   if(!name||!Number.isInteger(feed)||feed<60||feed>6000){$('material-message').textContent='Renseigne un nom et une avance entre 60 et 6000 mm/min.';return;}
   if(materials.some(p=>p.name===name&&p.name!==editing)){$('material-message').textContent='Ce nom de profil existe déjà.';return;}
-  materials=materials.filter(p=>p.name!==editing);
-  materials.push({name,feed});writeMaterials();refreshMaterials(name);editMaterial(name);verifySelected();
+  const previous=materials, selected=$('material').value;
+  materials=[...materials.filter(p=>p.name!==editing),{name,feed}];refreshMaterials(name);editMaterial(name);
+  if(await saveSettings('material-message'))verifySelected();
+  else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
-$('material-delete').onclick=()=>{
-  if(!editing||!confirm('Supprimer ce profil matière ?'))return;
-  materials=materials.filter(p=>p.name!==editing);writeMaterials();refreshMaterials();editMaterial('');verifySelected();
+$('material-delete').onclick=async()=>{
+  if(savingSettings||!editing||!confirm('Supprimer ce profil matière ?'))return;
+  const previous=materials, selected=$('material').value;
+  materials=materials.filter(p=>p.name!==editing);refreshMaterials();editMaterial('');
+  if(await saveSettings('material-message'))verifySelected();
+  else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
 $('sd-upload').onclick=async()=>{
-  if(transferring||!verified||!dryState.can_download||sdBusy()||
+  if(transferring||transferRequest||!verified||!dryState.can_download||sdBusy()||
      !confirm('Vérifie que la machine est à l’arrêt et que l’alimentation laser est physiquement coupée. Laisse la carte SD dans l’Arduino pendant le transfert.'))return;
   const revision=dryState.revision;
-  transferring=true;uploadedRevision=null;updateMotion();
+  transferRequest=true;transferring=true;uploadedRevision=null;updateMotion();
   $('dry-error').textContent='';
   $('dry-status').textContent='Transfert USB vers la carte SD…';
   try {
-    const data=await request('/api/sd-upload',JSON.stringify({revision,confirm:true}));
-    if(dryState.revision===revision)uploadedRevision=revision;
-    $('dry-status').textContent='Carte SD vérifiée · '+data.name;
-    setConnection(true);
+    showTransfer(await request('/api/sd-upload',JSON.stringify({revision,confirm:true})));
   } catch(error) {
-    usbPosition=null;
+    transferring=false;usbPosition=null;
     $('dry-status').textContent='Transfert interrompu';
     $('dry-error').textContent=error.message;
-  } finally {transferring=false;updateMotion();}
+  } finally {transferRequest=false;updateMotion();}
 };
+function showTransfer(data){
+  if(transferRequest&&data.state==='idle')return;
+  if(!busy&&!starting&&!sdBusy()&&Array.isArray(data.position))usbPosition=data.position;
+  transferring=data.state==='writing';
+  $('transfer-progress').hidden=!transferring;
+  if(transferring){
+    $('transfer-meter').max=data.total;
+    $('transfer-meter').value=data.written;
+    $('transfer-count').textContent=data.written+' / '+data.total+' lignes écrites';
+  }
+  const key=data.revision+':'+data.state;
+  if(key!==transferKey){
+    transferKey=key;
+    if(data.state==='done'){
+      transferRevision=data.revision;
+      if(dryState.revision===data.revision){
+        uploadedRevision=data.revision;
+        $('dry-status').textContent='Carte SD vérifiée · '+data.name;
+      }
+      setConnection(true);
+    }else if(data.state==='error'){
+      usbPosition=null;
+      $('dry-error').textContent=data.error;
+      $('dry-status').textContent='Transfert interrompu';
+    }
+  }
+  updateMotion();
+}
 $('dry-start').onclick=async()=>{
   if(activeDry()||!verified||!dryState.can_download||!atOrigin()||uploadedRevision!==dryState.revision||
      !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la machine est prête à découper.'))return;
@@ -413,18 +541,72 @@ $('sd-list').onclick=async()=>{
   try{const data=await request('/api/sd-files','list');showFiles(data.files);}
   catch(error){$('sd-directory').textContent=error.message;}
 };
-const settingIds=['table-x','table-y','home-x','home-y','jog-feed','usb-step'];
-for(const id of settingIds){
-  try{const value=localStorage.getItem('papafly:'+id);if(value)$(id).value=value;}catch(error){}
-  $(id).addEventListener('change',()=>{try{localStorage.setItem('papafly:'+id,$(id).value);}catch(error){}});
+function searchText(value){return value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function renderLibrary(){
+  const list=$('library-list'), query=searchText($('library-search').value.trim());
+  list.replaceChildren();
+  $('library-count').textContent=libraryFiles.length+' fichier'+(libraryFiles.length===1?'':'s');
+  const files=libraryFiles.filter(file=>searchText(file.name).includes(query));
+  if(!files.length){list.textContent=query?'Aucun résultat.':'Les G-codes validés apparaissent ici.';return;}
+  for(const file of files){
+    const row=document.createElement('div'), label=document.createElement('span'), actions=document.createElement('div');
+    row.className='file-row';row.dataset.selected=String(file.id===librarySource);
+    label.className='file-name';label.textContent=file.name;
+    actions.className='actions';
+    const open=document.createElement('button');open.textContent='Préparer';open.onclick=()=>{
+      if(activeDry()||sdBusy()){$('library-message').textContent='Attends que la machine soit disponible.';return;}
+      $('dry-file').value='';librarySource=file.id;verifySelected();renderLibrary();
+    };
+    const download=document.createElement('a');download.className='button';download.textContent='Télécharger';
+    download.href='/api/library-file/'+encodeURIComponent(file.id);
+    const remove=document.createElement('button');remove.textContent='Supprimer';remove.className='danger';
+    remove.onclick=async()=>{
+      if(!confirm('Retirer '+file.name+' de la bibliothèque du Pi ?'))return;
+      try{
+        const reply=await request('/api/library-delete',file.id);
+        libraryFiles=reply.files;
+        if(librarySource===file.id)librarySource=null;
+        renderLibrary();
+      }catch(error){$('library-message').textContent=error.message;}
+    };
+    actions.append(open,download,remove);row.append(label,actions);list.append(row);
+  }
+}
+$('library-search').oninput=renderLibrary;
+async function loadLibrary(){
+  try{libraryFiles=(await request('/api/library')).files;renderLibrary();}
+  catch(error){$('library-message').textContent=error.message;}
 }
 async function refresh(){
   try{await pollSD();}
   catch(error){$('link-state').textContent='Connexion au Pi interrompue';}
-  finally{window.setTimeout(refresh,850);}
+  finally{window.setTimeout(refresh,1000);}
 }
-showDry({revision:0, state:'idle'}).catch(error=>$('dry-error').textContent=error.message);
-refresh();
+async function refreshTransfer(){
+  try{showTransfer(await request('/api/transfer'));}
+  catch(error){if(transferring)$('dry-error').textContent='Suivi du transfert interrompu.';}
+  finally{window.setTimeout(refreshTransfer,transferring?450:1800);}
+}
+async function initialize(){
+  await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary()]);
+  try{
+    const state=await request('/api/dry-status');
+    if(state.source_id&&state.state==='ready'){
+      verified=true;librarySource=state.source_id;
+      if(state.limits){$('table-x').value=state.limits[0];$('table-y').value=state.limits[1];}
+      const material=materials.find(p=>p.name===$('material').value && p.feed===state.cut_speed)
+        ||materials.find(p=>p.feed===state.cut_speed);
+      refreshMaterials(material?.name||'');editMaterial(material?.name||'');
+      renderLibrary();
+    }
+    await showDry(state);
+    if(transferRevision===state.revision)uploadedRevision=state.revision;
+    updateLaunch();
+  } catch(error){$('dry-error').textContent=error.message;}
+  refresh();
+  refreshTransfer();
+}
+initialize();
 </script>
 </body>
 </html>
