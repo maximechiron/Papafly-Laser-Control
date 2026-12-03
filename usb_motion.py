@@ -1,14 +1,14 @@
-"""Controlled bench motions around the X/Y minimum switches."""
+"""Manual X/Y movement within the configured machine table."""
 
 import re
 from time import monotonic
 
 from usb_probe import identify_connection, open_usb
+from workspace import DEFAULT_TABLE, JOG_STEPS
 
 NUMBER = r"-?\d+(?:\.\d+)?"
 POSITION = re.compile(rf"^X:({NUMBER})\s+Y:({NUMBER})(?:\s|$)")
 DIRECTIONS = {"left": (-1, 0), "right": (1, 0), "down": (0, -1), "up": (0, 1)}
-TRAVEL_MM = 10
 
 
 class MotionRejected(ValueError):
@@ -61,9 +61,9 @@ class MotionTest:
         if "Not SD printing" not in self.command("M27"):
             raise ValueError("Marlin ne confirme pas que la carte SD est à l’arrêt.")
 
-    def read_position(self, wait=True):
+    def read_position(self, wait=True, timeout=15):
         if wait:
-            self.command("M400")
+            self.command("M400", timeout=timeout)
         for reply in self.command("M114"):
             match = POSITION.match(reply)
             if match:
@@ -85,25 +85,25 @@ class MotionTest:
         self.position = position
         return position
 
-    def jog(self, direction, step, speed=300):
+    def jog(self, direction, step, speed=300, *, bounds=DEFAULT_TABLE):
         if self.position is None:
-            raise MotionRejected("Fais d’abord la prise d’origine USB.")
-        if not isinstance(direction, str) or direction not in DIRECTIONS or type(step) is not int or step not in (1, 5):
+            raise MotionRejected("Lance d’abord Home auto.")
+        if not isinstance(direction, str) or direction not in DIRECTIONS or type(step) is not int or step not in JOG_STEPS:
             raise MotionRejected("Déplacement USB invalide.")
         if type(speed) is not int or not 60 <= speed <= 2400:
             raise MotionRejected("Choisis une avance entre 60 et 2400 mm/min.")
         self.check_idle()
         position = self.read_position()
         if position != self.position:
-            raise ValueError("La position a changé hors de Papafly. Refais la prise d’origine.")
+            raise ValueError("La position a changé hors de Papafly. Relance Home auto.")
         target = [coordinate + delta * step for coordinate, delta in zip(position, DIRECTIONS[direction])]
-        if not all(0 <= coordinate <= TRAVEL_MM for coordinate in target):
-            raise MotionRejected(f"Le test est limité à X0–{TRAVEL_MM} et Y0–{TRAVEL_MM} mm.")
+        if not all(0 <= coordinate <= limit for coordinate, limit in zip(target, bounds)):
+            raise MotionRejected(f"Destination hors table : X0–{bounds[0]} mm, Y0–{bounds[1]} mm.")
         self.command("M5")
         self.command("G21")
         self.command("G90")
         self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{speed}")
-        self.position = self.read_position()
+        self.position = self.read_position(timeout=15 + 60 * step / speed)
         if self.position != target:
             raise ValueError(f"Position inattendue après déplacement : {self.position}.")
         return self.position
