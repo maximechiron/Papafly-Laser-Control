@@ -48,8 +48,10 @@ def numeric(value):
 
 
 def prepare(raw, width, height, speed, cut_speed=None):
-    if not (1 <= width <= 2500 and 1 <= height <= 1700 and 60 <= speed <= 2400):
-        raise ValueError("Dimensions ou vitesse hors plage.")
+    if not (1 <= width <= 2500 and 1 <= height <= 1700):
+        raise ValueError("Dimensions de table hors plage. Saisis X de 1 à 2500 mm et Y de 1 à 1700 mm.")
+    if not 60 <= speed <= 2400:
+        raise ValueError("Vitesse d’essai hors plage.")
     if cut_speed is not None and not 60 <= cut_speed <= 6000:
         raise ValueError("Avance matière hors plage (60 à 6000 mm/min).")
     position = [0., 0.]
@@ -116,7 +118,10 @@ def prepare(raw, width, height, speed, cut_speed=None):
             drawing.append(target)
         for x, y in points:
             if not (0 <= x <= width and 0 <= y <= height):
-                raise ValueError(f"Ligne {line} : le trajet sort de la zone de test.")
+                raise ValueError(
+                    f"Ligne {line} : X {numeric(x)} mm, Y {numeric(y)} mm "
+                    f"hors de la table configurée ({width} × {height} mm)."
+                )
             peak = [max(peak[0], x), max(peak[1], y)]
         commands.append(f"{command} F{numeric(feed)}")
         if len(commands) > 16000:
