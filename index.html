@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papafly Laser Control</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui;background:#10171d;color:#eef6fa}
+body{max-width:950px;margin:auto;padding:20px}
+header{margin-bottom:26px;border-bottom:1px solid #33414d;padding-bottom:16px}
+h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:.35em 0}
+h2{font-size:1.15rem;margin:0 0 1rem}
+p{line-height:1.5}
+small,.muted{color:#abbbc6}
+main{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
+section{padding:20px;border:1px solid #35444e;background:#19232b;border-radius:12px}
+button,select{font:inherit;color:inherit;background:#25343e;border:1px solid #506572;border-radius:8px;min-height:44px;padding:8px 13px}
+button:enabled{cursor:pointer}
+button:disabled{opacity:.42}
+button.primary{background:#b4eb73;color:#14250d;border-color:#b4eb73;font-weight:650}
+button.cancel{border-color:#e28d82;color:#ffb1a6}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:8px;margin:18px 0}
+.pad button{padding:0}
+progress{width:100%;accent-color:#b4eb73}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#message{min-height:1.5em;color:#ffb1a6}
+input{max-width:100%}
+@media(max-width:680px){main{grid-template-columns:1fr}}
+</style>
+<header><h1>Papafly Laser Control</h1><p class="muted">Simulateur · aucune machine connectée</p></header>
+<main>
+<section>
+<h2>Déplacements</h2>
+<p id="position">X 0 mm · Y 0 mm</p>
+<label for="step">Pas de déplacement</label>
+<select id="step"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10" selected>10 mm</option><option value="50">50 mm</option></select>
+<div class="pad">
+<span></span><button data-action="up" aria-label="Y positif">↑</button><span></span>
+<button data-action="left" aria-label="X négatif">←</button><button data-action="home" aria-label="Origine X et Y">⌂</button><button data-action="right" aria-label="X positif">→</button>
+<span></span><button data-action="down" aria-label="Y négatif">↓</button>
+</div>
+</section>
+<section>
+<h2>Fichier de découpe</h2>
+<input type="file" id="file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier G-code">
+<button id="upload">Charger</button>
+<p id="job" class="muted">Aucun fichier chargé</p>
+<p id="state">Prêt</p>
+<progress id="progress" max="100" value="0" aria-label="Progression"></progress>
+<div class="row">
+<button data-action="start" class="primary" disabled>Lancer</button>
+<button data-action="pause" disabled>Pause</button>
+<button data-action="resume" disabled>Reprendre</button>
+<button data-action="cancel" class="cancel" disabled>Annuler</button>
+</div>
+<p role="status" id="message"></p>
+</section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const labels = {idle:'Prêt', running:'Découpe simulée', paused:'En pause', finished:'Terminée', cancelled:'Annulée'};
+let pending = false;
+async function refresh() {
+  const response = await fetch('/api/status');
+  if (!response.ok) throw Error('Connexion au simulateur indisponible.');
+  const state = await response.json();
+  byId('position').textContent = 'X ' + state.xy[0] + ' mm · Y ' + state.xy[1] + ' mm';
+  byId('job').textContent = state.file ? state.file + ' · ' + state.lines + ' lignes' : 'Aucun fichier chargé';
+  byId('state').textContent = labels[state.mode] + ' · ' + state.progress + ' %';
+  byId('progress').value = state.progress;
+  const busy = ['running', 'paused'].includes(state.mode);
+  const available = {start: !busy && state.lines, pause: state.mode === 'running', resume: state.mode === 'paused', cancel: busy};
+  document.querySelectorAll('[data-action]').forEach(button => {
+    const action = button.dataset.action;
+    button.disabled = pending || !(action in available ? available[action] : !busy);
+  });
+  byId('upload').disabled = pending || busy;
+}
+async function post(path, body, headers = {}) {
+  if (pending) return;
+  pending = true;
+  byId('message').textContent = '';
+  try {
+    const response = await fetch(path, {method: 'POST', body, headers: {'X-Papafly-Request':'1', ...headers}});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+  } catch (error) {
+    byId('message').textContent = error.message;
+  } finally {
+    pending = false;
+    await poll();
+  }
+}
+async function poll() {
+  try { await refresh(); } catch (error) { byId('message').textContent = error.message; }
+}
+document.querySelectorAll('[data-action]').forEach(button => {
+  button.onclick = () => post('/api/action', JSON.stringify({action: button.dataset.action, step: Number(byId('step').value)}));
+});
+byId('upload').onclick = () => {
+  const file = byId('file').files[0];
+  if (file) post('/api/file', file, {'X-Filename': encodeURIComponent(file.name)});
+  else byId('message').textContent = 'Sélectionne un fichier G-code.';
+};
+poll();
+setInterval(poll, 750);
+</script>
+</html>
