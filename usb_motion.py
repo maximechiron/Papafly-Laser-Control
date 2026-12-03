@@ -37,10 +37,18 @@ class MotionTest:
 
     def command(self, command, timeout=15):
         self.device.write((command + "\n").encode("ascii"))
-        deadline = monotonic() + timeout
+        deadline = None if timeout is None else monotonic() + timeout
         replies = []
-        while monotonic() < deadline:
-            reply = self.device.readline().decode("ascii", errors="replace").strip()
+        pending = bytearray()
+        while deadline is None or monotonic() < deadline:
+            chunk = self.device.readline()
+            if not chunk:
+                continue
+            pending.extend(chunk)
+            if not pending.endswith(b"\n"):
+                continue
+            reply = pending.decode("ascii", errors="replace").strip()
+            pending.clear()
             if reply.startswith(("Error:", "echo:Unknown command", "!!")) or reply == "start":
                 raise ValueError(f"Marlin a interrompu {command} : {reply}")
             if reply == "ok" or reply.startswith("ok "):
