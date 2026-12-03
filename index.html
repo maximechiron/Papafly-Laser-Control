@@ -55,6 +55,10 @@
       <label>Table Y (mm)<input id="table-y" type="number" min="1" max="1700" value="1575"></label>
       <label>Matière<select id="material" aria-label="Profil matière"></select></label>
     </div>
+    <div class="fields">
+      <label>Coupe (mm/min)<input id="job-cut-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
+      <label>À vide (mm/min)<input id="job-travel-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
+    </div>
     <p class="error" id="dry-error" role="status"></p>
     <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><p id="job-recipe"></p></div>
     <div class="actions"><button id="sd-upload" class="primary" disabled>Envoyer sur la carte SD</button><button data-motion="home">Prendre l’origine USB</button><button id="dry-start" disabled>Lancer la découpe SD</button></div>
@@ -64,7 +68,8 @@
       <summary>Gérer les profils matière</summary>
       <div class="fields">
         <label>Nom<input id="material-name" type="text" maxlength="48"></label>
-        <label>Avance de coupe (mm/min)<input id="material-feed" type="number" min="60" max="6000"></label>
+        <label>Coupe (mm/min)<input id="material-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
+        <label>À vide (mm/min)<input id="material-travel" type="number" min="60" max="6000" placeholder="Fichier"></label>
       </div>
       <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
       <p class="error" id="material-message" role="status"></p>
@@ -115,6 +120,7 @@ const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null;
+let sdWaiting = false;
 let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
 let transferGeneration = -1, transferFinished = false, transferSession = null;
 let libraryFiles = [], librarySource = null, settingsRevision = 0, savingSettings = false;
@@ -217,7 +223,7 @@ function setConnection(connected){
   $('link-state').textContent=connected?'Marlin connecté':'USB à connecter';
 }
 function activeDry(){return starting || transferring}
-function sdBusy(){return ['reading','unknown'].includes(sdState)}
+function sdBusy(){return sdWaiting||['reading','unknown'].includes(sdState)}
 function updateMotion(){
   document.querySelectorAll('[data-motion]').forEach(button=>{
     button.disabled=busy||activeDry()||sdBusy()||(!usbPosition&&!['home','disconnect'].includes(button.dataset.motion));
@@ -238,7 +244,8 @@ async function showDry(state, forceFit=false) {
   $('segment-count').textContent=state.total?String(state.total):'—';
   $('dry-status').textContent=state.filename?(state.can_download?'Validé · ':'Incompatible pour la découpe · ')+state.filename:'Aucun parcours vérifié';
   const nominal=Number.isFinite(state.nominal_seconds)?' · '+durationText(state.nominal_seconds)+' hors accélérations':'';
-  $('job-recipe').textContent=state.filename?(state.cut_speed?'Coupe '+state.cut_speed+' mm/min':'Avances du fichier')+nominal:'';
+  const speedLabel=value=>value?value+' mm/min':'fichier';
+  $('job-recipe').textContent=state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
 }
@@ -268,7 +275,7 @@ function updateLaunch(){
   else if(!atOrigin())reason='Fais la prise d’origine USB pour autoriser le départ.';
   else reason='Fichier sur la carte SD et origine confirmée.';
   $('launch-reason').textContent=reason;
-  for(const id of ['dry-file','table-x','table-y','material'])$(id).disabled=activeDry()||sdBusy();
+  for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed'])$(id).disabled=activeDry()||sdBusy();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
 }
@@ -286,10 +293,10 @@ async function verifySelected(){
       if(!file&&!saved)break;
       $('dry-error').textContent='';
       $('dry-status').textContent='Vérification en cours…';
-      const profile=materials.find(p=>p.name===$('material').value);
       const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
       if(file)headers['X-Filename']=encodeURIComponent(file.name);
-      if(profile)headers['X-Cut-Speed']=String(profile.feed);
+      if($('job-cut-feed').value)headers['X-Cut-Speed']=$('job-cut-feed').value;
+      if($('job-travel-feed').value)headers['X-Travel-Speed']=$('job-travel-feed').value;
       try {
         const state=await request(saved?'/api/library-open':'/api/dry-file',saved||file,headers);
         if(handled===changeNumber){
@@ -303,22 +310,28 @@ async function verifySelected(){
   } finally {pendingVerification=false;updateLaunch();}
 }
 $('dry-file').addEventListener('change',()=>{librarySource=null;verifySelected();});
-for(const id of ['table-x','table-y','material']){
+for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed']){
   $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource)fit();verifySelected();});
 }
 let materials=[];
 let editing=null;
 function refreshMaterials(selected=''){
   $('material').replaceChildren(new Option('Vitesse du fichier',''));
-  for(const entry of materials)$('material').add(new Option(entry.name+' · '+entry.feed+' mm/min',entry.name));
+  for(const entry of materials)$('material').add(new Option(entry.name,entry.name));
   $('material').value=selected;
 }
 function editMaterial(name){
   const entry=materials.find(p=>p.name===name);
   editing=entry?entry.name:null;
   $('material-name').value=entry?.name||'';
-  $('material-feed').value=entry?.feed||'';
+  $('material-feed').value=entry?.feed??'';
+  $('material-travel').value=entry?.travel??'';
   $('material-delete').disabled=!entry;
+}
+function applyProfile(name){
+  const entry=materials.find(p=>p.name===name);
+  $('job-cut-feed').value=entry?.feed??'';
+  $('job-travel-feed').value=entry?.travel??'';
 }
 function currentSettings(){
   const number=id=>Number($(id).value);
@@ -331,7 +344,7 @@ function applySettings(data){
   $('table-x').value=data.table.x;$('table-y').value=data.table.y;
   $('home-x').value=data.motion.homeX;$('home-y').value=data.motion.homeY;
   $('jog-feed').value=data.motion.feed;$('usb-step').value=data.motion.step;
-  materials=data.materials;refreshMaterials(data.material);editMaterial(data.material);
+  materials=data.materials;refreshMaterials(data.material);editMaterial(data.material);applyProfile(data.material);
 }
 async function loadSettings(){
   const data=await request('/api/settings');
@@ -377,23 +390,30 @@ async function saveSettings(messageId='settings-message'){
 }
 refreshMaterials();editMaterial('');
 $('save-settings').onclick=()=>saveSettings();
-$('material').addEventListener('change',()=>editMaterial($('material').value));
+$('material').addEventListener('change',()=>{
+  const selected=$('material').value;editMaterial(selected);applyProfile(selected);verifySelected();
+});
 $('material-new').onclick=()=>{editMaterial('');$('material-name').focus();};
 $('material-save').onclick=async()=>{
   if(savingSettings)return;
-  const name=$('material-name').value.trim(), feed=Number($('material-feed').value);
-  if(!name||!Number.isInteger(feed)||feed<60||feed>6000){$('material-message').textContent='Renseigne un nom et une avance entre 60 et 6000 mm/min.';return;}
+  const name=$('material-name').value.trim();
+  const cutInput=$('material-feed').value, travelInput=$('material-travel').value;
+  const feed=cutInput?Number(cutInput):null, travel=travelInput?Number(travelInput):null;
+  const isFeed=value=>value===null||(Number.isInteger(value)&&value>=60&&value<=6000);
+  if(!name||(feed===null&&travel===null)||!isFeed(feed)||!isFeed(travel)){
+    $('material-message').textContent='Donne un nom et au moins une avance entre 60 et 6000 mm/min.';return;
+  }
   if(materials.some(p=>p.name===name&&p.name!==editing)){$('material-message').textContent='Ce nom de profil existe déjà.';return;}
   const previous=materials, selected=$('material').value;
-  materials=[...materials.filter(p=>p.name!==editing),{name,feed}];refreshMaterials(name);editMaterial(name);
-  if(await saveSettings('material-message'))verifySelected();
+  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel}];refreshMaterials(name);editMaterial(name);
+  if(await saveSettings('material-message')){applyProfile(name);verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
 $('material-delete').onclick=async()=>{
   if(savingSettings||!editing||!confirm('Supprimer ce profil matière ?'))return;
   const previous=materials, selected=$('material').value;
   materials=materials.filter(p=>p.name!==editing);refreshMaterials();editMaterial('');
-  if(await saveSettings('material-message'))verifySelected();
+  if(await saveSettings('material-message')){applyProfile('');verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
 $('sd-upload').onclick=async()=>{
@@ -494,15 +514,16 @@ $('sd-link').onclick=async()=>{
 };
 async function pollSD(){
   const data=await request('/api/sd-status');
-  sdState=data.state;
+  sdState=data.state;sdWaiting=Boolean(data.waiting);
   const label={offline:'Suivi inactif',idle:'SD à l’arrêt',reading:'Fichier SD ouvert',unknown:'État SD inconnu',error:'Suivi interrompu'};
   $('sd-state').textContent=label[data.state]||'Suivi inactif';
   $('sd-state').dataset.live=String(data.state==='reading'||data.state==='idle');
-  $('sd-link').disabled=['reading','idle','unknown'].includes(data.state)||activeDry();
+  $('sd-link').disabled=sdWaiting||['reading','idle','unknown'].includes(data.state)||activeDry();
   const size=data.size||data.last_size, bytes=data.bytes??data.last_read;
   const pct=size?Math.min(100,100*bytes/size):0;
   $('sd-progress').value=pct;
   $('sd-info').textContent=data.error||(data.state==='reading'?pct.toFixed(1)+' % lus · '+data.bytes+' / '+data.size+' octets':size?'Lecture SD arrêtée · dernier relevé '+pct.toFixed(1)+' %':'Le suivi affiche les octets lus par Marlin.');
+  if(sdWaiting)$('sd-info').textContent+=' · En attente du prochain relevé Marlin.';
   if(data.state==='reading'&&Number.isInteger(data.revision)){
     const oldRead=sdRead, oldXY=actual;
     let newView=false;
@@ -606,9 +627,10 @@ async function initialize(){
     if(state.source_id&&state.state==='ready'){
       verified=true;librarySource=state.source_id;
       if(state.limits){$('table-x').value=state.limits[0];$('table-y').value=state.limits[1];}
-      const material=materials.find(p=>p.name===$('material').value && p.feed===state.cut_speed)
-        ||materials.find(p=>p.feed===state.cut_speed);
+      const matches=p=>(p.feed??null)===(state.cut_speed??null)&&(p.travel??null)===(state.travel_speed??null);
+      const material=materials.find(p=>p.name===$('material').value&&matches(p))||materials.find(matches);
       refreshMaterials(material?.name||'');editMaterial(material?.name||'');
+      $('job-cut-feed').value=state.cut_speed??'';$('job-travel-feed').value=state.travel_speed??'';
       renderLibrary();
     }
     await showDry(state);
