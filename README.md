@@ -35,7 +35,7 @@ lorsque la machine est à l’arrêt.
 3. Machine à l’arrêt et laser physiquement hors tension, envoie le
    fichier sur la carte SD laissée dans l’Arduino. Le transfert s’exécute
    en arrière-plan, avec une progression affichée dans le navigateur.
-   Effectue la prise d’origine USB avant de lancer.
+   Utilise **Home auto** avant de lancer.
 4. Lorsque la machine est prête, **Lancer la découpe SD** sélectionne
    le fichier sur la carte et demande à Marlin de le démarrer. Les segments
    colorés correspondent aux mouvements lus sur la carte. La lecture peut
@@ -50,6 +50,10 @@ Il permet aussi de récupérer l’export préparé. La bibliothèque du Pi
 conserve les **fichiers d’origine**, permet de les rechercher et de les
 télécharger à nouveau. Supprimer un fichier de la bibliothèque ne touche
 pas sa copie sur la carte de l’Arduino.
+
+Le panneau **Commande machine** regroupe les axes X et Y, le choix du
+pas (1, 5, 10 ou 50 mm) et **Home auto**. Les déplacements manuels sont
+bornés par les dimensions enregistrées de la table.
 
 Les champs de table et les vitesses de déplacement peuvent être conservés
 avec **Enregistrer les réglages sur le Pi**. Les profils matière sont
