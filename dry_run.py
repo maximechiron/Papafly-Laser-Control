@@ -19,6 +19,8 @@ class Plan:
     sd_lines: list
     sd_name: str
     sd_move_lines: list
+    cut_speed: int
+    nominal_seconds: float
 
 
 def arc_geometry(start, target, center, clockwise):
@@ -61,6 +63,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
     peak = [0., 0.]
     commands = []
     preview = []
+    nominal_seconds = 0.
     powered = False
     power_seen = False
     original_feed = None
@@ -69,7 +72,9 @@ def prepare(raw, width, height, speed, cut_speed=None):
     sd_move_lines = []
     for line, _, code, args in read_commands(raw):
         if code == "G4":
-            sd_lines.append(f"G4 P{dwell_milliseconds(line, args)}")
+            duration = dwell_milliseconds(line, args)
+            sd_lines.append(f"G4 P{duration}")
+            nominal_seconds += duration / 1000
             continue
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
@@ -100,6 +105,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
         command = f"G1 X{numeric(target[0])} Y{numeric(target[1])}"
         points = [target]
         drawing = [position, target]
+        distance = math.hypot(target[0] - position[0], target[1] - position[1])
         path_command = command.replace("G1 ", "G0 ", 1) if code == "G0" else command
         if code in {"G2", "G3"}:
             if "R" in args or not set(args) & {"I", "J"}:
@@ -114,6 +120,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
             command = f"{code} X{numeric(target[0])} Y{numeric(target[1])} I{numeric(i)} J{numeric(j)}"
             path_command = command
             initial, direction, sweep, radius = geometry
+            distance = sweep * radius
             count = max(2, min(32, math.ceil(sweep / (math.pi / 16))))
             drawing = [position]
             for sample in range(1, count):
@@ -141,6 +148,8 @@ def prepare(raw, width, height, speed, cut_speed=None):
                 sd_valid = False
         sd_feed = cut_speed if powered and cut_speed is not None else original_feed
         sd_lines.append(path_command + (f" F{numeric(sd_feed)}" if sd_feed is not None else ""))
+        if sd_feed:
+            nominal_seconds += distance * 60 / min(sd_feed, 6000)
         sd_move_lines.append(len(sd_lines) - 1)
         position = target
     if not commands:
@@ -149,7 +158,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
     exportable = sd_valid and power_seen and not powered
     name = prepared_file(sd_lines)[0] if exportable else None
     return Plan(commands, position, (width, height), tuple(peak), preview,
-                sd_lines if exportable else None, name, sd_move_lines)
+                sd_lines if exportable else None, name, sd_move_lines, cut_speed, nominal_seconds)
 
 
 class DryRun:
@@ -163,29 +172,33 @@ class DryRun:
         self.started = None
         self.plan = None
         self.filename = ''
+        self.source_id = None
         self.progress = 0
         self.state = "idle"
         self.error = ""
 
-    def load(self, plan, filename):
+    def load(self, plan, filename, source_id=None):
         with self.guard:
             if self.state in {"running", "paused"}:
                 raise ValueError("Un essai réel est déjà en cours.")
             self.plan, self.filename, self.state, self.progress, self.error = plan, filename, "ready", 0, ""
             self.revision += 1
+            self.source_id = source_id
             self.xy = None
             self.started = None
 
     def status(self):
         with self.guard:
-            return dict(state=self.state, filename=self.filename, progress=self.progress, error=self.error,
+            return dict(state=self.state, filename=self.filename, source_id=self.source_id, progress=self.progress, error=self.error,
                         peak=self.plan.peak if self.plan else None,
                         total=len(self.plan.commands) if self.plan else 0,
                         revision=self.revision, xy=self.xy, stopping=self.stop.is_set() and self.state in {"running", "paused"},
                         can_download=self.state in {"ready", "done"} and self.plan.sd_lines is not None,
                         limits=self.plan.limits if self.plan else None,
                         preview_available=bool(self.plan),
-                        sd_name=self.plan.sd_name if self.plan else None)
+                        sd_name=self.plan.sd_name if self.plan else None,
+                        cut_speed=self.plan.cut_speed if self.plan else None,
+                        nominal_seconds=round(self.plan.nominal_seconds) if self.plan else None)
 
     def preview(self):
         with self.guard:
