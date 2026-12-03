@@ -39,3 +39,54 @@ class SDJobTests(unittest.TestCase):
             start_file(device, ["M5"])
         self.assertNotIn("M24", device.sent)
         self.assertEqual(list_files(device), [])
+
+
+class SDTransferTests(unittest.TestCase):
+    def setUp(self):
+        from sd_job import upload_file
+
+        self.upload = upload_file
+        self.lines = ["M5", "G21", "G90", "M3 S35", "G1 X5 Y5 F450", "M5"]
+
+    def test_transfer_checks_open_close_and_crlf_size(self):
+        from sd_job import numbered
+
+        name, _ = prepared_file(self.lines)
+        expected = sum(len(line) + 2 for line in self.lines)
+        wire = []
+
+        class Serial:
+            position = [0, 0]
+
+            def check_idle(self):
+                pass
+
+            def command(self, command, timeout=15):
+                wire.append(command)
+                if command.startswith("M28 "):
+                    return [f"Writing to file: {name}"]
+                if command == "M29":
+                    return ["Done saving file."]
+                if command == "M20":
+                    return ["Begin file list", f"{name} {expected}", "End file list"]
+                return []
+
+        self.assertEqual(self.upload(Serial(), self.lines, first=200000), name)
+        self.assertIn(numbered(200004, "M3 S35"), wire)
+        self.assertNotIn("M24", wire)
+        self.assertNotIn("M3 S35", wire)
+
+    def test_rejects_writing_without_open_confirmation(self):
+        wire = []
+
+        class Serial:
+            def check_idle(self):
+                pass
+
+            def command(self, command, timeout=15):
+                wire.append(command)
+                return []
+
+        with self.assertRaisesRegex(ValueError, "ouvert"):
+            self.upload(Serial(), self.lines, first=200000)
+        self.assertFalse(any("M3 S35" in command for command in wire))
