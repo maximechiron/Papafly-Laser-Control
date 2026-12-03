@@ -86,3 +86,26 @@ SSH. Pour une mise à jour, copie les nouveaux fichiers et lance
 `sudo systemctl restart papafly` depuis le Pi lorsque la machine est à
 l’arrêt. Pour lire les journaux, lance
 `sudo journalctl -u papafly -n 30 --no-pager`.
+
+## Console d’atelier
+
+Charge ton fichier via **Préparer le fichier**. La carte XY distingue les
+trajets, la coupe prévue et les segments déjà parcourus. Le zoom, le
+déplacement de la vue et les filtres n’affectent que l’aperçu. Les réglages
+du panneau sont mémorisés dans le navigateur. Les coordonnées remontent
+de Marlin après des segments terminés. La pause et l’arrêt de l’essai
+s’appliquent après le segment en cours.
+
+Après un essai terminé, **Télécharger le G-code SD** prépare un fichier
+XY au nom court pour la carte de l’Arduino. L’export conserve les avances
+du fichier source, les arcs I/J et les commandes de puissance M3/M5.
+Il exige une avance explicite avant les mouvements sous puissance et
+rejette les déplacements rapides sous puissance. La limite choisie pour
+l’essai à vide ne change pas les avances de découpe dans l’export.
+
+Copie le fichier téléchargé sur la carte SD, réinsère la carte et lance la
+découpe depuis l’écran de la machine. Pour voir la lecture du fichier SD,
+active le suivi depuis Papafly avant de lancer la découpe. Ce suivi
+indique les octets lus par Marlin, tandis que la fonction Fin de coupe
+reste gérée par le firmware. La commande de pause du navigateur concerne
+uniquement l’essai laser hors tension.
