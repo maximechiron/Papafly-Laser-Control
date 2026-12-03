@@ -2,6 +2,7 @@
 
 import math
 import threading
+import time
 from dataclasses import dataclass
 
 from jobs import MOVES, read_commands
@@ -13,9 +14,11 @@ class Plan:
     final_position: list
     limits: tuple
     peak: tuple
+    preview: list
+    sd_lines: list
 
 
-def arc_points(start, target, center, clockwise):
+def arc_geometry(start, target, center, clockwise):
     x, y = center
     radius = math.hypot(start[0] - x, start[1] - y)
     end_radius = math.hypot(target[0] - x, target[1] - y)
@@ -27,6 +30,12 @@ def arc_points(start, target, center, clockwise):
     sweep = math.tau if start == target else ((final - initial) * direction) % math.tau
     if sweep <= 1e-10:
         raise ValueError("Arc de balayage nul.")
+    return initial, direction, sweep, radius
+
+
+def arc_points(center, geometry):
+    x, y = center
+    initial, direction, sweep, radius = geometry
     for angle, point in enumerate(((x + radius, y), (x, y + radius), (x - radius, y), (x, y - radius))):
         if ((angle * math.pi / 2 - initial) * direction) % math.tau <= sweep:
             yield point
@@ -44,10 +53,25 @@ def prepare(raw, width, height, speed):
     feed = speed
     peak = [0., 0.]
     commands = []
+    preview = []
+    powered = False
+    power_seen = False
+    original_feed = None
+    sd_valid = True
+    sd_lines = ["M5", "G21", "G90"]
     for line, _, code, args in read_commands(raw):
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
                 raise ValueError(f"Ligne {line} : paramètres incompatibles avec {code}.")
+            if code == "M3":
+                power = args.get("S", 255)
+                if not 0 <= power <= 255 or power != int(power):
+                    raise ValueError(f"Ligne {line} : puissance S hors plage ou non entière.")
+                powered = power > 0
+                sd_lines.append(f"M3 S{int(power)}" if "S" in args else "M3")
+            elif code == "M5":
+                powered = False
+                sd_lines.append("M5")
             if code in {"G90", "G91"}:
                 relative = code == "G91"
             continue
@@ -56,38 +80,66 @@ def prepare(raw, width, height, speed):
         if "F" in args:
             if args["F"] < 60:
                 raise ValueError(f"Ligne {line} : avance inférieure à 60 mm/min.")
-            feed = min(speed, args["F"])
+            original_feed = args["F"]
+            feed = min(speed, original_feed)
         if not (set(args) & {"X", "Y", "I", "J", "R"}):
             continue
         target = [round(old + args.get(axis, 0), 6) if relative else round(args.get(axis, old), 6)
                   for axis, old in zip("XY", position)]
         command = f"G1 X{numeric(target[0])} Y{numeric(target[1])}"
         points = [target]
+        drawing = [position, target]
+        path_command = command.replace("G1 ", "G0 ", 1) if code == "G0" else command
         if code in {"G2", "G3"}:
             if "R" in args or not set(args) & {"I", "J"}:
                 raise ValueError(f"Ligne {line} : seuls les arcs XY à centre I/J sont pris en charge.")
             i, j = round(args.get("I", 0), 6), round(args.get("J", 0), 6)
             center = [position[0] + i, position[1] + j]
             try:
-                points.extend(arc_points(position, target, center, code == "G2"))
+                geometry = arc_geometry(position, target, center, code == "G2")
+                points.extend(arc_points(center, geometry))
             except ValueError as error:
                 raise ValueError(f"Ligne {line} : {error}") from error
             command = f"{code} X{numeric(target[0])} Y{numeric(target[1])} I{numeric(i)} J{numeric(j)}"
+            path_command = command
+            initial, direction, sweep, radius = geometry
+            count = max(2, min(32, math.ceil(sweep / (math.pi / 16))))
+            drawing = [position]
+            for sample in range(1, count):
+                angle = initial + direction * sweep * sample / count
+                drawing.append([round(center[0] + radius * math.cos(angle), 4),
+                                round(center[1] + radius * math.sin(angle), 4)])
+            drawing.append(target)
         for x, y in points:
             if not (0 <= x <= width and 0 <= y <= height):
                 raise ValueError(f"Ligne {line} : le trajet sort de la zone de test.")
             peak = [max(peak[0], x), max(peak[1], y)]
         commands.append(f"{command} F{numeric(feed)}")
+        if len(commands) > 16000:
+            raise ValueError("Ce fichier dépasse la limite de 16 000 segments.")
+        preview.append([powered, drawing])
+        if powered:
+            power_seen = True
+            if original_feed is None or code == "G0":
+                sd_valid = False
+        sd_lines.append(path_command + (f" F{numeric(original_feed)}" if original_feed is not None else ""))
         position = target
     if not commands:
         raise ValueError("Aucun déplacement XY trouvé.")
-    return Plan(commands, position, (width, height), tuple(peak))
+    sd_lines.append("M5")
+    return Plan(commands, position, (width, height), tuple(peak), preview,
+                sd_lines if sd_valid and power_seen and not powered else None)
 
 
 class DryRun:
     def __init__(self):
         self.guard = threading.Lock()
         self.stop = threading.Event()
+        self.gate = threading.Condition(self.guard)
+        self.paused = False
+        self.revision = 0
+        self.xy = None
+        self.started = None
         self.plan = None
         self.filename = ''
         self.progress = 0
@@ -96,19 +148,45 @@ class DryRun:
 
     def load(self, plan, filename):
         with self.guard:
-            if self.state == "running":
+            if self.state in {"running", "paused"}:
                 raise ValueError("Un essai réel est déjà en cours.")
             self.plan, self.filename, self.state, self.progress, self.error = plan, filename, "ready", 0, ""
+            self.revision += 1
+            self.xy = None
+            self.started = None
 
     def status(self):
         with self.guard:
             return dict(state=self.state, filename=self.filename, progress=self.progress, error=self.error,
                         peak=self.plan.peak if self.plan else None,
-                        total=len(self.plan.commands) if self.plan else 0)
+                        total=len(self.plan.commands) if self.plan else 0,
+                        revision=self.revision, xy=self.xy, stopping=self.stop.is_set() and self.state in {"running", "paused"},
+                        can_download=self.state == "done" and self.plan.sd_lines is not None,
+                        limits=self.plan.limits if self.plan else None,
+                        preview_available=bool(self.plan))
+
+    def preview(self):
+        with self.guard:
+            return dict(revision=self.revision, segments=self.plan.preview if self.plan else [])
+
+    def download(self):
+        with self.guard:
+            if self.state != "done" or not self.plan or self.plan.sd_lines is None:
+                raise ValueError("Termine l’essai d’un fichier compatible avant l’export SD.")
+            return ("\n".join(self.plan.sd_lines) + "\n").encode("ascii")
+
+    def change_pause(self, paused):
+        with self.gate:
+            if self.state not in {"running", "paused"} or self.stop.is_set():
+                raise ValueError("Aucun essai à mettre en pause ou reprendre.")
+            self.paused = paused
+            if not paused:
+                self.state = "running"
+                self.gate.notify_all()
 
     def start(self, motion, usb_lock):
         with self.guard:
-            if self.plan is None or self.state == "running":
+            if self.plan is None or self.state in {"running", "paused"}:
                 raise ValueError("Charge un fichier, puis termine tout essai en cours.")
             if motion.position != [0, 0]:
                 raise ValueError("Refais la prise d’origine USB avant de lancer le fichier.")
@@ -119,12 +197,16 @@ class DryRun:
                 raise ValueError("Refais la prise d’origine USB avant de lancer le fichier.")
             self.state, self.progress, self.error = "running", 0, ""
             self.stop.clear()
+            self.paused = False
+            self.xy = [0, 0]
+            self.started = time.monotonic()
             threading.Thread(target=self.run, args=(self.plan, motion, usb_lock), daemon=True).start()
 
     def cancel(self):
-        with self.guard:
-            if self.state == "running":
+        with self.gate:
+            if self.state in {"running", "paused"}:
                 self.stop.set()
+                self.gate.notify_all()
 
     def run(self, plan, motion, usb_lock):
         state, failure = "done", ""
@@ -136,18 +218,31 @@ class DryRun:
                 raise ValueError("Marlin ne se trouve plus à l’origine.")
             for setup in ("M5", "G21", "G90"):
                 motion.command(setup)
+            last_position = 0.
             for index, command in enumerate(plan.commands, 1):
-                if self.stop.is_set():
-                    state = "cancelled"
-                    break
+                with self.gate:
+                    if self.paused and not self.stop.is_set():
+                        self.state = "paused"
+                        self.gate.wait_for(lambda: not self.paused or self.stop.is_set())
+                    if self.stop.is_set():
+                        state = "cancelled"
+                        break
                 motion.check_idle()
                 motion.command(command, timeout=600)
                 motion.command("M400", timeout=3600)
+                now = time.monotonic()
+                xy = None
+                if now - last_position >= .7 or index == len(plan.commands):
+                    xy = motion.read_position(wait=False)
+                    last_position = now
                 with self.guard:
                     self.progress = index
+                    if xy is not None:
+                        self.xy = xy
             motion.command("M5")
         except (OSError, ValueError) as error:
             state, failure = "error", str(error)
+            motion.close()
         finally:
             # Require a fresh homing after a run, including a partial or failed run.
             motion.position = None
