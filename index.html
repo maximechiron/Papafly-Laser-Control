@@ -55,6 +55,12 @@ input{max-width:100%}
 <p role="status" id="message"></p>
 </section>
 </main>
+<section style="margin-top:14px">
+<h2>Diagnostic USB</h2>
+<p class="muted">Effectue le test quand la machine est à l’arrêt et que l’alimentation laser est coupée. L’ouverture du port peut redémarrer l’Arduino.</p>
+<button id="usb-test">Identifier l’Arduino</button>
+<p id="usb-result" role="status"></p>
+</section>
 <script>
 const byId = id => document.getElementById(id);
 const labels = {idle:'Prêt', running:'Découpe simulée', paused:'En pause', finished:'Terminée', cancelled:'Annulée'};
@@ -100,6 +106,23 @@ byId('upload').onclick = () => {
   const file = byId('file').files[0];
   if (file) post('/api/file', file, {'X-Filename': encodeURIComponent(file.name)});
   else byId('message').textContent = 'Sélectionne un fichier G-code.';
+};
+byId('usb-test').onclick = async () => {
+  if (!confirm('La machine est-elle à l’arrêt, avec l’alimentation laser coupée ?')) return;
+  const button = byId('usb-test');
+  const output = byId('usb-result');
+  button.disabled = true;
+  output.textContent = 'Identification en cours…';
+  try {
+    const response = await fetch('/api/usb', {method:'POST', body:'confirm-idle', headers:{'X-Papafly-Request':'1'}});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error);
+    output.textContent = result.port + ' · ' + result.firmware;
+  } catch (error) {
+    output.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 };
 poll();
 setInterval(poll, 750);
