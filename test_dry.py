@@ -29,3 +29,9 @@ class DryRunTests(unittest.TestCase):
             prepare(b"G0 X1930.1 Y1575 F900", 1930, 1575, 600)
         with self.assertRaisesRegex(ValueError, "1930 × 1575 mm"):
             prepare(b"G0 X1930 Y1575.1 F900", 1930, 1575, 600)
+
+    def test_allows_sub_micron_rounding_only_for_arc_extrema(self):
+        plan = prepare(b"G1 X1 Y0.9998\nG3 X3 Y0.9998 I1 J0", 10, 10, 600)
+        self.assertEqual(len(plan.preview), 2)
+        with self.assertRaisesRegex(ValueError, "hors de la table"):
+            prepare(b"G1 X1 Y-0.0002", 10, 10, 600)
