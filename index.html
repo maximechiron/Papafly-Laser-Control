@@ -28,12 +28,13 @@
     <div class="legend"><div class="keys">
       <label><input id="show-travel" type="checkbox" checked><span><i class="swatch travel"></i>Trajets</span></label>
       <label><input id="show-cut" type="checkbox" checked><span><i class="swatch"></i>Coupe prévue</span></label>
+      <span><i class="swatch done"></i>Lu sur la SD</span>
     </div><span id="bounds">mm</span></div>
   </section>
   <section class="telemetry" aria-label="Mesures machine">
-    <div><small>X mesuré par Marlin</small><strong id="actual-x">—</strong></div>
-    <div><small>Y mesuré par Marlin</small><strong id="actual-y">—</strong></div>
-    <div><small>Segments du fichier</small><strong id="segment-count">—</strong></div>
+    <div><small id="x-label">X rapporté par Marlin</small><strong id="actual-x">—</strong></div>
+    <div><small id="y-label">Y rapporté par Marlin</small><strong id="actual-y">—</strong></div>
+    <div><small id="segments-label">Segments du fichier</small><strong id="segment-count">—</strong></div>
   </section>
   <section class="panel">
     <div class="panel-header"><h2>Carte SD · découpe</h2><span class="chip" id="sd-state">Suivi inactif</span></div>
@@ -104,13 +105,14 @@ const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null;
 let transferring = false, uploadedRevision = null;
+let sdView = null, sdRead = 0;
 const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
 const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
 function tableSize() {
   const x = $('table-x').valueAsNumber, y = $('table-y').valueAsNumber;
   return Number.isInteger(x) && x >= 1 && x <= 2500 && Number.isInteger(y) && y >= 1 && y <= 1700 ? [x,y] : null;
 }
-function fit(extent = dryState.peak || tableSize() || [1930, 1575]) {
+function fit(extent = sdView?.peak || dryState.peak || tableSize() || [1930, 1575]) {
   const cols = Math.max(extent[0], 10), rows = Math.max(extent[1], 10);
   view.scale = Math.min(Math.max(20,view.width-80)/cols,Math.max(20,view.height-70)/rows);
   view.x = (view.width - cols * view.scale) / 2;
@@ -130,17 +132,18 @@ function draw() {
   for(let y=Math.ceil(low/grid)*grid; y<=high; y+=grid){const b=world([0,y])[1];ctx.moveTo(0,b);ctx.lineTo(w,b);ctx.fillText(String(Number(y.toPrecision(4))),7,b-4);}
   ctx.stroke();
   ctx.strokeStyle='#495f55';ctx.beginPath();ctx.moveTo(view.x,0);ctx.lineTo(view.x,h);ctx.moveTo(0,view.y);ctx.lineTo(w,view.y);ctx.stroke();
-  const table = dryState.limits || tableSize();
+  const table = sdView?.limits || dryState.limits || tableSize();
   if(table){
     const [maxX,maxY]=world(table);
     ctx.strokeStyle='#668d86';
     ctx.strokeRect(view.x,maxY,maxX-view.x,view.y-maxY);
   }
-  const cut = $('show-cut').checked, travel = $('show-travel').checked, completed = dryState.progress || 0;
+  const cut = $('show-cut').checked, travel = $('show-travel').checked;
+  const completed = sdView ? sdRead : 0, segments = sdView?.segments || plan;
   for (const layer of ['travel','cut','done']) {
     ctx.strokeStyle=colors[layer];ctx.lineWidth=layer==='travel'?1:1.75;
     ctx.beginPath();
-    plan.forEach(([powered, points], index)=>{
+    segments.forEach(([powered, points], index)=>{
       if ((powered && !cut) || (!powered && !travel)) return;
       if ((index < completed ? 'done' : powered ? 'cut' : 'travel') !== layer) return;
       const [x,y]=world(points[0]);ctx.moveTo(x,y);
@@ -163,14 +166,16 @@ function zoom(factor,x=view.width/2,y=view.height/2){
   view.x=x+(view.x-x)*relative;view.y=y+(view.y-y)*relative;view.scale=next;draw();
 }
 new ResizeObserver(resize).observe(canvas);
-$('fit').onclick=()=>fit();$('fit-table').onclick=()=>fit(tableSize()||dryState.limits||[1930,1575]);$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
+$('fit').onclick=()=>fit();$('fit-table').onclick=()=>fit(sdView?.limits||tableSize()||dryState.limits||[1930,1575]);$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
 $('show-cut').onchange=draw;$('show-travel').onchange=draw;
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-p.left,e.clientY-p.top)},{passive:false});
 canvas.onpointerdown=e=>{dragging=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
 canvas.onpointermove=e=>{if(!dragging)return;view.x+=e.clientX-dragging[0];view.y+=e.clientY-dragging[1];dragging=[e.clientX,e.clientY];draw()};
 canvas.onpointerup=canvas.onpointercancel=()=>{dragging=null};
-function setActual(xy) {
+function setActual(xy, planned=false) {
   actual=xy;
+  $('x-label').textContent=planned?'X planifié par Marlin':'X rapporté par Marlin';
+  $('y-label').textContent=planned?'Y planifié par Marlin':'Y rapporté par Marlin';
   $('actual-x').textContent=xy?Number(xy[0]).toFixed(2)+' mm':'—';
   $('actual-y').textContent=xy?Number(xy[1]).toFixed(2)+' mm':'—';
 }
@@ -221,7 +226,7 @@ function updateLaunch(){
   else if(!atOrigin())reason='Fais la prise d’origine USB pour autoriser le départ.';
   else reason='Fichier sur la carte SD et origine confirmée.';
   $('launch-reason').textContent=reason;
-  for(const id of ['dry-file','table-x','table-y','material'])$(id).disabled=activeDry();
+  for(const id of ['dry-file','table-x','table-y','material'])$(id).disabled=activeDry()||sdBusy();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
 }
@@ -244,7 +249,7 @@ async function verifySelected(){
       if(profile)headers['X-Cut-Speed']=String(profile.feed);
       try {
         const state=await request('/api/dry-file',file,headers);
-        if(handled===changeNumber){verified=true;await showDry(state);}
+        if(handled===changeNumber){verified=true;sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';await showDry(state);}
       } catch(error) {
         if(handled===changeNumber){plan=[];seen=-1;$('empty').hidden=false;draw();$('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';}
       }
@@ -311,7 +316,7 @@ $('dry-start').onclick=async()=>{
   starting=true;updateMotion();updateLaunch();
   try{
     const data=await request('/api/sd-start',JSON.stringify({revision:dryState.revision,confirm:true}));
-    usbPosition=null;setActual(null);
+    usbPosition=null;sdView=null;sdRead=0;setActual(null);draw();
     $('dry-error').textContent='';
     $('dry-status').textContent='Départ confirmé par Marlin · '+data.name;
     await pollSD();
@@ -354,9 +359,31 @@ async function pollSD(){
   $('sd-state').textContent=label[data.state]||'Suivi inactif';
   $('sd-state').dataset.live=String(data.state==='reading'||data.state==='idle');
   $('sd-link').disabled=['reading','idle','unknown'].includes(data.state)||activeDry();
-  const pct=data.size?Math.min(100,100*data.bytes/data.size):0;
+  const size=data.size||data.last_size, bytes=data.bytes??data.last_read;
+  const pct=size?Math.min(100,100*bytes/size):0;
   $('sd-progress').value=pct;
-  $('sd-info').textContent=data.error||(data.state==='reading'?pct.toFixed(1)+' % lus · '+data.bytes+' / '+data.size+' octets':'Le suivi affiche les octets lus par Marlin.');
+  $('sd-info').textContent=data.error||(data.state==='reading'?pct.toFixed(1)+' % lus · '+data.bytes+' / '+data.size+' octets':size?'Lecture SD arrêtée · dernier relevé '+pct.toFixed(1)+' %':'Le suivi affiche les octets lus par Marlin.');
+  if(data.state==='reading'&&Number.isInteger(data.revision)){
+    const oldRead=sdRead, oldXY=actual;
+    let newView=false;
+    if(!sdView||sdView.revision!==data.revision){
+      const loaded=await request('/api/sd-preview');
+      if(loaded.revision===data.revision){
+        sdView=loaded;newView=true;$('empty').hidden=true;
+        $('bounds').textContent=loaded.peak.map(n=>n.toFixed(1)).join(' × ')+' mm depuis X0 Y0';
+      }
+    }
+    if(sdView?.revision===data.revision){
+      sdRead=data.segments_read;
+      $('segments-label').textContent='Segments lus sur la SD';
+      $('segment-count').textContent=sdRead+' / '+data.total_segments;
+    }
+    if(data.planned_xy)setActual(data.planned_xy,true);
+    if(newView)fit();else if(oldRead!==sdRead||oldXY?.[0]!==actual?.[0]||oldXY?.[1]!==actual?.[1])draw();
+  } else if(data.state==='reading'&&data.planned_xy){
+    setActual(data.planned_xy,true);
+    draw();
+  }
   if(data.state==='reading'){usbPosition=null;setConnection(true);}
   if(data.state==='error'){usbPosition=null;setConnection(false);}
   updateMotion();
