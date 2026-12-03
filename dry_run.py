@@ -18,6 +18,7 @@ class Plan:
     preview: list
     sd_lines: list
     sd_name: str
+    sd_move_lines: list
 
 
 def arc_geometry(start, target, center, clockwise):
@@ -65,6 +66,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
     original_feed = None
     sd_valid = True
     sd_lines = ["M5", "G21", "G90"]
+    sd_move_lines = []
     for line, _, code, args in read_commands(raw):
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
@@ -133,6 +135,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
                 sd_valid = False
         sd_feed = cut_speed if powered and cut_speed is not None else original_feed
         sd_lines.append(path_command + (f" F{numeric(sd_feed)}" if sd_feed is not None else ""))
+        sd_move_lines.append(len(sd_lines) - 1)
         position = target
     if not commands:
         raise ValueError("Aucun déplacement XY trouvé.")
@@ -140,7 +143,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
     exportable = sd_valid and power_seen and not powered
     name = prepared_file(sd_lines)[0] if exportable else None
     return Plan(commands, position, (width, height), tuple(peak), preview,
-                sd_lines if exportable else None, name)
+                sd_lines if exportable else None, name, sd_move_lines)
 
 
 class DryRun:
