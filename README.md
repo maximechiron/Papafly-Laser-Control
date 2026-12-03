@@ -47,3 +47,27 @@ est limité à la zone X0–10 mm, Y0–10 mm, à 300 mm/min, par pas de 1 ou 5 
 N’utilise pas les commandes de l’écran du Mega pendant ce test. Déconnecte
 l’USB dans Papafly à la fin de l’essai. Les commandes de découpe en haut de
 la page restent en simulation.
+
+## Réglages d’origine et essai réel d’un G-code
+
+Dans **Déplacements réels X/Y**, règle séparément la vitesse de prise
+d’origine X et Y (300–2400 mm/min) et l’avance manuelle (60–2400 mm/min).
+Le Pi règle les vitesses d’origine avec M210 avant G28. Elles restent
+en mémoire vive dans Marlin jusqu’à une réinitialisation ou un changement
+de réglage. L’interface ne demande pas d’écriture EEPROM.
+
+Dans **Essai d’un fichier sur la machine**, choisis le fichier, les
+dimensions de la zone réellement dégagée et l’avance maximale. Clique sur
+**Vérifier le parcours**, puis fais l’origine USB et lance l’essai réel.
+Le Pi reconstruit des commandes absolues XY, omet les paramètres Z et
+n’envoie aucune commande d’allumage. Il accepte les déplacements
+rectilignes et les arcs XY à centre I/J, y compris les codes G00 à G03.
+Il vérifie les extrémités et les extrema des arcs avant le départ.
+L’alimentation laser doit rester physiquement coupée pendant l’essai.
+
+Le Pi attend la fin de chaque segment avant d’en envoyer un autre. Le
+bouton d’arrêt interrompt l’envoi après le segment en cours. Pendant
+l’essai, ne pilote pas la machine depuis son écran. Après l’essai, refais
+l’origine avant de déplacer la tête depuis Papafly. Ce parcours est
+envoyé par USB. La coupe réelle et la fonction Fin de coupe SD ne sont
+pas exécutées dans ce mode.
