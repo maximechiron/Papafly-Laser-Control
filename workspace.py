@@ -11,6 +11,7 @@ import unicodedata
 
 DEFAULT_TABLE = (1930, 1575)
 JOG_STEPS = (1, 5, 10, 50)
+MAX_EXACT_INT = 9007199254740991  # Shared numeric precision with the browser.
 
 
 def defaults():
@@ -37,7 +38,7 @@ def validate_settings(payload):
                   "y": bounded(table.get("y"), 1, 1700, "Table Y")},
         "motion": {"homeX": bounded(motion.get("homeX"), 300, 2400, "Origine X"),
                    "homeY": bounded(motion.get("homeY"), 300, 2400, "Origine Y"),
-                   "feed": bounded(motion.get("feed"), 60, 2400, "Avance manuelle"),
+                   "feed": bounded(motion.get("feed"), 1, MAX_EXACT_INT, "Avance manuelle"),
                    "step": bounded(motion.get("step"), min(JOG_STEPS), max(JOG_STEPS), "Pas manuel")},
     }
     if normalized["motion"]["step"] not in JOG_STEPS:
