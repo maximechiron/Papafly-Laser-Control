@@ -45,7 +45,6 @@ def prepare(raw, width, height, speed):
     peak = [0., 0.]
     commands = []
     for line, _, code, args in read_commands(raw):
-        code = code[0] + str(int(code[1:]))
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
                 raise ValueError(f"Ligne {line} : paramètres incompatibles avec {code}.")
