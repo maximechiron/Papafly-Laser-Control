@@ -28,7 +28,6 @@ class SDStatusTests(unittest.TestCase):
         import threading
         from types import SimpleNamespace
         from app import Handler
-        from unittest.mock import patch
 
         plan = prepare(b"G0 X1 F500\nM3\nG1 X4 F700\nM5", 20, 20, 600)
         trace = SDTrace(plan, revision=5)
@@ -43,10 +42,47 @@ class SDStatusTests(unittest.TestCase):
         motion = SimpleNamespace(device=object(), command=command, position=[0, 0])
         server = SimpleNamespace(sd_monitor=True, sd_checked=0., motion=motion,
                                  usb_lock=threading.Lock(), sd_trace=trace, sd_status_cache={})
-        response = []
-        with patch("app.time.monotonic", return_value=10.):
-            Handler.sd_status(SimpleNamespace(server=server, respond=lambda status, data: response.append((status, data))))
+        server.usb_lock.acquire()
+        Handler.refresh_sd_status(SimpleNamespace(server=server))
         self.assertEqual(commands, ["M27", "M114"])
-        status, data = response[0]
-        self.assertEqual(status, 200)
+        data = server.sd_status_cache
         self.assertEqual((data["segments_read"], data["revision"], data["planned_xy"]), (1, 5, [1.0, 0.0]))
+
+    def test_slow_reply_keeps_last_snapshot_and_serial_ownership(self):
+        import threading
+        from types import SimpleNamespace
+        from app import Handler
+        from unittest.mock import patch
+
+        release = threading.Event()
+        waiting = threading.Event()
+        commands = []
+
+        def command(code, timeout):
+            commands.append((code, timeout))
+            waiting.set()
+            release.wait(2)
+            return ["Not SD printing"]
+
+        motion = SimpleNamespace(device=object(), command=command, position=[0, 0])
+        server = SimpleNamespace(sd_monitor=True, sd_checked=0., motion=motion,
+                                 usb_lock=threading.Lock(), sd_trace=None, sd_polling=False,
+                                 sd_status_cache={"state": "reading", "bytes": 20, "size": 200})
+        replies = []
+        handler = SimpleNamespace(server=server, respond=lambda status, data: replies.append(data))
+        handler.refresh_sd_status = lambda: Handler.refresh_sd_status(handler)
+        with patch("app.time.monotonic", return_value=10.):
+            Handler.sd_status(handler)
+        self.assertTrue(waiting.wait(2))
+        try:
+            with patch("app.time.monotonic", return_value=25.):
+                Handler.sd_status(handler)
+            self.assertEqual(len(commands), 1)
+            self.assertIsNone(commands[0][1])
+            self.assertTrue(replies[-1]["waiting"])
+            self.assertEqual(replies[-1]["bytes"], 20)
+        finally:
+            release.set()
+        self.assertTrue(server.usb_lock.acquire(timeout=2))
+        server.usb_lock.release()
+        self.assertEqual(server.sd_status_cache["state"], "idle")
