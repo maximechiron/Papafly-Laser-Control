@@ -37,3 +37,10 @@ class WorkspaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.save_settings(settings)
         self.assertEqual(self.store.settings()["table"]["x"], 1930)
+
+    def test_material_saves_cut_and_travel_independently(self):
+        values = self.store.settings()
+        values["materials"] = [{"name": "Tissu", "feed": 500, "travel": 3000},
+                               {"name": "Trajets rapides", "feed": None, "travel": 4000}]
+        saved = self.store.save_settings(values)
+        self.assertEqual(saved["materials"], values["materials"])
