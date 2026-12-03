@@ -22,7 +22,7 @@
 <div class="stack">
   <section class="panel visual" aria-labelledby="visual-title">
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
-      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Ajuster</button>
+      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Parcours</button><button id="fit-table">Table</button>
     </div></div>
     <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>La vérification commence à la sélection du fichier.</span></div></div>
     <div class="legend"><div class="keys">
@@ -48,8 +48,8 @@
     <div class="panel-header"><h2>Préparer le fichier</h2></div>
     <input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier G-code">
     <div class="fields">
-      <label>Zone X (mm)<input id="dry-width" type="number" min="1" max="2500" value="150"></label>
-      <label>Zone Y (mm)<input id="dry-height" type="number" min="1" max="1700" value="150"></label>
+      <label>Table X (mm)<input id="table-x" type="number" min="1" max="2500" value="1930"></label>
+      <label>Table Y (mm)<input id="table-y" type="number" min="1" max="1700" value="1575"></label>
       <label>Matière<select id="material" aria-label="Profil matière"></select></label>
     </div>
     <p class="error" id="dry-error" role="status"></p>
@@ -105,8 +105,11 @@ let dragging = null;
 let transferring = false, uploadedRevision = null;
 const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
 const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
-function fit() {
-  const extent = dryState.peak || [100, 100];
+function tableSize() {
+  const x = $('table-x').valueAsNumber, y = $('table-y').valueAsNumber;
+  return Number.isInteger(x) && x >= 1 && x <= 2500 && Number.isInteger(y) && y >= 1 && y <= 1700 ? [x,y] : null;
+}
+function fit(extent = dryState.peak || tableSize() || [1930, 1575]) {
   const cols = Math.max(extent[0], 10), rows = Math.max(extent[1], 10);
   view.scale = Math.min(Math.max(20,view.width-80)/cols,Math.max(20,view.height-70)/rows);
   view.x = (view.width - cols * view.scale) / 2;
@@ -126,6 +129,12 @@ function draw() {
   for(let y=Math.ceil(low/grid)*grid; y<=high; y+=grid){const b=world([0,y])[1];ctx.moveTo(0,b);ctx.lineTo(w,b);ctx.fillText(String(Number(y.toPrecision(4))),7,b-4);}
   ctx.stroke();
   ctx.strokeStyle='#495f55';ctx.beginPath();ctx.moveTo(view.x,0);ctx.lineTo(view.x,h);ctx.moveTo(0,view.y);ctx.lineTo(w,view.y);ctx.stroke();
+  const table = dryState.limits || tableSize();
+  if(table){
+    const [maxX,maxY]=world(table);
+    ctx.strokeStyle='#668d86';
+    ctx.strokeRect(view.x,maxY,maxX-view.x,view.y-maxY);
+  }
   const cut = $('show-cut').checked, travel = $('show-travel').checked, completed = dryState.progress || 0;
   for (const layer of ['travel','cut','done']) {
     ctx.strokeStyle=colors[layer];ctx.lineWidth=layer==='travel'?1:1.75;
@@ -153,7 +162,7 @@ function zoom(factor,x=view.width/2,y=view.height/2){
   view.x=x+(view.x-x)*relative;view.y=y+(view.y-y)*relative;view.scale=next;draw();
 }
 new ResizeObserver(resize).observe(canvas);
-$('fit').onclick=fit;$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
+$('fit').onclick=()=>fit();$('fit-table').onclick=()=>fit(tableSize()||dryState.limits||[1930,1575]);$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
 $('show-cut').onchange=draw;$('show-travel').onchange=draw;
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-p.left,e.clientY-p.top)},{passive:false});
 canvas.onpointerdown=e=>{dragging=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
@@ -196,7 +205,7 @@ function updateLaunch(){
   const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!activeDry();
   $('sd-upload').disabled=!ready;
   $('dry-start').disabled=!ready||!usbPosition||uploadedRevision!==dryState.revision;
-  for(const id of ['dry-file','dry-width','dry-height','material'])$(id).disabled=activeDry();
+  for(const id of ['dry-file','table-x','table-y','material'])$(id).disabled=activeDry();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
 }
@@ -215,7 +224,7 @@ async function verifySelected(){
       $('dry-error').textContent='';
       $('dry-status').textContent='Vérification en cours…';
       const profile=materials.find(p=>p.name===$('material').value);
-      const headers={'X-Filename':encodeURIComponent(file.name),'X-Width':$('dry-width').value,'X-Height':$('dry-height').value,'X-Speed':'600'};
+      const headers={'X-Filename':encodeURIComponent(file.name),'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
       if(profile)headers['X-Cut-Speed']=String(profile.feed);
       try {
         const state=await request('/api/dry-file',file,headers);
@@ -226,8 +235,8 @@ async function verifySelected(){
     } while(handled!==changeNumber);
   } finally {pendingVerification=false;updateLaunch();}
 }
-for(const id of ['dry-file','dry-width','dry-height','material']){
-  $(id).addEventListener('change',verifySelected);
+for(const id of ['dry-file','table-x','table-y','material']){
+  $(id).addEventListener('change',()=>{if(!$('dry-file').files.length)fit();verifySelected();});
 }
 let materials=[];
 try{const saved=JSON.parse(localStorage.getItem('papafly:materials')||'[]');if(Array.isArray(saved))materials=saved;}catch(error){}
@@ -361,7 +370,7 @@ $('sd-list').onclick=async()=>{
   try{const data=await request('/api/sd-files','list');showFiles(data.files);}
   catch(error){$('sd-directory').textContent=error.message;}
 };
-const settingIds=['dry-width','dry-height','home-x','home-y','jog-feed','usb-step'];
+const settingIds=['table-x','table-y','home-x','home-y','jog-feed','usb-step'];
 for(const id of settingIds){
   try{const value=localStorage.getItem('papafly:'+id);if(value)$(id).value=value;}catch(error){}
   $(id).addEventListener('change',()=>{try{localStorage.setItem('papafly:'+id,$(id).value);}catch(error){}});
