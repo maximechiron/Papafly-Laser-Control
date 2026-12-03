@@ -212,7 +212,7 @@ footer{margin-top:16px;color:var(--muted);font-size:.76rem}
       <div class="fields">
         <label>Home X<input id="home-x" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine X en mm par minute"></label>
         <label>Home Y<input id="home-y" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine Y en mm par minute"></label>
-        <label>Déplacement<input id="jog-feed" type="number" min="60" max="2400" value="300" aria-label="Avance de déplacement en mm par minute"></label>
+        <label>Déplacement<input id="jog-feed" type="number" min="1" step="1" value="300" aria-label="Avance de déplacement en mm par minute"></label>
       </div>
       <p class="compact">Vitesses en mm/min.</p>
       <div class="actions"><button id="usb-test">Identifier l’Arduino</button><button data-motion="disconnect">Déconnecter l’USB</button></div>
@@ -285,6 +285,8 @@ const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null, pointing = false, pointerTarget = null;
+let moveTrack = null, moveMarker = null, motionFrame = 0, lastFrame = 0;
+let transferTimer = 0, pollingTransfer = false, motionCompletedAt = -1;
 let sdWaiting = false;
 let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
 let transferGeneration = -1, transferFinished = false, transferSession = null;
@@ -362,9 +364,15 @@ function draw() {
     ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.rect(x-4,y-4,8,8);ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.moveTo(x,y-9);ctx.lineTo(x,y+9);ctx.stroke();
   }
-  if(actual){
-    const [x,y]=world(actual);
-    ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
+  if(moveTrack){
+    const [x0,y0]=world(moveTrack.from), [x1,y1]=world(moveTrack.to);
+    ctx.strokeStyle='#9acbd3';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.setLineDash([]);
+    ctx.strokeRect(x1-4,y1-4,8,8);
+  }
+  if(moveMarker||actual){
+    const [x,y]=world(moveMarker||actual);
+    ctx.strokeStyle=moveMarker?'#9acbd3':'#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
   }
 }
 function resize() {
@@ -433,6 +441,38 @@ canvas.onpointerup=event=>{
 };
 canvas.onpointercancel=()=>{dragging=null;pointerTarget=null;draw();};
 canvas.onpointerleave=()=>{if(!dragging&&pointerTarget){pointerTarget=null;draw();}};
+function moveFraction(track, elapsed){
+  const t=Math.max(0,Math.min(track.duration,elapsed));
+  const tail=track.duration-t, ramp=track.ramp, scaled=track.duration-ramp;
+  if(ramp<=0||scaled<=0)return t/track.duration;
+  if(t<ramp)return t*t/(2*ramp*scaled);
+  if(tail<ramp)return 1-tail*tail/(2*ramp*scaled);
+  return (t-ramp/2)/scaled;
+}
+function renderMove(now){
+  motionFrame=0;
+  if(!moveTrack)return;
+  const fraction=moveFraction(moveTrack,moveTrack.elapsed+(now-moveTrack.sampled)/1000);
+  if(now-lastFrame>=30||fraction>=1){
+    lastFrame=now;
+    moveMarker=moveTrack.from.map((value,axis)=>value+(moveTrack.to[axis]-value)*fraction);
+    $('x-label').textContent='X estimé';$('y-label').textContent='Y estimé';
+    $('actual-x').textContent=moveMarker[0].toFixed(2)+' mm';
+    $('actual-y').textContent=moveMarker[1].toFixed(2)+' mm';
+    draw();
+  }
+  if(fraction<1)motionFrame=requestAnimationFrame(renderMove);
+}
+function showMove(data){
+  if(data&&data.duration>0){
+    moveTrack={...data,sampled:performance.now()};
+    if(!motionFrame)motionFrame=requestAnimationFrame(renderMove);
+  }else if(moveTrack){
+    moveTrack=null;moveMarker=null;
+    if(motionFrame)cancelAnimationFrame(motionFrame);
+    motionFrame=0;setActual(actual);draw();
+  }
+}
 function setActual(xy, planned=false) {
   actual=xy;
   $('x-label').textContent=planned?'X planifié par Marlin':'X rapporté par Marlin';
@@ -447,7 +487,7 @@ function setConnection(connected){
 function activeDry(){return starting || transferring}
 function sdBusy(){return sdWaiting||['reading','unknown'].includes(sdState)}
 function updateMotion(){
-  const blocked=busy||activeDry()||sdBusy();
+  const blocked=busy||Boolean(moveTrack)||activeDry()||sdBusy();
   $('point-mode').disabled=blocked||!usbPosition;
   if($('point-mode').disabled&&pointing)pointMode(false);
   const step=Number($('usb-step').value);
@@ -465,7 +505,7 @@ function updateMotion(){
   $('motion-ready').textContent=sdBusy()?'Découpe SD':busy?'En mouvement':usbPosition?'Axes référencés':'À référencer';
   $('motion-ready').dataset.live=String(Boolean(usbPosition)&&!blocked);
   const position=usbPosition?'Position · X '+usbPosition[0]+' mm · Y '+usbPosition[1]+' mm':'Lance Home auto pour activer les déplacements.';
-  $('motion-result').textContent=busy?'Commande en cours…':motionFeedback||position;
+  $('motion-result').textContent=busy?moveTrack?'Déplacement · position estimée.':'Commande en cours…':motionFeedback||position;
   $('usb-test').disabled=activeDry()||sdBusy();
   $('sd-list').disabled=activeDry()||sdBusy();
   updateLaunch();
@@ -497,7 +537,7 @@ function atOrigin(){
   return usbPosition?.[0]===0 && usbPosition?.[1]===0;
 }
 function updateLaunch(){
-  const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!activeDry();
+  const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
   $('sd-upload').disabled=!ready;
   const uploaded=uploadedRevision===dryState.revision;
   const fitsMachine=!dryState.peak||(dryState.peak[0]<=savedTable.x&&dryState.peak[1]<=savedTable.y);
@@ -591,7 +631,7 @@ async function loadSettings(){
   const data=await request('/api/settings');
   if(data.revision===0){
     // One-time migration from the same browser used by the earlier console.
-    const fields=[['table-x','table','x',1,2500],['table-y','table','y',1,1700],['home-x','motion','homeX',300,2400],['home-y','motion','homeY',300,2400],['jog-feed','motion','feed',60,2400],['usb-step','motion','step',1,50]];
+    const fields=[['table-x','table','x',1,2500],['table-y','table','y',1,1700],['home-x','motion','homeX',300,2400],['home-y','motion','homeY',300,2400],['jog-feed','motion','feed',1,Number.MAX_SAFE_INTEGER],['usb-step','motion','step',1,50]];
     let migrate=false;
     try{
       for(const [id,group,key,low,high] of fields){
@@ -679,6 +719,8 @@ function showTransfer(data){
     $('dry-status').textContent='Papafly a redémarré. Prépare le fichier depuis la bibliothèque.';
   }
   transferSession=data.session;
+  if(data.motion)showMove(data.motion);
+  else if(!busy)showMove(null);
   const generation=data.generation;
   if(generation<transferGeneration||
      (generation===transferGeneration&&transferFinished&&data.state==='writing')||
@@ -733,16 +775,17 @@ document.querySelectorAll('[data-jog-step]').forEach(button=>{
   button.onclick=()=>{$('usb-step').value=button.dataset.jogStep;updateMotion();};
 });
 async function sendMotion(action, extra={}){
-  if(busy||activeDry()||sdBusy())return;
+  if(busy||moveTrack||activeDry()||sdBusy())return;
   const confirmed=action==='home'&&confirm('Home auto va déplacer X et Y jusqu’aux butées. Le laser est-il hors tension et le trajet dégagé ?');
   if(action==='home'&&!confirmed)return;
   motionFeedback='';busy=true;updateMotion();
+  clearTimeout(transferTimer);refreshTransfer();
   try{
     const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value),...extra}));
     usbPosition=data.xy;setActual(data.xy);setConnection(Boolean(data.xy));draw();
     motionFeedback=data.xy?'':'USB déconnecté.';
   }catch(error){usbPosition=null;motionFeedback=error.message;}
-  finally{busy=false;updateMotion();}
+  finally{busy=false;motionCompletedAt=performance.now();showMove(null);updateMotion();}
 }
 document.querySelectorAll('[data-motion]').forEach(button=>{
   button.onclick=()=>sendMotion(button.dataset.motion);
@@ -865,9 +908,16 @@ async function refresh(){
   finally{window.setTimeout(refresh,1000);}
 }
 async function refreshTransfer(){
-  try{showTransfer(await request('/api/transfer'));}
+  if(pollingTransfer)return;
+  pollingTransfer=true;
+  const requestedAt=performance.now();
+  try{
+    const data=await request('/api/transfer');
+    if(requestedAt<=motionCompletedAt&&data.motion)data.motion=null;
+    showTransfer(data);
+  }
   catch(error){if(transferring)$('dry-error').textContent='Suivi du transfert interrompu.';}
-  finally{window.setTimeout(refreshTransfer,transferring?450:1800);}
+  finally{pollingTransfer=false;transferTimer=window.setTimeout(refreshTransfer,busy?160:transferring?450:1800);}
 }
 async function initialize(){
   await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary()]);
