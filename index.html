@@ -13,7 +13,7 @@ p{line-height:1.5}
 small,.muted{color:#abbbc6}
 main{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
 section{padding:20px;border:1px solid #35444e;background:#19232b;border-radius:12px}
-button,select{font:inherit;color:inherit;background:#25343e;border:1px solid #506572;border-radius:8px;min-height:44px;padding:8px 13px}
+button,select,input[type=number]{font:inherit;color:inherit;background:#25343e;border:1px solid #506572;border-radius:8px;min-height:44px;padding:8px 13px}
 button:enabled{cursor:pointer}
 button:disabled{opacity:.42}
 button.primary{background:#b4eb73;color:#14250d;border-color:#b4eb73;font-weight:650}
@@ -64,6 +64,11 @@ input{max-width:100%}
 <section style="margin-top:14px">
 <h2>Déplacements réels X/Y</h2>
 <p class="muted">Test sur 10 × 10 mm depuis l’origine. Coupe physiquement l’alimentation laser, dégage le trajet et reste à côté de la machine. Pendant le test USB, évite de commander la machine depuis son écran.</p>
+<div class="row">
+<label>Origine X (mm/min) <input id="home-x" type="number" min="300" max="2400" value="2400"></label>
+<label>Origine Y (mm/min) <input id="home-y" type="number" min="300" max="2400" value="2400"></label>
+<label>Déplacement (mm/min) <input id="jog-feed" type="number" min="60" max="2400" value="300"></label>
+</div>
 <label for="usb-step">Pas USB</label>
 <select id="usb-step"><option value="1">1 mm</option><option value="5">5 mm</option></select>
 <div class="pad">
@@ -73,6 +78,23 @@ input{max-width:100%}
 </div>
 <button data-motion="disconnect">Déconnecter l’USB</button>
 <p id="motion-result" role="status">Prise d’origine requise.</p>
+</section>
+<section style="margin-top:14px">
+<h2>Essai d’un fichier sur la machine</h2>
+<p class="muted">Trajet XY avec le laser physiquement hors tension. Fais l’origine USB avant le départ. Saisis une zone de test qui tient dans la table réellement dégagée.</p>
+<input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier pour essai réel">
+<div class="row">
+<label>Zone X (mm) <input id="dry-width" type="number" min="1" max="2500" value="150"></label>
+<label>Zone Y (mm) <input id="dry-height" type="number" min="1" max="1700" value="150"></label>
+<label>Avance maxi (mm/min) <input id="dry-speed" type="number" min="60" max="2400" value="600"></label>
+</div>
+<div class="row">
+<button id="dry-prepare">Vérifier le parcours</button>
+<button id="dry-start" class="primary" disabled>Lancer l’essai réel</button>
+<button id="dry-stop" class="cancel" disabled>Arrêter après le segment</button>
+</div>
+<p id="dry-status" role="status"></p>
+<p id="dry-error" role="status"></p>
 </section>
 <script>
 const byId = id => document.getElementById(id);
@@ -159,7 +181,7 @@ motionButtons.forEach(button => {
       const response = await fetch('/api/usb-motion', {
         method: 'POST',
         headers: {'X-Papafly-Request':'1', 'Content-Type':'application/json'},
-        body: JSON.stringify({action, step:Number(byId('usb-step').value), confirm:confirmed})
+        body: JSON.stringify({action, step:Number(byId('usb-step').value), confirm:confirmed, homeX:Number(byId("home-x").value), homeY:Number(byId("home-y").value), feed:Number(byId("jog-feed").value)})
       });
       const result = await response.json();
       if (!response.ok) throw Error(result.error);
@@ -174,6 +196,52 @@ motionButtons.forEach(button => {
     }
   };
 });
+function showDry(state) {
+  const running = state.state === 'running';
+  byId('dry-start').disabled = running || !state.total || state.state !== 'ready';
+  byId('dry-prepare').disabled = running;
+  byId('dry-stop').disabled = !running;
+  const labels = {idle:'Aucun parcours vérifié', ready:'Prêt', running:'Essai en cours', done:'Terminé', cancelled:'Arrêté', error:'Interrompu'};
+  byId('dry-status').textContent = labels[state.state] + (state.total ? ' · ' + state.filename + ' · ' + state.progress + ' / ' + state.total + ' segments · X max ' + state.peak[0].toFixed(2) + ' mm · Y max ' + state.peak[1].toFixed(2) + ' mm' : '');
+  if (state.error) byId('dry-error').textContent = state.error;
+}
+async function dryPost(path, body, headers = {}) {
+  byId('dry-error').textContent = '';
+  try {
+    const response = await fetch(path, {method:'POST', body, headers:{'X-Papafly-Request':'1', ...headers}});
+    const state = await response.json();
+    if (!response.ok) throw Error(state.error);
+    showDry(state);
+  } catch (error) {
+    byId('dry-error').textContent = error.message;
+  }
+}
+byId('dry-prepare').onclick = () => {
+  const file = byId('dry-file').files[0];
+  if (!file) {
+    byId('dry-error').textContent = 'Sélectionne un fichier.';
+    return;
+  }
+  dryPost('/api/dry-file', file, {'X-Filename':encodeURIComponent(file.name), 'X-Width':byId('dry-width').value, 'X-Height':byId('dry-height').value, 'X-Speed':byId('dry-speed').value});
+};
+byId('dry-start').onclick = () => {
+  if (confirm('Confirme que l’alimentation laser est physiquement coupée et que toute la zone de test est dégagée.')) {
+    usbPosition = null;
+    updateMotionButtons();
+    dryPost('/api/dry-action', 'start-with-laser-power-off');
+  }
+};
+byId('dry-stop').onclick = () => dryPost('/api/dry-action', 'cancel');
+async function pollDry() {
+  try {
+    const response = await fetch('/api/dry-status');
+    if (response.ok) showDry(await response.json());
+  } catch (error) {
+    byId('dry-error').textContent = error.message;
+  }
+}
+pollDry();
+setInterval(pollDry, 750);
 poll();
 setInterval(poll, 750);
 </script>
