@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from jobs import parse_job
+from usb_probe import identify_usb
 
 MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
@@ -113,6 +114,13 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("Termine la découpe en cours avant de charger un fichier.")
                     machine.filename, machine.lines = filename, job
                     machine.elapsed, machine.mode = 0, "idle"
+            elif self.path == "/api/usb":
+                if data != b"confirm-idle":
+                    raise ValueError("Confirme que la machine est à l’arrêt.")
+                with self.server.usb_lock:
+                    result = identify_usb()
+                self.respond(200, result)
+                return
             elif self.path == "/api/action":
                 command = json.loads(data)
                 if not isinstance(command, dict):
@@ -122,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.respond(404, {"error": "Page introuvable."})
                 return
-        except (ValueError, TypeError) as error:
+        except (ValueError, TypeError, TimeoutError) as error:
             self.respond(400, {"error": str(error)})
             return
         self.respond(200, {"ok": True})
@@ -137,5 +145,6 @@ if __name__ == "__main__":
     with ThreadingHTTPServer((address, port), Handler) as server:
         server.authorization = b"Basic " + base64.b64encode(f"papafly:{password}".encode())
         server.machine = Simulator()
+        server.usb_lock = threading.Lock()
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
         server.serve_forever()
