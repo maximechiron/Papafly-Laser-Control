@@ -116,3 +116,12 @@ La console peut lister et supprimer les G-codes à la racine de la carte
 via le firmware existant. L’export du fichier préparé peut être téléchargé
 à nouveau. Le firmware actuel ne fournit pas de lecture du contenu des
 autres fichiers déjà présents sur la carte.
+
+## Suivi du parcours en découpe
+
+Pour une découpe lancée depuis Papafly, les segments colorés correspondent
+aux mouvements déjà lus depuis la carte SD. La lecture peut précéder
+l’exécution physique, car Marlin prépare les mouvements en avance.
+Le viseur affiche les coordonnées planifiées rapportées par M114 sans
+attendre que le planificateur se vide. Le firmware installé ne fournit
+pas ici une mesure instantanée de la tête.
