@@ -61,22 +61,28 @@ class MotionTest:
                 return [float(value) for value in match.groups()]
         raise ValueError("Marlin n’a pas renvoyé la position X/Y.")
 
-    def home(self):
+    def home(self, speed_x=2400, speed_y=2400):
+        if any(type(speed) is not int or not 300 <= speed <= 2400 for speed in (speed_x, speed_y)):
+            raise MotionRejected("Choisis des vitesses d’origine entre 300 et 2400 mm/min.")
         self.connect()
         self.check_idle()
         self.command("M5")
-        self.command("G28 X Y", timeout=120)
+        self.command("G21")
+        self.command(f"M210 X{speed_x} Y{speed_y}")
+        self.command("G28 X Y", timeout=1200)
         position = self.read_position()
         if position != [0, 0]:
             raise ValueError(f"L’origine rapportée par Marlin est {position}, au lieu de X0 Y0.")
         self.position = position
         return position
 
-    def jog(self, direction, step):
+    def jog(self, direction, step, speed=300):
         if self.position is None:
             raise MotionRejected("Fais d’abord la prise d’origine USB.")
         if not isinstance(direction, str) or direction not in DIRECTIONS or type(step) is not int or step not in (1, 5):
             raise MotionRejected("Déplacement USB invalide.")
+        if type(speed) is not int or not 60 <= speed <= 2400:
+            raise MotionRejected("Choisis une avance entre 60 et 2400 mm/min.")
         self.check_idle()
         position = self.read_position()
         if position != self.position:
@@ -87,7 +93,7 @@ class MotionTest:
         self.command("M5")
         self.command("G21")
         self.command("G90")
-        self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F300")
+        self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{speed}")
         self.position = self.read_position()
         if self.position != target:
             raise ValueError(f"Position inattendue après déplacement : {self.position}.")
