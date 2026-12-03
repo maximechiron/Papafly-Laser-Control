@@ -89,23 +89,29 @@ l’arrêt. Pour lire les journaux, lance
 
 ## Console d’atelier
 
-Charge ton fichier via **Préparer le fichier**. La carte XY distingue les
-trajets, la coupe prévue et les segments déjà parcourus. Le zoom, le
-déplacement de la vue et les filtres n’affectent que l’aperçu. Les réglages
-du panneau sont mémorisés dans le navigateur. Les coordonnées remontent
-de Marlin après des segments terminés. La pause et l’arrêt de l’essai
-s’appliquent après le segment en cours.
+La carte XY distingue les trajets et la coupe prévue. Le zoom, le déplacement
+de la vue et les filtres n’affectent que l’aperçu. Les réglages du panneau sont
+mémorisés dans le navigateur. Les coordonnées remontent de Marlin après
+les déplacements manuels.
 
-Après un essai terminé, **Télécharger le G-code SD** prépare un fichier
-XY au nom court pour la carte de l’Arduino. L’export conserve les avances
-du fichier source, les arcs I/J et les commandes de puissance M3/M5.
-Il exige une avance explicite avant les mouvements sous puissance et
-rejette les déplacements rapides sous puissance. La limite choisie pour
-l’essai à vide ne change pas les avances de découpe dans l’export.
+## Découpe avec le firmware déjà installé
 
-Copie le fichier téléchargé sur la carte SD, réinsère la carte et lance la
-découpe depuis l’écran de la machine. Pour voir la lecture du fichier SD,
-active le suivi depuis Papafly avant de lancer la découpe. Ce suivi
-indique les octets lus par Marlin, tandis que la fonction Fin de coupe
-reste gérée par le firmware. La commande de pause du navigateur concerne
-uniquement l’essai laser hors tension.
+La console vérifie le fichier dès sa sélection. Choisis la zone X/Y
+réellement disponible pour préparer le parcours. La vitesse d’origine
+reste réglable. Les profils matière sont enregistrés dans le navigateur.
+Le réglage « Vitesse du fichier » préserve toutes les avances. Un profil
+matière règle seulement l’avance des segments sous puissance, sans
+changer les déplacements à vide ni les valeurs M3.
+
+Télécharge le fichier préparé, copie-le à la racine de la carte SD de
+l’Arduino en gardant son nom, puis réinsère la carte. Machine à l’arrêt,
+fais l’origine USB depuis Papafly. Le bouton « Lancer la découpe SD »
+vérifie le nom et la taille sur la carte, sélectionne ce fichier, puis
+demande à Marlin de le démarrer. Les commandes de découpe s’exécutent à
+leurs avances programmées, sous réserve des limites du firmware. La
+coupe reste exécutée par Marlin et le navigateur suit les octets lus.
+
+La console peut lister et supprimer les G-codes à la racine de la carte
+via le firmware existant. L’export du fichier préparé peut être téléchargé
+à nouveau. La lecture des données des autres fichiers déjà présents sur
+la carte et le transfert direct demandent une intégration supplémentaire.
