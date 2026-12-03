@@ -57,6 +57,11 @@ bornés par les dimensions enregistrées de la table. Dans **Parcours XY**,
 le bouton **Pointer** arme un déplacement unique vers le prochain point
 cliqué. Le bouton **Table** permet d’afficher toute la surface. Les
 glissements déplacent la vue et la touche Échap quitte le mode Pointer.
+L’avance manuelle accepte les valeurs supérieures à 2 400 mm/min.
+Papafly applique les limites d’axe rapportées par Marlin selon la
+direction du mouvement. Le viseur animé est une estimation basée sur
+ces limites et sur l’accélération de Marlin. La position de la tête
+est confirmée par Marlin une fois le déplacement terminé.
 
 Les champs de table et les vitesses de déplacement peuvent être conservés
 avec **Enregistrer les réglages sur le Pi**. Les profils matière sont
