@@ -1,9 +1,11 @@
 """Local web simulator for the Papafly controller."""
 
 import base64
+import hashlib
 import hmac
 import json
 import os
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -62,7 +64,7 @@ class Simulator:
 
 
 class Handler(BaseHTTPRequestHandler):
-    def respond(self, code, body, content_type="application/json"):
+    def respond(self, code, body, content_type="application/json", headers=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         if code == 401:
@@ -73,6 +75,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -92,10 +96,57 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.machine.lock:
                 snapshot = self.server.machine.snapshot()
             self.respond(200, snapshot)
+        elif self.path == "/api/preview":
+            self.respond(200, self.server.dry_run.preview())
+        elif self.path == "/api/sd-download":
+            try:
+                content = self.server.dry_run.download()
+            except ValueError as error:
+                self.respond(409, {"error": str(error)})
+                return
+            suffix = hashlib.sha256(content).hexdigest()[:6].upper()
+            self.respond(200, content, "application/octet-stream",
+                         {"Content-Disposition": f'attachment; filename="PF{suffix}.GCO"'})
+        elif self.path == "/api/sd-status":
+            self.sd_status()
         elif self.path == "/api/dry-status":
             self.respond(200, self.server.dry_run.status())
         else:
             self.respond(404, {"error": "Page introuvable."})
+
+    def sd_status(self):
+        server = self.server
+        if not server.sd_monitor:
+            self.respond(200, {"state": "offline"})
+            return
+        if not server.usb_lock.acquire(blocking=False):
+            self.respond(200, server.sd_status_cache)
+            return
+        try:
+            if time.monotonic() - server.sd_checked >= .85:
+                motion = server.motion
+                if motion.device is None:
+                    server.sd_monitor = False
+                    server.sd_status_cache = {"state": "offline"}
+                else:
+                    replies = motion.command("M27", timeout=4)
+                    line = next((r for r in replies if r.startswith("SD printing byte ")), "")
+                    match = re.fullmatch(r"SD printing byte (\d+)/(\d+)", line)
+                    if match:
+                        motion.position = None
+                        server.sd_status_cache = {"state": "reading", "bytes": int(match[1]), "size": int(match[2])}
+                    elif "Not SD printing" in replies:
+                        server.sd_status_cache = {"state": "idle"}
+                    else:
+                        server.sd_status_cache = {"state": "unknown"}
+                server.sd_checked = time.monotonic()
+        except (ValueError, OSError) as error:
+            server.sd_monitor = False
+            server.motion.close()
+            server.sd_status_cache = {"state": "error", "error": str(error)}
+        finally:
+            server.usb_lock.release()
+        self.respond(200, server.sd_status_cache)
 
     def do_POST(self):
         if not self.authorized():
@@ -130,10 +181,27 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.dry_run.start(self.server.motion, self.server.usb_lock)
                 elif data == b"cancel":
                     self.server.dry_run.cancel()
+                elif data in {b"pause", b"resume"}:
+                    self.server.dry_run.change_pause(data == b"pause")
                 else:
                     raise ValueError("Commande d’essai invalide.")
                 self.respond(200, self.server.dry_run.status())
                 return
+            elif self.path == "/api/sd-link":
+                if data != b"confirm-idle":
+                    raise ValueError("Confirme que la machine est à l’arrêt.")
+                if not self.server.usb_lock.acquire(blocking=False):
+                    self.respond(409, {"error": "Le port USB est occupé."})
+                    return
+                try:
+                    self.server.motion.connect()
+                    self.server.sd_monitor = True
+                    self.server.sd_checked = 0.
+                except (ValueError, OSError):
+                    self.server.motion.close()
+                    raise
+                finally:
+                    self.server.usb_lock.release()
             elif self.path == "/api/usb":
                 if data != b"confirm-idle":
                     raise ValueError("Confirme que la machine est à l’arrêt.")
@@ -156,6 +224,7 @@ class Handler(BaseHTTPRequestHandler):
                     if action == "home" and command.get("confirm") is True:
                         position = motion.home(command.get("homeX", 2400), command.get("homeY", 2400))
                     elif action == "disconnect":
+                        self.server.sd_monitor = False
                         motion.close()
                         position = None
                     else:
@@ -196,5 +265,8 @@ if __name__ == "__main__":
         server.usb_lock = threading.Lock()
         server.motion = MotionTest()
         server.dry_run = DryRun()
+        server.sd_monitor = False
+        server.sd_checked = 0.
+        server.sd_status_cache = {"state": "offline"}
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
         server.serve_forever()
