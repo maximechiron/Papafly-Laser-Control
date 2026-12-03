@@ -26,11 +26,23 @@ def read_commands(raw):
         yield number, command, code[0] + str(int(code[1:])), args
 
 
+def dwell_milliseconds(number, args):
+    """Validate the millisecond dwell used by the Papafly G-code exporter."""
+    value = args.get("P", -1)
+    if set(args) != {"P"} or not 0 <= value <= 2147483647 or not value.is_integer():
+        raise ValueError(f"Ligne {number} : G4 attend P suivi d’une durée entière positive ou nulle en millisecondes.")
+    return int(value)
+
+
 def parse_job(raw):
     """Load a job for simulation, including Z words emitted by 2-axis exports."""
     lines = []
     laser_on = False
     for number, command, code, args in read_commands(raw):
+        if code == "G4":
+            dwell_milliseconds(number, args)
+            lines.append(command)
+            continue
         allowed = MOVES[code] + "Z" if code in MOVES else "S" if code == "M3" else ""
         if code not in MOVES and code not in MODES and code != "M3":
             raise ValueError(f"Ligne {number} : {code} non pris en charge.")
