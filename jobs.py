@@ -23,14 +23,15 @@ def read_commands(raw):
                 raise ValueError(f"Ligne {number} : paramètre incorrect.")
             args[word[1]] = float(word[2])
             rest = rest.lstrip(" \t")[word.end():]
-        yield number, command, code, args
+        yield number, command, code[0] + str(int(code[1:])), args
 
 
 def parse_job(raw):
+    """Load a job for simulation, including Z words emitted by 2-axis exports."""
     lines = []
     laser_on = False
     for number, command, code, args in read_commands(raw):
-        allowed = MOVES.get(code, "S" if code == "M3" else "")
+        allowed = MOVES[code] + "Z" if code in MOVES else "S" if code == "M3" else ""
         if code not in MOVES and code not in MODES and code != "M3":
             raise ValueError(f"Ligne {number} : {code} non pris en charge.")
         if set(args) - set(allowed) or (code == "M3" and not 0 <= args.get("S", 255) <= 255):
