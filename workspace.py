@@ -50,7 +50,13 @@ def validate_settings(payload):
         if name in names:
             raise ValueError(f"Le profil matière « {name} » existe déjà.")
         names.add(name)
-        normalized["materials"].append({"name": name, "feed": bounded(item.get("feed"), 60, 6000, "Avance matière")})
+        feed, travel_feed = item.get("feed"), item.get("travel")
+        if feed is None and travel_feed is None:
+            raise ValueError("Renseigne au moins une avance dans le profil matière.")
+        entry = {"name": name, "feed": bounded(feed, 60, 6000, "Avance de coupe") if feed is not None else None}
+        if travel_feed is not None:
+            entry["travel"] = bounded(travel_feed, 60, 6000, "Avance à vide")
+        normalized["materials"].append(entry)
     selected = payload.get("material")
     if not isinstance(selected, str) or (selected and selected not in names):
         raise ValueError("Le profil matière sélectionné n’existe plus.")
