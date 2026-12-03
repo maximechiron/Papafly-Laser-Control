@@ -1,0 +1,141 @@
+"""Local web simulator for the Papafly controller."""
+
+import base64
+import hmac
+import json
+import os
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
+
+from jobs import parse_job
+
+MAX_UPLOAD = 2 * 1024 * 1024
+PAGE = Path(__file__).with_name("index.html")
+
+
+class Simulator:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.filename = ""
+        self.lines = []
+        self.position = [0, 0]
+        self.mode = "idle"
+        self.elapsed = 0.0
+        self.started = 0.0
+
+    def snapshot(self):
+        elapsed = self.elapsed
+        if self.mode == "running":
+            elapsed += time.monotonic() - self.started
+        duration = max(4, min(30, len(self.lines) / 10))
+        if self.mode == "running" and elapsed >= duration:
+            self.elapsed, self.mode = duration, "finished"
+        return dict(file=self.filename, lines=len(self.lines), mode=self.mode,
+                    xy=list(self.position), progress=min(100, int(100 * elapsed / duration)))
+
+    def action(self, action, step):
+        self.snapshot()
+        busy = self.mode in {"running", "paused"}
+        moves = {"left": (-1, 0), "right": (1, 0), "down": (0, -1), "up": (0, 1)}
+        if action in moves and not busy and step in (1, 5, 10, 50):
+            for axis, delta in enumerate(moves[action]):
+                self.position[axis] += delta * step
+        elif action == "home" and not busy:
+            self.position[:] = [0, 0]
+        elif action == "start" and not busy and self.lines:
+            self.elapsed, self.started, self.mode = 0, time.monotonic(), "running"
+        elif action == "pause" and self.mode == "running":
+            self.elapsed += time.monotonic() - self.started
+            self.mode = "paused"
+        elif action == "resume" and self.mode == "paused":
+            self.started, self.mode = time.monotonic(), "running"
+        elif action == "cancel" and busy:
+            self.elapsed, self.mode = 0, "cancelled"
+        else:
+            raise ValueError("Commande indisponible dans cet état.")
+
+
+class Handler(BaseHTTPRequestHandler):
+    def respond(self, code, body, content_type="application/json"):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        if code == 401:
+            self.send_header("WWW-Authenticate", 'Basic realm="Papafly"')
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def authorized(self):
+        supplied = self.headers.get("Authorization", "").encode()
+        if not hmac.compare_digest(supplied, self.server.authorization):
+            self.respond(401, {"error": "Connexion requise."})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.authorized():
+            return
+        if self.path == "/":
+            self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/status":
+            with self.server.machine.lock:
+                snapshot = self.server.machine.snapshot()
+            self.respond(200, snapshot)
+        else:
+            self.respond(404, {"error": "Page introuvable."})
+
+    def do_POST(self):
+        if not self.authorized():
+            return
+        if self.headers.get("X-Papafly-Request") != "1":
+            self.respond(403, {"error": "Requête refusée."})
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "-1"))
+            if not 0 < size <= MAX_UPLOAD:
+                raise ValueError("Taille de requête invalide (maximum 2 Mio).")
+            data = self.rfile.read(size)
+            if self.path == "/api/file":
+                filename = self.headers.get("X-Filename", "decoupe.gcode")
+                filename = unquote(filename)
+                job = parse_job(data)
+                with self.server.machine.lock:
+                    machine = self.server.machine
+                    if machine.snapshot()["mode"] in {"running", "paused"}:
+                        raise ValueError("Termine la découpe en cours avant de charger un fichier.")
+                    machine.filename, machine.lines = filename, job
+                    machine.elapsed, machine.mode = 0, "idle"
+            elif self.path == "/api/action":
+                command = json.loads(data)
+                if not isinstance(command, dict):
+                    raise ValueError("Commande invalide.")
+                with self.server.machine.lock:
+                    self.server.machine.action(command.get("action"), command.get("step"))
+            else:
+                self.respond(404, {"error": "Page introuvable."})
+                return
+        except (ValueError, TypeError) as error:
+            self.respond(400, {"error": str(error)})
+            return
+        self.respond(200, {"ok": True})
+
+
+if __name__ == "__main__":
+    password = os.environ.get("PAPAFLY_PASSWORD", "")
+    if len(password) < 12:
+        raise SystemExit("Définis PAPAFLY_PASSWORD avec au moins 12 caractères.")
+    address = os.environ.get("PAPAFLY_BIND", "127.0.0.1")
+    port = int(os.environ.get("PAPAFLY_PORT", "8080"))
+    with ThreadingHTTPServer((address, port), Handler) as server:
+        server.authorization = b"Basic " + base64.b64encode(f"papafly:{password}".encode())
+        server.machine = Simulator()
+        print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)
+        server.serve_forever()
