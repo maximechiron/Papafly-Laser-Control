@@ -61,6 +61,19 @@ input{max-width:100%}
 <button id="usb-test">Identifier l’Arduino</button>
 <p id="usb-result" role="status"></p>
 </section>
+<section style="margin-top:14px">
+<h2>Déplacements réels X/Y</h2>
+<p class="muted">Test sur 10 × 10 mm depuis l’origine. Coupe physiquement l’alimentation laser, dégage le trajet et reste à côté de la machine. Pendant le test USB, évite de commander la machine depuis son écran.</p>
+<label for="usb-step">Pas USB</label>
+<select id="usb-step"><option value="1">1 mm</option><option value="5">5 mm</option></select>
+<div class="pad">
+<span></span><button data-motion="up" aria-label="USB Y positif" disabled>↑</button><span></span>
+<button data-motion="left" aria-label="USB X négatif" disabled>←</button><button data-motion="home" aria-label="Prise d’origine USB">⌂</button><button data-motion="right" aria-label="USB X positif" disabled>→</button>
+<span></span><button data-motion="down" aria-label="USB Y négatif" disabled>↓</button>
+</div>
+<button data-motion="disconnect">Déconnecter l’USB</button>
+<p id="motion-result" role="status">Prise d’origine requise.</p>
+</section>
 <script>
 const byId = id => document.getElementById(id);
 const labels = {idle:'Prêt', running:'Découpe simulée', paused:'En pause', finished:'Terminée', cancelled:'Annulée'};
@@ -124,6 +137,43 @@ byId('usb-test').onclick = async () => {
     button.disabled = false;
   }
 };
+const motionButtons = [...document.querySelectorAll('[data-motion]')];
+let usbPosition = null;
+let motionPending = false;
+function updateMotionButtons() {
+  motionButtons.forEach(button => {
+    button.disabled = motionPending || (!usbPosition && !['home', 'disconnect'].includes(button.dataset.motion));
+  });
+}
+motionButtons.forEach(button => {
+  button.onclick = async () => {
+    if (motionPending) return;
+    const action = button.dataset.motion;
+    const confirmed = action === 'home' && confirm('Confirme que le laser est physiquement hors tension et que le trajet vers l’origine est dégagé.');
+    if (action === 'home' && !confirmed) return;
+    const output = byId('motion-result');
+    motionPending = true;
+    updateMotionButtons();
+    output.textContent = 'Commande USB en cours…';
+    try {
+      const response = await fetch('/api/usb-motion', {
+        method: 'POST',
+        headers: {'X-Papafly-Request':'1', 'Content-Type':'application/json'},
+        body: JSON.stringify({action, step:Number(byId('usb-step').value), confirm:confirmed})
+      });
+      const result = await response.json();
+      if (!response.ok) throw Error(result.error);
+      usbPosition = result.xy;
+      output.textContent = usbPosition ? 'Position Marlin · X ' + usbPosition[0] + ' mm · Y ' + usbPosition[1] + ' mm' : 'USB déconnecté.';
+    } catch (error) {
+      output.textContent = error.message;
+      usbPosition = null;
+    } finally {
+      motionPending = false;
+      updateMotionButtons();
+    }
+  };
+});
 poll();
 setInterval(poll, 750);
 </script>
