@@ -2,6 +2,7 @@
 
 import hashlib
 import re
+import secrets
 
 ENTRY = re.compile(r"([A-Z0-9_~-]{1,8}\.(?:GCO|GCODE|G))\s+(\d+)", re.IGNORECASE)
 
@@ -24,16 +25,61 @@ def prepared_file(lines):
     return name, content
 
 
+def numbered(number, command):
+    text = f"N{number} {command}"
+    checksum = 0
+    for byte in text.encode("ascii"):
+        checksum ^= byte
+    record = f"{text}*{checksum}"
+    if len(record) > 95:
+        raise ValueError("Le fichier contient une commande trop longue pour le Mega.")
+    return record
+
+
+def upload_file(motion, lines, first=None):
+    """Write a numbered text program with the laser power physically isolated."""
+    name, data = prepared_file(lines)
+    first = first if first is not None else 100000 + secrets.randbelow(900000000)
+    packets = [numbered(first + index, line) for index, line in enumerate(lines, 1)]
+    motion.check_idle()
+    motion.command("M5")
+    motion.command(numbered(first, "M110"))
+    reply = motion.command("M28 /" + name)
+    if f"Writing to file: {name}" not in reply:
+        raise ValueError("Marlin n’a pas ouvert le fichier sur la carte SD.")
+    try:
+        # Wait for each acknowledgement. If Marlin resets, the large sequence
+        # number cannot match the fresh session's next expected line.
+        for packet in packets:
+            motion.command(packet)
+        if "Done saving file." not in motion.command("M29"):
+            raise ValueError("La fermeture du fichier sur la carte SD n’a pas été confirmée.")
+    except (ValueError, OSError):
+        try:
+            if "Done saving file." in motion.command("M29", timeout=3):
+                motion.check_idle()
+                motion.command("M30 /" + name, timeout=3)
+        except (ValueError, OSError):
+            pass
+        raise
+    expected_size = len(data) + len(lines)
+    if {"name": name, "size": expected_size} not in list_files(motion):
+        raise ValueError("La taille du fichier sur la carte SD ne correspond pas. Départ interdit.")
+    return name
+
+
 def start_file(motion, lines):
     name, data = prepared_file(lines)
-    expected_size = len(data)
+    valid_sizes = {len(data), len(data) + len(lines)}
     if motion.position != [0, 0]:
         raise ValueError("Fais la prise d’origine USB avant de lancer la découpe.")
     motion.check_idle()
     if motion.read_position() != [0, 0]:
         raise ValueError("Marlin ne se trouve plus à l’origine.")
-    if {"name": name, "size": expected_size} not in list_files(motion):
-        raise ValueError(f"Copie {name} sur la carte SD sans modifier son contenu ni son nom.")
+    expected_size = next((entry["size"] for entry in list_files(motion)
+                          if entry["name"] == name and entry["size"] in valid_sizes), None)
+    if expected_size is None:
+        raise ValueError("Le fichier préparé manque sur la carte. Clique d’abord sur Envoyer sur la carte SD.")
     motion.command("M5")
     selected = motion.command("M23 /" + name)
     if f"File opened: {name} Size: {expected_size}" not in selected or "File selected" not in selected:
