@@ -373,8 +373,12 @@ class Handler(BaseHTTPRequestHandler):
                         position = None
                     else:
                         table = self.server.workspace.settings()["table"]
-                        position = motion.jog(action, command.get("step"), command.get("feed", 300),
-                                              bounds=(table["x"], table["y"]))
+                        bounds = (table["x"], table["y"])
+                        feed = command.get("feed", 300)
+                        if action == "point":
+                            position = motion.move_to(command.get("x"), command.get("y"), feed, bounds=bounds)
+                        else:
+                            position = motion.jog(action, command.get("step"), feed, bounds=bounds)
                 except MotionRejected:
                     raise
                 except (ValueError, OSError):
