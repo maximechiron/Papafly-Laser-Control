@@ -54,7 +54,8 @@
     </div>
     <p class="error" id="dry-error" role="status"></p>
     <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong></div>
-    <div class="actions"><button id="sd-upload" class="primary" disabled>Envoyer sur la carte SD</button><button id="dry-start" disabled>Lancer la découpe SD</button></div>
+    <div class="actions"><button id="sd-upload" class="primary" disabled>Envoyer sur la carte SD</button><button data-motion="home">Prendre l’origine USB</button><button id="dry-start" disabled>Lancer la découpe SD</button></div>
+    <p class="compact status" id="launch-reason" role="status">Choisis un fichier G-code.</p>
     <details class="nested">
       <summary>Gérer les profils matière</summary>
       <div class="fields">
@@ -201,10 +202,25 @@ async function showDry(state, forceFit=false) {
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
 }
+function atOrigin(){
+  return usbPosition?.[0]===0 && usbPosition?.[1]===0;
+}
 function updateLaunch(){
   const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!activeDry();
   $('sd-upload').disabled=!ready;
-  $('dry-start').disabled=!ready||!usbPosition||uploadedRevision!==dryState.revision;
+  const uploaded=uploadedRevision===dryState.revision;
+  $('dry-start').disabled=!ready||!atOrigin()||!uploaded;
+  let reason='';
+  if(transferring)reason='Transfert vers la carte SD en cours.';
+  else if(starting)reason='Demande de départ en cours.';
+  else if(sdBusy())reason='Marlin signale un fichier SD ouvert ou un état SD inconnu.';
+  else if(busy)reason='Commande de déplacement en cours.';
+  else if(!verified)reason='Choisis un fichier G-code compatible.';
+  else if(!dryState.can_download)reason='Ce fichier ne peut pas être utilisé pour la découpe.';
+  else if(!uploaded)reason='Envoie le fichier vers la carte SD.';
+  else if(!atOrigin())reason='Fais la prise d’origine USB pour autoriser le départ.';
+  else reason='Fichier sur la carte SD et origine confirmée.';
+  $('launch-reason').textContent=reason;
   for(const id of ['dry-file','table-x','table-y','material'])$(id).disabled=activeDry();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
@@ -290,7 +306,7 @@ $('sd-upload').onclick=async()=>{
   } finally {transferring=false;updateMotion();}
 };
 $('dry-start').onclick=async()=>{
-  if(activeDry()||!verified||!dryState.can_download||!usbPosition||uploadedRevision!==dryState.revision||
+  if(activeDry()||!verified||!dryState.can_download||!atOrigin()||uploadedRevision!==dryState.revision||
      !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la machine est prête à découper.'))return;
   starting=true;updateMotion();updateLaunch();
   try{
