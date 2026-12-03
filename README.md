@@ -103,15 +103,15 @@ Le réglage « Vitesse du fichier » préserve toutes les avances. Un profil
 matière règle seulement l’avance des segments sous puissance, sans
 changer les déplacements à vide ni les valeurs M3.
 
-Télécharge le fichier préparé, copie-le à la racine de la carte SD de
-l’Arduino en gardant son nom, puis réinsère la carte. Machine à l’arrêt,
-fais l’origine USB depuis Papafly. Le bouton « Lancer la découpe SD »
-vérifie le nom et la taille sur la carte, sélectionne ce fichier, puis
-demande à Marlin de le démarrer. Les commandes de découpe s’exécutent à
+Laisse la carte SD dans l’Arduino. Machine à l’arrêt et alimentation
+laser physiquement coupée, clique sur « Envoyer sur la carte SD » puis
+fais l’origine USB dans Papafly. Après le transfert vérifié, le bouton
+« Lancer la découpe SD » sélectionne le fichier et demande à Marlin de
+le démarrer. Aucune commande de départ n’est envoyée pendant le transfert. Les commandes de découpe s’exécutent à
 leurs avances programmées, sous réserve des limites du firmware. La
 coupe reste exécutée par Marlin et le navigateur suit les octets lus.
 
 La console peut lister et supprimer les G-codes à la racine de la carte
 via le firmware existant. L’export du fichier préparé peut être téléchargé
-à nouveau. La lecture des données des autres fichiers déjà présents sur
-la carte et le transfert direct demandent une intégration supplémentaire.
+à nouveau. Le firmware actuel ne fournit pas de lecture du contenu des
+autres fichiers déjà présents sur la carte.
