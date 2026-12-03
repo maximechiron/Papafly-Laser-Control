@@ -53,8 +53,9 @@ class MotionTest:
         if "Not SD printing" not in self.command("M27"):
             raise ValueError("Marlin ne confirme pas que la carte SD est à l’arrêt.")
 
-    def read_position(self):
-        self.command("M400")
+    def read_position(self, wait=True):
+        if wait:
+            self.command("M400")
         for reply in self.command("M114"):
             match = POSITION.match(reply)
             if match:
