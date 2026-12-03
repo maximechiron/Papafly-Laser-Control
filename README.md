@@ -96,8 +96,9 @@ les déplacements manuels.
 
 ## Découpe avec le firmware déjà installé
 
-La console vérifie le fichier dès sa sélection. Choisis la zone X/Y
-réellement disponible pour préparer le parcours. La vitesse d’origine
+La console vérifie le fichier dès sa sélection, en utilisant les dimensions
+de table configurées (1930 × 1575 mm par défaut). Les champs Table X et
+Table Y sont modifiables et mémorisés dans le navigateur. La vitesse d’origine
 reste réglable. Les profils matière sont enregistrés dans le navigateur.
 Le réglage « Vitesse du fichier » préserve toutes les avances. Un profil
 matière règle seulement l’avance des segments sous puissance, sans
