@@ -66,6 +66,9 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .map{position:relative;background:#101918;touch-action:none}
 .map canvas{display:block;width:100%;height:clamp(295px,48vh,570px);cursor:grab}
 .map canvas:active{cursor:grabbing}
+.map canvas[data-pointing=true]{cursor:crosshair}
+#point-mode[aria-pressed=true]{color:var(--green);border-color:#789f80;background:#253c2e}
+#point-readout{font-family:var(--mono);color:var(--green)}
 .empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:25px;color:var(--muted);background:#101918aa;font-size:.85rem}
 .empty strong{font-size:1.1rem;color:var(--text);margin-bottom:5px}
 .legend{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;padding:9px 15px;border-top:1px solid var(--line);color:var(--muted);font-size:.76rem}
@@ -153,14 +156,14 @@ footer{margin-top:16px;color:var(--muted);font-size:.76rem}
 <div class="stack preview-column">
   <section class="panel visual" id="preview" aria-labelledby="visual-title">
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
-      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Parcours</button><button id="fit-table">Table</button>
+      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Parcours</button><button id="fit-table">Table</button><button id="point-mode" aria-pressed="false" disabled>Pointer</button>
     </div></div>
     <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>La vérification commence à la sélection du fichier.</span></div></div>
     <div class="legend"><div class="keys">
       <label><input id="show-travel" type="checkbox" checked><span><i class="swatch travel"></i>Trajets</span></label>
       <label><input id="show-cut" type="checkbox" checked><span><i class="swatch"></i>Coupe prévue</span></label>
       <span><i class="swatch done"></i>Lu sur la SD</span>
-    </div><span id="bounds">mm</span></div>
+    </div><span id="point-readout" hidden></span><span id="bounds">mm</span></div>
   <div class="telemetry" aria-label="Coordonnées et parcours">
     <div><small id="x-label">X rapporté par Marlin</small><strong id="actual-x">—</strong></div>
     <div><small id="y-label">Y rapporté par Marlin</small><strong id="actual-y">—</strong></div>
@@ -281,7 +284,7 @@ const canvas = $('map');
 const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
-let dragging = null;
+let dragging = null, pointing = false, pointerTarget = null;
 let sdWaiting = false;
 let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
 let transferGeneration = -1, transferFinished = false, transferSession = null;
@@ -354,6 +357,11 @@ function draw() {
     if(cut)ctx.stroke(paths.doneCut);
   }
   ctx.restore();
+  if(pointerTarget){
+    const [x,y]=world(pointerTarget);
+    ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.rect(x-4,y-4,8,8);ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.moveTo(x,y-9);ctx.lineTo(x,y+9);ctx.stroke();
+  }
   if(actual){
     const [x,y]=world(actual);
     ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
@@ -372,9 +380,59 @@ new ResizeObserver(resize).observe(canvas);
 $('fit').onclick=()=>fit();$('fit-table').onclick=()=>fit(sdView?.limits||tableSize()||dryState.limits||[1930,1575]);$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
 $('show-cut').onchange=draw;$('show-travel').onchange=draw;
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-p.left,e.clientY-p.top)},{passive:false});
-canvas.onpointerdown=e=>{dragging=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
-canvas.onpointermove=e=>{if(!dragging)return;view.x+=e.clientX-dragging[0];view.y+=e.clientY-dragging[1];dragging=[e.clientX,e.clientY];draw()};
-canvas.onpointerup=canvas.onpointercancel=()=>{dragging=null};
+function safePoint(position){
+  return position&&position[0]>=0&&position[0]<=savedTable.x&&position[1]>=0&&position[1]<=savedTable.y;
+}
+function canvasPoint(event){
+  const rect=canvas.getBoundingClientRect();
+  const x=(event.clientX-rect.left-view.x)/view.scale;
+  const y=(view.y-(event.clientY-rect.top))/view.scale;
+  return [x,y];
+}
+function pointMode(enabled){
+  pointing=enabled;pointerTarget=null;
+  canvas.dataset.pointing=String(enabled);
+  $('point-mode').setAttribute('aria-pressed',String(enabled));
+  $('point-readout').hidden=!enabled;
+  $('point-readout').textContent=enabled?'Clique sur la destination.':'';
+  draw();
+}
+$('point-mode').onclick=()=>pointMode(!pointing);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&pointing)pointMode(false);});
+canvas.onpointerdown=event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  dragging={id:event.pointerId,x:event.clientX,y:event.clientY,moved:false};
+  canvas.setPointerCapture(event.pointerId);
+};
+canvas.onpointermove=event=>{
+  if(dragging?.id===event.pointerId){
+    const dx=event.clientX-dragging.x,dy=event.clientY-dragging.y;
+    if(dragging.moved||Math.hypot(dx,dy)>5){
+      dragging={id:event.pointerId,x:event.clientX,y:event.clientY,moved:true};
+      view.x+=dx;view.y+=dy;pointerTarget=null;draw();return;
+    }
+  }
+  if(pointing){
+    const coordinates=canvasPoint(event);
+    pointerTarget=safePoint(coordinates)?coordinates:null;
+    $('point-readout').textContent=pointerTarget?
+      'X '+pointerTarget[0].toFixed(2)+' · Y '+pointerTarget[1].toFixed(2)+' mm':'Hors table';
+    draw();
+  }
+};
+canvas.onpointerup=event=>{
+  if(dragging?.id!==event.pointerId)return;
+  const click=!dragging.moved&&Math.hypot(event.clientX-dragging.x,event.clientY-dragging.y)<=5;
+  dragging=null;
+  if(!pointing||!click||$('point-mode').disabled)return;
+  const coordinates=canvasPoint(event);
+  if(!safePoint(coordinates)){$('point-readout').textContent='Destination hors table.';return;}
+  const [x,y]=coordinates.map(value=>Number(value.toFixed(2)));
+  pointMode(false);
+  sendMotion('point',{x,y});
+};
+canvas.onpointercancel=()=>{dragging=null;pointerTarget=null;draw();};
+canvas.onpointerleave=()=>{if(!dragging&&pointerTarget){pointerTarget=null;draw();}};
 function setActual(xy, planned=false) {
   actual=xy;
   $('x-label').textContent=planned?'X planifié par Marlin':'X rapporté par Marlin';
@@ -390,6 +448,8 @@ function activeDry(){return starting || transferring}
 function sdBusy(){return sdWaiting||['reading','unknown'].includes(sdState)}
 function updateMotion(){
   const blocked=busy||activeDry()||sdBusy();
+  $('point-mode').disabled=blocked||!usbPosition;
+  if($('point-mode').disabled&&pointing)pointMode(false);
   const step=Number($('usb-step').value);
   for(const button of document.querySelectorAll('[data-motion]')){
     const delta=jogDirections[button.dataset.motion];
@@ -672,20 +732,20 @@ $('dry-start').onclick=async()=>{
 document.querySelectorAll('[data-jog-step]').forEach(button=>{
   button.onclick=()=>{$('usb-step').value=button.dataset.jogStep;updateMotion();};
 });
+async function sendMotion(action, extra={}){
+  if(busy||activeDry()||sdBusy())return;
+  const confirmed=action==='home'&&confirm('Home auto va déplacer X et Y jusqu’aux butées. Le laser est-il hors tension et le trajet dégagé ?');
+  if(action==='home'&&!confirmed)return;
+  motionFeedback='';busy=true;updateMotion();
+  try{
+    const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value),...extra}));
+    usbPosition=data.xy;setActual(data.xy);setConnection(Boolean(data.xy));draw();
+    motionFeedback=data.xy?'':'USB déconnecté.';
+  }catch(error){usbPosition=null;motionFeedback=error.message;}
+  finally{busy=false;updateMotion();}
+}
 document.querySelectorAll('[data-motion]').forEach(button=>{
-  button.onclick=async()=>{
-    if(busy||activeDry()||sdBusy())return;
-    const action=button.dataset.motion;
-    const confirmed=action==='home'&&confirm('Home auto va déplacer X et Y jusqu’aux butées. Le laser est-il hors tension et le trajet dégagé ?');
-    if(action==='home'&&!confirmed)return;
-    motionFeedback='';busy=true;updateMotion();
-    try{
-      const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value)}));
-      usbPosition=data.xy;setActual(data.xy);setConnection(Boolean(data.xy));draw();
-      motionFeedback=data.xy?'':'USB déconnecté.';
-    }catch(error){usbPosition=null;motionFeedback=error.message;}
-    finally{busy=false;updateMotion();}
-  };
+  button.onclick=()=>sendMotion(button.dataset.motion);
 });
 $('usb-test').onclick=async()=>{
   if(!confirm('Machine à l’arrêt et laser hors tension ? Le diagnostic peut redémarrer l’Arduino.'))return;
