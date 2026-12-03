@@ -21,6 +21,7 @@ class Plan:
     sd_name: str
     sd_move_lines: list
     cut_speed: int
+    travel_speed: int
     nominal_seconds: float
 
 
@@ -51,13 +52,15 @@ def numeric(value):
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def prepare(raw, width, height, speed, cut_speed=None):
+def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
     if not (1 <= width <= 2500 and 1 <= height <= 1700):
         raise ValueError("Dimensions de table hors plage. Saisis X de 1 à 2500 mm et Y de 1 à 1700 mm.")
     if not 60 <= speed <= 2400:
         raise ValueError("Vitesse d’essai hors plage.")
     if cut_speed is not None and not 60 <= cut_speed <= 6000:
-        raise ValueError("Avance matière hors plage (60 à 6000 mm/min).")
+        raise ValueError("Avance de coupe hors plage (60 à 6000 mm/min).")
+    if travel_speed is not None and not 60 <= travel_speed <= 6000:
+        raise ValueError("Avance à vide hors plage (60 à 6000 mm/min).")
     position = [0., 0.]
     relative = False
     feed = speed
@@ -143,11 +146,12 @@ def prepare(raw, width, height, speed, cut_speed=None):
         if len(commands) > 16000:
             raise ValueError("Ce fichier dépasse la limite de 16 000 segments.")
         preview.append([powered, drawing])
+        override = cut_speed if powered else travel_speed
+        sd_feed = original_feed if override is None else override
         if powered:
             power_seen = True
-            if original_feed is None or code == "G0":
+            if sd_feed is None or code == "G0":
                 sd_valid = False
-        sd_feed = cut_speed if powered and cut_speed is not None else original_feed
         sd_lines.append(path_command + (f" F{numeric(sd_feed)}" if sd_feed is not None else ""))
         if sd_feed:
             nominal_seconds += distance * 60 / min(sd_feed, 6000)
@@ -159,7 +163,7 @@ def prepare(raw, width, height, speed, cut_speed=None):
     exportable = sd_valid and power_seen and not powered
     name = prepared_file(sd_lines)[0] if exportable else None
     return Plan(commands, position, (width, height), tuple(peak), preview,
-                sd_lines if exportable else None, name, sd_move_lines, cut_speed, nominal_seconds)
+                sd_lines if exportable else None, name, sd_move_lines, cut_speed, travel_speed, nominal_seconds)
 
 
 class DryRun:
@@ -199,6 +203,7 @@ class DryRun:
                         preview_available=bool(self.plan),
                         sd_name=self.plan.sd_name if self.plan else None,
                         cut_speed=self.plan.cut_speed if self.plan else None,
+                        travel_speed=self.plan.travel_speed if self.plan else None,
                         nominal_seconds=round(self.plan.nominal_seconds) if self.plan else None)
 
     def preview(self):
