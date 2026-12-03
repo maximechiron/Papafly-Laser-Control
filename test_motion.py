@@ -59,6 +59,18 @@ class MotionTestCases(unittest.TestCase):
             self.motion.jog("right", 5, bounds=(1930, 1575))
         self.assertFalse(any(line.startswith("G1") for line in self.sent))
 
+    def test_move_to_accepts_an_absolute_point(self):
+        self.motion.position = [0, 0]
+        self.assertEqual(self.motion.move_to(122.25, 55.8, 900, bounds=(1930, 1575)), [122.25, 55.8])
+        self.assertIn("G1 X122.25 Y55.80 F900", self.sent)
+
+    def test_move_to_rejects_non_finite_or_outside_points(self):
+        self.motion.position = [0, 0]
+        for x, y in ((-0.1, 0), (0, 1576), (float("nan"), 1), (True, 1)):
+            with self.subTest(x=x, y=y), self.assertRaises(ValueError):
+                self.motion.move_to(x, y, bounds=(1930, 1575))
+        self.assertFalse(any(line.startswith("G1") for line in self.sent))
+
 class SerialReplyTests(unittest.TestCase):
     def test_waits_until_a_split_acknowledgement_is_complete(self):
         from collections import deque
