@@ -1,248 +1,309 @@
 <!doctype html>
 <html lang="fr">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Papafly Laser Control</title>
+<title>Papafly · Console de découpe</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui;background:#10171d;color:#eef6fa}
-body{max-width:950px;margin:auto;padding:20px}
-header{margin-bottom:26px;border-bottom:1px solid #33414d;padding-bottom:16px}
-h1{font-size:clamp(1.7rem,5vw,2.6rem);margin:.35em 0}
-h2{font-size:1.15rem;margin:0 0 1rem}
-p{line-height:1.5}
-small,.muted{color:#abbbc6}
-main{display:grid;grid-template-columns:1fr 1.4fr;gap:14px}
-section{padding:20px;border:1px solid #35444e;background:#19232b;border-radius:12px}
-button,select,input[type=number]{font:inherit;color:inherit;background:#25343e;border:1px solid #506572;border-radius:8px;min-height:44px;padding:8px 13px}
-button:enabled{cursor:pointer}
-button:disabled{opacity:.42}
-button.primary{background:#b4eb73;color:#14250d;border-color:#b4eb73;font-weight:650}
-button.cancel{border-color:#e28d82;color:#ffb1a6}
-.pad{display:grid;grid-template-columns:repeat(3,56px);gap:8px;margin:18px 0}
-.pad button{padding:0}
-progress{width:100%;accent-color:#b4eb73}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#message{min-height:1.5em;color:#ffb1a6}
-input{max-width:100%}
-@media(max-width:680px){main{grid-template-columns:1fr}}
+:root{color-scheme:dark;--base:#0d1416;--surface:#141e20;--raised:#1a2829;--line:#344443;--text:#eef2e8;--muted:#a6b8ad;--green:#a9e3b2;--green-dark:#162c21;--gold:#ffcb83;--danger:#ffaea3;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;font:15px system-ui,sans-serif;background:var(--base);color:var(--text)}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a,input,select,summary{outline-offset:3px}a{color:inherit}h1,h2,p{margin:0}p{line-height:1.55}.muted{color:var(--muted)}small{font-size:.77rem}button,select,input[type=number],.button{background:var(--raised);border:1px solid var(--line);border-radius:8px;color:var(--text);min-height:40px;padding:8px 12px}.button{display:inline-flex;align-items:center;text-decoration:none}.button[hidden]{display:none}button:enabled,.button,summary{cursor:pointer}button:disabled{opacity:.42}button:hover:enabled,.button:hover{border-color:var(--green)}button.primary,.button.primary{color:#102518;background:var(--green);border-color:var(--green);font-weight:750}.danger{color:var(--danger)}.error{color:var(--danger);min-height:1.25em;overflow-wrap:anywhere}input[type=number]{width:100%;font-family:var(--mono)}input[type=file]{width:100%;min-width:0;color:var(--muted)}input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px;margin-right:8px;cursor:pointer}
+.shell{max-width:1540px;margin:auto;padding:0 24px 24px}.header{min-height:78px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);margin-bottom:20px}.brand{display:flex;align-items:center;gap:13px}.brandmark{width:38px;height:38px;display:grid;place-items:center;background:var(--green);color:#14291c;border-radius:10px;font:800 22px var(--mono)}.brand h1{font-size:1.33rem;letter-spacing:-.04em}.brand small{color:var(--muted)}.chip{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:100px;padding:7px 12px;color:var(--muted);font:12px var(--mono);white-space:nowrap}.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:#697c74}.chip[data-live="true"]::before{background:var(--green)}.dashboard{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(310px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:16px;min-width:0}.panel{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}.panel-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.panel h2{font-size:1.06rem;letter-spacing:-.015em}.visual{padding:0;overflow:hidden}.visual .panel-header{padding:14px 16px;margin:0}.controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}.controls button{min-height:32px;padding:4px 9px}.map{position:relative;background:#101918;touch-action:none}.map canvas{display:block;width:100%;height:clamp(290px,49vh,580px);cursor:grab}.map canvas:active{cursor:grabbing}.empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:35px;color:var(--muted);background:#101918aa}.empty[hidden]{display:none}.empty strong{font-size:1.18rem;color:var(--text);margin-bottom:6px}.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:.82rem}.legend label{display:flex;align-items:center;gap:5px}.legend .keys{display:flex;gap:13px;flex-wrap:wrap}.swatch{display:inline-block;width:11px;height:3px;background:var(--gold);vertical-align:middle;margin-right:4px}.swatch.travel{background:#668d86}.swatch.done{background:var(--green)}
+.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.telemetry div{background:var(--raised);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:0}.telemetry small{display:block;color:var(--muted);margin-bottom:4px}.telemetry strong{font:600 clamp(.76rem,1.6vw,1.15rem) var(--mono);overflow-wrap:anywhere}.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.fields label{display:grid;gap:4px;color:var(--muted);font-size:.76rem}.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.actions button{flex:0 1 auto}.status{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:.82rem}.status strong{color:var(--text);font:600 .85rem var(--mono);overflow-wrap:anywhere}progress{width:100%;height:9px;accent-color:var(--green)}.callout{border-left:2px solid var(--gold);padding:6px 9px;background:#ffcb8310;color:var(--gold);font-size:.78rem;margin-bottom:11px}.pad{display:grid;grid-template-columns:repeat(3,44px);gap:5px}.pad button{padding:0;font:700 19px var(--mono)}.motion-row{display:flex;gap:14px;align-items:center}.motion-row .status{margin-top:0}.nested{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}.compact{font-size:.82rem;color:var(--muted)}summary{font-weight:650;color:var(--text)}details[open] summary{margin-bottom:10px}.simulation{margin-top:16px}.simulation .stack{grid-template-columns:1fr 1fr}.connection-result{overflow-wrap:anywhere}footer{margin-top:16px;color:var(--muted);font-size:.76rem}
+@media(max-width:900px){.shell{padding:0 12px 18px}.dashboard{grid-template-columns:1fr}.map canvas{height:clamp(260px,43vh,430px)}.header{min-height:62px;margin-bottom:12px}}@media(max-width:480px){.panel{padding:12px}.visual{padding:0}.chip{padding:5px 8px;font-size:10px}.brand small{display:none}.brand h1{font-size:1.12rem}.simulation .stack{grid-template-columns:1fr}.visual .panel-header{padding:9px 10px}.visual h2{font-size:.92rem}}
 </style>
-<header><h1>Papafly Laser Control</h1><p class="muted">Simulateur · aucune machine connectée</p></header>
-<main>
-<section>
-<h2>Déplacements</h2>
-<p id="position">X 0 mm · Y 0 mm</p>
-<label for="step">Pas de déplacement</label>
-<select id="step"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10" selected>10 mm</option><option value="50">50 mm</option></select>
-<div class="pad">
-<span></span><button data-action="up" aria-label="Y positif">↑</button><span></span>
-<button data-action="left" aria-label="X négatif">←</button><button data-action="home" aria-label="Origine X et Y">⌂</button><button data-action="right" aria-label="X positif">→</button>
-<span></span><button data-action="down" aria-label="Y négatif">↓</button>
+</head>
+<body>
+<div class="shell">
+<header class="header">
+  <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><h1>Papafly</h1><small>Console de découpe</small></div></div>
+  <div class="chip" id="link-state">USB à connecter</div>
+</header>
+<main class="dashboard">
+<div class="stack">
+  <section class="panel visual" aria-labelledby="visual-title">
+    <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
+      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Ajuster</button>
+    </div></div>
+    <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>Le parcours s’affiche après la vérification.</span></div></div>
+    <div class="legend"><div class="keys">
+      <label><input id="show-travel" type="checkbox" checked><span><i class="swatch travel"></i>Trajets</span></label>
+      <label><input id="show-cut" type="checkbox" checked><span><i class="swatch"></i>Coupe prévue</span></label>
+      <span><i class="swatch done"></i>Parcouru en essai</span>
+    </div><span id="bounds">mm</span></div>
+  </section>
+  <section class="telemetry" aria-label="Mesures machine">
+    <div><small>X mesuré par Marlin</small><strong id="actual-x">—</strong></div>
+    <div><small>Y mesuré par Marlin</small><strong id="actual-y">—</strong></div>
+    <div><small>Segments terminés</small><strong id="segment-count">—</strong></div>
+  </section>
+  <section class="panel">
+    <div class="panel-header"><h2>Carte SD · découpe</h2><span class="chip" id="sd-state">Suivi inactif</span></div>
+    <p class="compact">Après un essai terminé, copie le G-code exporté sur la carte SD de l’Arduino. Lance la découpe depuis l’écran de la machine. Connecte le suivi avant le départ.</p>
+    <div class="actions"><a class="button primary" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code SD</a><button id="sd-link">Activer le suivi SD</button></div>
+    <div class="status"><progress id="sd-progress" max="100" value="0" aria-label="Lecture de la carte SD"></progress><p id="sd-info">Le suivi affiche la lecture du fichier par Marlin.</p></div>
+  </section>
 </div>
-</section>
-<section>
-<h2>Fichier de découpe</h2>
-<input type="file" id="file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier G-code">
-<button id="upload">Charger</button>
-<p id="job" class="muted">Aucun fichier chargé</p>
-<p id="state">Prêt</p>
-<progress id="progress" max="100" value="0" aria-label="Progression"></progress>
-<div class="row">
-<button data-action="start" class="primary" disabled>Lancer</button>
-<button data-action="pause" disabled>Pause</button>
-<button data-action="resume" disabled>Reprendre</button>
-<button data-action="cancel" class="cancel" disabled>Annuler</button>
-</div>
-<p role="status" id="message"></p>
-</section>
+<aside class="stack">
+  <section class="panel">
+    <div class="panel-header"><h2>Préparer le fichier</h2></div>
+    <input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier G-code">
+    <div class="fields">
+      <label>Zone X (mm)<input id="dry-width" type="number" min="1" max="2500" value="150"></label>
+      <label>Zone Y (mm)<input id="dry-height" type="number" min="1" max="1700" value="150"></label>
+      <label>Avance maxi (mm/min)<input id="dry-speed" type="number" min="60" max="2400" value="600"></label>
+    </div>
+    <button id="dry-prepare">Vérifier et afficher</button>
+    <p class="error" id="dry-error" role="status"></p>
+    <div class="nested">
+      <div class="panel-header"><h2>Essai sur la machine</h2></div>
+      <p class="callout">Alimentation laser physiquement coupée. Dégage la zone et fais l’origine USB avant de lancer.</p>
+      <div class="actions">
+        <button id="dry-start" class="primary" disabled>Lancer l’essai</button>
+        <button id="dry-pause" disabled>Pause</button>
+        <button id="dry-stop" class="danger" disabled>Arrêter</button>
+      </div>
+      <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><progress id="dry-progress" max="100" value="0" aria-label="Progression de l’essai"></progress></div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-header"><h2>Déplacements USB</h2><select id="usb-step" aria-label="Pas USB"><option value="1">1 mm</option><option value="5">5 mm</option></select></div>
+    <div class="motion-row"><div class="pad">
+      <span></span><button data-motion="up" aria-label="Y positif" disabled>↑</button><span></span>
+      <button data-motion="left" aria-label="X négatif" disabled>←</button><button data-motion="home" aria-label="Prise d’origine USB" title="Prise d’origine USB">⌂</button><button data-motion="right" aria-label="X positif" disabled>→</button>
+      <span></span><button data-motion="down" aria-label="Y négatif" disabled>↓</button>
+    </div><div class="status"><strong id="motion-result" role="status">Prise d’origine requise</strong><p>Zone manuelle de test · 10 × 10 mm</p></div></div>
+    <details class="nested">
+      <summary>Vitesses et connexion</summary>
+      <div class="fields">
+        <label>Origine X<input id="home-x" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine X en mm par minute"></label>
+        <label>Origine Y<input id="home-y" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine Y en mm par minute"></label>
+        <label>Déplacement<input id="jog-feed" type="number" min="60" max="2400" value="300" aria-label="Avance de déplacement en mm par minute"></label>
+      </div>
+      <p class="compact">Vitesses en mm/min.</p>
+      <div class="actions"><button id="usb-test">Identifier l’Arduino</button><button data-motion="disconnect">Déconnecter l’USB</button></div>
+      <p id="usb-result" class="connection-result compact" role="status"></p>
+    </details>
+  </section>
+</aside>
 </main>
-<section style="margin-top:14px">
-<h2>Diagnostic USB</h2>
-<p class="muted">Effectue le test quand la machine est à l’arrêt et que l’alimentation laser est coupée. L’ouverture du port peut redémarrer l’Arduino.</p>
-<button id="usb-test">Identifier l’Arduino</button>
-<p id="usb-result" role="status"></p>
-</section>
-<section style="margin-top:14px">
-<h2>Déplacements réels X/Y</h2>
-<p class="muted">Test sur 10 × 10 mm depuis l’origine. Coupe physiquement l’alimentation laser, dégage le trajet et reste à côté de la machine. Pendant le test USB, évite de commander la machine depuis son écran.</p>
-<div class="row">
-<label>Origine X (mm/min) <input id="home-x" type="number" min="300" max="2400" value="2400"></label>
-<label>Origine Y (mm/min) <input id="home-y" type="number" min="300" max="2400" value="2400"></label>
-<label>Déplacement (mm/min) <input id="jog-feed" type="number" min="60" max="2400" value="300"></label>
+<details class="panel simulation">
+  <summary>Simulation hors machine</summary>
+  <div class="stack">
+    <div><p id="position">X 0 mm · Y 0 mm</p><label for="step">Pas</label> <select id="step"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10" selected>10 mm</option><option value="50">50 mm</option></select>
+      <div class="pad"><span></span><button data-action="up" aria-label="Simulation Y positif">↑</button><span></span><button data-action="left" aria-label="Simulation X négatif">←</button><button data-action="home" aria-label="Origine simulée">⌂</button><button data-action="right" aria-label="Simulation X positif">→</button><span></span><button data-action="down" aria-label="Simulation Y négatif">↓</button></div>
+    </div>
+    <div><input type="file" id="file" accept=".gcode,.gco,.g,.nc" aria-label="G-code pour la simulation"><button id="upload">Charger dans le simulateur</button><p id="job" class="muted">Aucun fichier chargé</p><p id="state">Prêt</p><progress id="progress" max="100" value="0" aria-label="Progression simulée"></progress>
+      <div class="actions"><button data-action="start" disabled>Lancer</button><button data-action="pause" disabled>Pause</button><button data-action="resume" disabled>Reprendre</button><button data-action="cancel" disabled>Annuler</button></div><p id="message" class="error" role="status"></p>
+    </div>
+  </div>
+</details>
+<footer>MarlinLaser · liaison USB série</footer>
 </div>
-<label for="usb-step">Pas USB</label>
-<select id="usb-step"><option value="1">1 mm</option><option value="5">5 mm</option></select>
-<div class="pad">
-<span></span><button data-motion="up" aria-label="USB Y positif" disabled>↑</button><span></span>
-<button data-motion="left" aria-label="USB X négatif" disabled>←</button><button data-motion="home" aria-label="Prise d’origine USB">⌂</button><button data-motion="right" aria-label="USB X positif" disabled>→</button>
-<span></span><button data-motion="down" aria-label="USB Y négatif" disabled>↓</button>
-</div>
-<button data-motion="disconnect">Déconnecter l’USB</button>
-<p id="motion-result" role="status">Prise d’origine requise.</p>
-</section>
-<section style="margin-top:14px">
-<h2>Essai d’un fichier sur la machine</h2>
-<p class="muted">Trajet XY avec le laser physiquement hors tension. Fais l’origine USB avant le départ. Saisis une zone de test qui tient dans la table réellement dégagée.</p>
-<input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc" aria-label="Fichier pour essai réel">
-<div class="row">
-<label>Zone X (mm) <input id="dry-width" type="number" min="1" max="2500" value="150"></label>
-<label>Zone Y (mm) <input id="dry-height" type="number" min="1" max="1700" value="150"></label>
-<label>Avance maxi (mm/min) <input id="dry-speed" type="number" min="60" max="2400" value="600"></label>
-</div>
-<div class="row">
-<button id="dry-prepare">Vérifier le parcours</button>
-<button id="dry-start" class="primary" disabled>Lancer l’essai réel</button>
-<button id="dry-stop" class="cancel" disabled>Arrêter après le segment</button>
-</div>
-<p id="dry-status" role="status"></p>
-<p id="dry-error" role="status"></p>
-</section>
 <script>
-const byId = id => document.getElementById(id);
-const labels = {idle:'Prêt', running:'Découpe simulée', paused:'En pause', finished:'Terminée', cancelled:'Annulée'};
-let pending = false;
-async function refresh() {
-  const response = await fetch('/api/status');
-  if (!response.ok) throw Error('Connexion au simulateur indisponible.');
-  const state = await response.json();
-  byId('position').textContent = 'X ' + state.xy[0] + ' mm · Y ' + state.xy[1] + ' mm';
-  byId('job').textContent = state.file ? state.file + ' · ' + state.lines + ' lignes' : 'Aucun fichier chargé';
-  byId('state').textContent = labels[state.mode] + ' · ' + state.progress + ' %';
-  byId('progress').value = state.progress;
-  const busy = ['running', 'paused'].includes(state.mode);
-  const available = {start: !busy && state.lines, pause: state.mode === 'running', resume: state.mode === 'paused', cancel: busy};
-  document.querySelectorAll('[data-action]').forEach(button => {
-    const action = button.dataset.action;
-    button.disabled = pending || !(action in available ? available[action] : !busy);
-  });
-  byId('upload').disabled = pending || busy;
+const $ = id => document.getElementById(id);
+async function request(path, body, headers = {}) {
+  const options = body === undefined ? {} : {method:'POST',body,headers:{'X-Papafly-Request':'1',...headers}};
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || 'Requête indisponible.');
+  return data;
 }
-async function post(path, body, headers = {}) {
-  if (pending) return;
-  pending = true;
-  byId('message').textContent = '';
-  try {
-    const response = await fetch(path, {method: 'POST', body, headers: {'X-Papafly-Request':'1', ...headers}});
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error);
-  } catch (error) {
-    byId('message').textContent = error.message;
-  } finally {
-    pending = false;
-    await poll();
+const canvas = $('map');
+const ctx = canvas.getContext('2d');
+const view = {scale:1, x:0, y:0, width:0, height:0};
+let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
+let dragging = null;
+const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
+const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
+function fit() {
+  const extent = dryState.peak || [100, 100];
+  const cols = Math.max(extent[0], 10), rows = Math.max(extent[1], 10);
+  view.scale = Math.min(Math.max(20,view.width-80)/cols,Math.max(20,view.height-70)/rows);
+  view.x = (view.width - cols * view.scale) / 2;
+  view.y = (view.height + rows * view.scale) / 2;
+  draw();
+}
+function draw() {
+  if (!view.width) return;
+  ctx.clearRect(0,0,view.width,view.height);
+  const w = view.width, h = view.height;
+  const [left, right, low, high] = [-view.x/view.scale,(w-view.x)/view.scale,(view.y-h)/view.scale,view.y/view.scale];
+  const power = 10 ** Math.floor(Math.log10(64/view.scale));
+  const grid = [1,2,5,10].map(v=>v*power).find(v=>v*view.scale >= 45);
+  ctx.strokeStyle='#253934';ctx.fillStyle='#809e91';ctx.lineWidth=1;ctx.font='11px ui-monospace, monospace';
+  ctx.beginPath();
+  for(let x=Math.ceil(left/grid)*grid; x<=right; x+=grid){const a=world([x,0])[0];ctx.moveTo(a,0);ctx.lineTo(a,h);ctx.fillText(String(Number(x.toPrecision(4))),a+4,h-8);}
+  for(let y=Math.ceil(low/grid)*grid; y<=high; y+=grid){const b=world([0,y])[1];ctx.moveTo(0,b);ctx.lineTo(w,b);ctx.fillText(String(Number(y.toPrecision(4))),7,b-4);}
+  ctx.stroke();
+  ctx.strokeStyle='#495f55';ctx.beginPath();ctx.moveTo(view.x,0);ctx.lineTo(view.x,h);ctx.moveTo(0,view.y);ctx.lineTo(w,view.y);ctx.stroke();
+  const cut = $('show-cut').checked, travel = $('show-travel').checked, completed = dryState.progress || 0;
+  for (const layer of ['travel','cut','done']) {
+    ctx.strokeStyle=colors[layer];ctx.lineWidth=layer==='travel'?1:1.75;
+    ctx.beginPath();
+    plan.forEach(([powered, points], index)=>{
+      if ((powered && !cut) || (!powered && !travel)) return;
+      if ((index < completed ? 'done' : powered ? 'cut' : 'travel') !== layer) return;
+      const [x,y]=world(points[0]);ctx.moveTo(x,y);
+      for(let i=1;i<points.length;i++){const [px,py]=world(points[i]);ctx.lineTo(px,py);}
+    });
+    ctx.stroke();
+  }
+  if(actual){
+    const [x,y]=world(actual);
+    ctx.strokeStyle='#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
   }
 }
-async function poll() {
-  try { await refresh(); } catch (error) { byId('message').textContent = error.message; }
+function resize() {
+  const rect = canvas.getBoundingClientRect(), ratio=Math.min(2,window.devicePixelRatio || 1);
+  view.width=rect.width;view.height=rect.height;
+  canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);fit();
 }
-document.querySelectorAll('[data-action]').forEach(button => {
-  button.onclick = () => post('/api/action', JSON.stringify({action: button.dataset.action, step: Number(byId('step').value)}));
-});
-byId('upload').onclick = () => {
-  const file = byId('file').files[0];
-  if (file) post('/api/file', file, {'X-Filename': encodeURIComponent(file.name)});
-  else byId('message').textContent = 'Sélectionne un fichier G-code.';
-};
-byId('usb-test').onclick = async () => {
-  if (!confirm('La machine est-elle à l’arrêt, avec l’alimentation laser coupée ?')) return;
-  const button = byId('usb-test');
-  const output = byId('usb-result');
-  button.disabled = true;
-  output.textContent = 'Identification en cours…';
-  try {
-    const response = await fetch('/api/usb', {method:'POST', body:'confirm-idle', headers:{'X-Papafly-Request':'1'}});
-    const result = await response.json();
-    if (!response.ok) throw Error(result.error);
-    output.textContent = result.port + ' · ' + result.firmware;
-  } catch (error) {
-    output.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-};
-const motionButtons = [...document.querySelectorAll('[data-motion]')];
-let usbPosition = null;
-let motionPending = false;
-function updateMotionButtons() {
-  motionButtons.forEach(button => {
-    button.disabled = motionPending || (!usbPosition && !['home', 'disconnect'].includes(button.dataset.motion));
+function zoom(factor,x=view.width/2,y=view.height/2){
+  const next=Math.min(200,Math.max(.035,view.scale*factor)), relative=next/view.scale;
+  view.x=x+(view.x-x)*relative;view.y=y+(view.y-y)*relative;view.scale=next;draw();
+}
+new ResizeObserver(resize).observe(canvas);
+$('fit').onclick=fit;$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
+$('show-cut').onchange=draw;$('show-travel').onchange=draw;
+canvas.addEventListener('wheel',e=>{e.preventDefault();const p=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-p.left,e.clientY-p.top)},{passive:false});
+canvas.onpointerdown=e=>{dragging=[e.clientX,e.clientY];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!dragging)return;view.x+=e.clientX-dragging[0];view.y+=e.clientY-dragging[1];dragging=[e.clientX,e.clientY];draw()};
+canvas.onpointerup=canvas.onpointercancel=()=>{dragging=null};
+function setActual(xy) {
+  actual=xy;
+  $('actual-x').textContent=xy?Number(xy[0]).toFixed(2)+' mm':'—';
+  $('actual-y').textContent=xy?Number(xy[1]).toFixed(2)+' mm':'—';
+}
+function setConnection(connected){
+  $('link-state').dataset.live=String(connected);
+  $('link-state').textContent=connected?'Marlin connecté':'USB à connecter';
+}
+function activeDry(){return ['running','paused'].includes(dryState.state)}
+function sdBusy(){return ['reading','unknown'].includes(sdState)}
+function updateMotion(){
+  document.querySelectorAll('[data-motion]').forEach(button=>{
+    button.disabled=busy||activeDry()||sdBusy()||(!usbPosition&&!['home','disconnect'].includes(button.dataset.motion));
   });
+  $('usb-test').disabled=activeDry()||sdBusy();
 }
-motionButtons.forEach(button => {
-  button.onclick = async () => {
-    if (motionPending) return;
-    const action = button.dataset.motion;
-    const confirmed = action === 'home' && confirm('Confirme que le laser est physiquement hors tension et que le trajet vers l’origine est dégagé.');
-    if (action === 'home' && !confirmed) return;
-    const output = byId('motion-result');
-    motionPending = true;
-    updateMotionButtons();
-    output.textContent = 'Commande USB en cours…';
-    try {
-      const response = await fetch('/api/usb-motion', {
-        method: 'POST',
-        headers: {'X-Papafly-Request':'1', 'Content-Type':'application/json'},
-        body: JSON.stringify({action, step:Number(byId('usb-step').value), confirm:confirmed, homeX:Number(byId("home-x").value), homeY:Number(byId("home-y").value), feed:Number(byId("jog-feed").value)})
-      });
-      const result = await response.json();
-      if (!response.ok) throw Error(result.error);
-      usbPosition = result.xy;
-      output.textContent = usbPosition ? 'Position Marlin · X ' + usbPosition[0] + ' mm · Y ' + usbPosition[1] + ' mm' : 'USB déconnecté.';
-    } catch (error) {
-      output.textContent = error.message;
-      usbPosition = null;
-    } finally {
-      motionPending = false;
-      updateMotionButtons();
-    }
+async function showDry(state, forceFit=false) {
+  const previous=dryState;
+  dryState=state;
+  if(seen!==state.revision){
+    const preview=await request('/api/preview');
+    if(preview.revision===state.revision){seen=preview.revision;plan=preview.segments;forceFit=true;}
+  }
+  $('empty').hidden=plan.length>0;
+  $('bounds').textContent=state.peak?state.peak.map(n=>n.toFixed(1)).join(' × ')+' mm depuis X0 Y0':'mm';
+  $('segment-count').textContent=state.total?state.progress+' / '+state.total:'—';
+  $('dry-progress').value=state.total?100*state.progress/state.total:0;
+  const labels={idle:'Aucun parcours vérifié',ready:'Parcours vérifié',running:'Essai en cours',paused:'En pause',done:'Essai terminé',cancelled:'Essai arrêté',error:'Essai interrompu'};
+  $('dry-status').textContent=(state.stopping?'Arrêt demandé':labels[state.state])+(state.filename?' · '+state.filename:'');
+  $('dry-start').disabled=starting||!verified||state.state!=='ready'||sdBusy();
+  $('dry-stop').disabled=!activeDry()||state.stopping;
+  $('dry-pause').disabled=!activeDry()||state.stopping;
+  $('dry-pause').textContent=state.state==='paused'?'Reprendre':'Pause';
+  $('dry-prepare').disabled=activeDry();
+  $('sd-download').hidden=!state.can_download;
+  if(state.error)$('dry-error').textContent=state.error;
+  if(state.xy&&(activeDry()||state.progress!==previous.progress||state.state!==previous.state))setActual(state.xy);
+  updateMotion();
+  if(forceFit)fit();else if(previous.progress!==state.progress||JSON.stringify(previous.xy)!==JSON.stringify(state.xy))draw();
+}
+async function postDry(path,body,headers){
+  $('dry-error').textContent='';
+  try{const state=await request(path,body,headers);if(path==='/api/dry-file')verified=true;await showDry(state);}
+  catch(error){$('dry-error').textContent=error.message;}
+}
+for(const id of ['dry-file','dry-width','dry-height','dry-speed']){
+  $(id).addEventListener('change',()=>{verified=false;$('dry-start').disabled=true;});
+}
+$('dry-prepare').onclick=()=>{
+  const file=$('dry-file').files[0];
+  if(!file){$('dry-error').textContent='Sélectionne un fichier G-code.';return;}
+  verified=false;$('dry-start').disabled=true;
+  postDry('/api/dry-file',file,{'X-Filename':encodeURIComponent(file.name),'X-Width':$('dry-width').value,'X-Height':$('dry-height').value,'X-Speed':$('dry-speed').value});
+};
+$('dry-start').onclick=async()=>{
+  if(starting||!verified||!confirm('Confirme que l’alimentation laser est physiquement coupée et que toute la zone de test est dégagée.'))return;
+  starting=true;$('dry-start').disabled=true;usbPosition=null;updateMotion();
+  await postDry('/api/dry-action','start-with-laser-power-off');starting=false;
+};
+$('dry-pause').onclick=()=>postDry('/api/dry-action',dryState.state==='paused'?'resume':'pause');
+$('dry-stop').onclick=()=>postDry('/api/dry-action','cancel');
+document.querySelectorAll('[data-motion]').forEach(button=>{
+  button.onclick=async()=>{
+    if(busy||activeDry()||sdBusy())return;
+    const action=button.dataset.motion;
+    const confirmed=action==='home'&&confirm('Laser physiquement hors tension et trajet vers l’origine dégagé ?');
+    if(action==='home'&&!confirmed)return;
+    $('motion-result').textContent='Commande en cours…';busy=true;updateMotion();
+    try{
+      const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value)}));
+      usbPosition=data.xy;setActual(data.xy);setConnection(Boolean(data.xy));draw();
+      $('motion-result').textContent=data.xy?'Position en mm · X '+data.xy[0]+' / Y '+data.xy[1]:'USB déconnecté';
+    }catch(error){usbPosition=null;$('motion-result').textContent=error.message;}
+    finally{busy=false;updateMotion();}
   };
 });
-function showDry(state) {
-  const running = state.state === 'running';
-  byId('dry-start').disabled = running || !state.total || state.state !== 'ready';
-  byId('dry-prepare').disabled = running;
-  byId('dry-stop').disabled = !running;
-  const labels = {idle:'Aucun parcours vérifié', ready:'Prêt', running:'Essai en cours', done:'Terminé', cancelled:'Arrêté', error:'Interrompu'};
-  byId('dry-status').textContent = labels[state.state] + (state.total ? ' · ' + state.filename + ' · ' + state.progress + ' / ' + state.total + ' segments · X max ' + state.peak[0].toFixed(2) + ' mm · Y max ' + state.peak[1].toFixed(2) + ' mm' : '');
-  if (state.error) byId('dry-error').textContent = state.error;
-}
-async function dryPost(path, body, headers = {}) {
-  byId('dry-error').textContent = '';
-  try {
-    const response = await fetch(path, {method:'POST', body, headers:{'X-Papafly-Request':'1', ...headers}});
-    const state = await response.json();
-    if (!response.ok) throw Error(state.error);
-    showDry(state);
-  } catch (error) {
-    byId('dry-error').textContent = error.message;
-  }
-}
-byId('dry-prepare').onclick = () => {
-  const file = byId('dry-file').files[0];
-  if (!file) {
-    byId('dry-error').textContent = 'Sélectionne un fichier.';
-    return;
-  }
-  dryPost('/api/dry-file', file, {'X-Filename':encodeURIComponent(file.name), 'X-Width':byId('dry-width').value, 'X-Height':byId('dry-height').value, 'X-Speed':byId('dry-speed').value});
+$('usb-test').onclick=async()=>{
+  if(!confirm('Machine à l’arrêt et laser hors tension ? Le diagnostic peut redémarrer l’Arduino.'))return;
+  $('usb-result').textContent='Identification en cours…';
+  $('usb-test').disabled=true;
+  try{const data=await request('/api/usb','confirm-idle');$('usb-result').textContent=data.port+' · '+data.firmware;}
+  catch(error){$('usb-result').textContent=error.message;}
+  finally{updateMotion();}
 };
-byId('dry-start').onclick = () => {
-  if (confirm('Confirme que l’alimentation laser est physiquement coupée et que toute la zone de test est dégagée.')) {
-    usbPosition = null;
-    updateMotionButtons();
-    dryPost('/api/dry-action', 'start-with-laser-power-off');
-  }
+$('sd-link').onclick=async()=>{
+  if(!confirm('Confirme que la machine est à l’arrêt. L’ouverture USB peut redémarrer Marlin.'))return;
+  $('sd-link').disabled=true;
+  try{await request('/api/sd-link','confirm-idle');await pollSD();}
+  catch(error){$('sd-info').textContent=error.message;$('sd-link').disabled=false;}
 };
-byId('dry-stop').onclick = () => dryPost('/api/dry-action', 'cancel');
-async function pollDry() {
-  try {
-    const response = await fetch('/api/dry-status');
-    if (response.ok) showDry(await response.json());
-  } catch (error) {
-    byId('dry-error').textContent = error.message;
-  }
+async function pollSD(){
+  const data=await request('/api/sd-status');
+  sdState=data.state;
+  const label={offline:'Suivi inactif',idle:'SD à l’arrêt',reading:'Fichier SD ouvert',unknown:'État SD inconnu',error:'Suivi interrompu'};
+  $('sd-state').textContent=label[data.state]||'Suivi inactif';
+  $('sd-state').dataset.live=String(data.state==='reading'||data.state==='idle');
+  $('sd-link').disabled=['reading','idle','unknown'].includes(data.state)||activeDry();
+  const pct=data.size?Math.min(100,100*data.bytes/data.size):0;
+  $('sd-progress').value=pct;
+  $('sd-info').textContent=data.error||(data.state==='reading'?pct.toFixed(1)+' % lus · '+data.bytes+' / '+data.size+' octets':'Le suivi affiche les octets lus par Marlin.');
+  if(data.state==='reading'){usbPosition=null;setConnection(true);}
+  if(data.state==='error'){usbPosition=null;setConnection(false);}
+  updateMotion();
 }
-pollDry();
-setInterval(pollDry, 750);
-poll();
-setInterval(poll, 750);
+const simButtons=[...document.querySelectorAll('[data-action]')];
+async function pollSim(){
+  if(!document.querySelector('.simulation').open)return;
+  const state=await request('/api/status');
+  $('position').textContent='X '+state.xy[0]+' mm · Y '+state.xy[1]+' mm';
+  $('job').textContent=state.file||'Aucun fichier chargé';
+  $('state').textContent={idle:'Prêt',running:'Simulation en cours',paused:'En pause',finished:'Terminée',cancelled:'Annulée'}[state.mode];
+  $('progress').value=state.progress;
+  const running=state.mode==='running',paused=state.mode==='paused';
+  const actions={start:!running&&!paused&&state.lines,pause:running,resume:paused,cancel:running||paused};
+  simButtons.forEach(button=>{const action=button.dataset.action;button.disabled=!(action in actions?actions[action]:!running&&!paused);});
+}
+async function simPost(path,body,headers){
+  try{$('message').textContent='';await request(path,body,headers);await pollSim();}
+  catch(error){$('message').textContent=error.message;}
+}
+simButtons.forEach(button=>{button.onclick=()=>simPost('/api/action',JSON.stringify({action:button.dataset.action,step:Number($('step').value)}));});
+$('upload').onclick=()=>{const file=$('file').files[0];if(file)simPost('/api/file',file,{'X-Filename':encodeURIComponent(file.name)});};
+document.querySelector('.simulation').ontoggle=()=>pollSim().catch(error=>$('message').textContent=error.message);
+const settingIds=['dry-width','dry-height','dry-speed','home-x','home-y','jog-feed','usb-step'];
+for(const id of settingIds){
+  try{const value=localStorage.getItem('papafly:'+id);if(value)$(id).value=value;}catch(error){}
+  $(id).addEventListener('change',()=>{try{localStorage.setItem('papafly:'+id,$(id).value);}catch(error){}});
+}
+async function refresh(){
+  try{await showDry(await request('/api/dry-status'));await Promise.all([pollSD(),pollSim()]);}
+  catch(error){$('link-state').textContent='Connexion au Pi interrompue';}
+  finally{window.setTimeout(refresh,850);}
+}
+refresh();
 </script>
+</body>
 </html>
