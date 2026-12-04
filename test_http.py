@@ -83,6 +83,15 @@ class ApplicationHTTPTests(unittest.TestCase):
             self.assertTrue(all(font["É"][1] for font in fonts.values()))
 
 
+    def test_fredoka_exposes_only_named_styles_with_curves(self):
+        for style in ("light", "regular", "medium", "semibold", "bold"):
+            status, _, body = self.request("GET", f"/text-fonts-fredoka-{style}.json")
+            self.assertEqual(status, 200)
+            face = json.loads(body)
+            self.assertTrue(face["glyphs"]["é"][1])
+            self.assertIn("AV", face["kerning"])
+        self.assertEqual(self.request("GET", "/text-fonts-fredoka-random.json")[0], 404)
+
     def test_prepared_material_is_returned_after_navigation(self):
         headers = {"X-Papafly-Request": "1", "X-Width": "100", "X-Height": "100",
                    "X-Speed": "600", "X-Material": "Bleu%20fonc%C3%A9"}

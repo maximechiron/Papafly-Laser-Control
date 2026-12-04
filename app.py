@@ -33,6 +33,10 @@ WEB_ASSETS = {
     "/nesting.js": ("nesting.js", "text/javascript; charset=utf-8"),
     "/nesting-worker.js": ("nesting-worker.js", "text/javascript; charset=utf-8"),
 }
+TEXT_FONT_ROUTES = {"/text-fonts.json", "/text-fonts-light.json", "/text-fonts-bold.json"} | {
+    f"/text-fonts-fredoka-{style}.json" for style in ("light", "regular", "medium", "semibold", "bold")
+}
+
 
 
 class Simulator:
@@ -112,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif self.path in {"/text-fonts.json", "/text-fonts-light.json", "/text-fonts-bold.json"}:
+        elif self.path in TEXT_FONT_ROUTES:
             font_data = PAGE.with_name(self.path[1:] + ".gz")
             self.respond(200, gzip.decompress(font_data.read_bytes()))
         elif self.path in WEB_ASSETS:

@@ -151,10 +151,12 @@ conserve le compteur du projet. Chaque planche propose aussi son G-code.
 **Découper du texte** transforme le texte saisi en contours, avec la police,
 la hauteur réelle avant rotation et l’orientation choisies. Les courbes
 vectorielles des polices intégrées sont subdivisées selon la taille de sortie.
-Les trois polices intégrées proposent une graisse légère, normale et grasse.
+Fredoka est intégrée avec cinq styles, de Légère à Grasse, dont Moyenne
+et Demi-grasse. Inter, Source Serif 4 et IBM Plex Mono proposent trois styles.
+L’aperçu affiche les mêmes contours et la même orientation que le G-code.
 Pour utiliser Arial, Arial Gras, Times New Roman ou une autre police,
-importe tes fichiers .ttf ou .otf dans **Importer une police**. Chaque variante
-importée apparaît dans le sélecteur. Les fichiers restent dans ton navigateur
+importe les variantes statiques .ttf ou .otf dans **Importer une police**.
+Les variantes importées sont regroupées par famille dans le sélecteur de styles. Les fichiers restent dans ton navigateur
 et les polices importées sont disponibles jusqu’à la fermeture de la page.
 
 Le profil matière applique la vitesse, l’avance à vide, le plafond de

@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const zlib = require('node:zlib');
 
 const page = fs.readFileSync(require.resolve('./index.html'), 'utf8');
-const code = page.slice(page.indexOf('function glyphsFromFont'), page.indexOf("$('cut-text-form').onsubmit"));
+const code = page.slice(page.indexOf('function glyphsFromFont'), page.indexOf('async function textGeometry'));
 const context = vm.createContext({});
 vm.runInContext(code, context);
 const trace = vm.runInContext('vectorTextContours', context);
@@ -43,3 +43,18 @@ const path = [[0, 0]];
 flatten([[0, 0], [5, 5], [10, 10]], path, 0.015);
 assert.deepEqual(path, [[0, 0], [10, 10]], 'a straight diagonal stays straight');
 console.log('Text vectors: three fonts, holes, French accents, exact diagonals and adaptive curves verified.');
+
+
+const weights=['light','regular','medium','semibold','bold'];
+const fredoka=weights.map(weight=>JSON.parse(zlib.gunzipSync(fs.readFileSync(
+  require.resolve('./text-fonts-fredoka-' + weight + '.json.gz')
+))));
+for (let i=0;i<fredoka.length;i++) {
+  const {glyphs,kerning}=fredoka[i];
+  assert.equal(trace('A',glyphs,35).length,2);
+  assert.equal(trace('é',glyphs,35).length,3);
+  assert.equal(trace('O',glyphs,35).length,2);
+  assert.notDeepEqual(trace('AV',glyphs,35,kerning),trace('AV',glyphs,35));
+  if(i)assert.notDeepEqual(glyphs.A,fredoka[i-1].glyphs.A);
+}
+console.log('Fredoka: five distinct native weights, kerning, accents and counters verified.');

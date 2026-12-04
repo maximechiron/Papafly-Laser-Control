@@ -198,6 +198,14 @@ details[open] summary{margin-bottom:8px}
 .project-manage{margin-top:12px;font-size:.82rem;color:var(--muted)}
 #cut-project-context{margin:0 0 12px}
 @media(max-width:900px){.project-workspace{grid-template-columns:minmax(0,1fr)}}
+  .text-preview{margin:12px 0;border:1px solid var(--line);border-radius:11px;background:#101918;overflow:hidden}
+  .text-preview figcaption{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  #text-preview-size{font:12px var(--mono);color:var(--muted)}
+  #text-preview{display:block;width:100%;height:160px}
+  .text-preview p{margin:0 12px 10px}
+  .text-preview p:empty{display:none}
+  .text-font-import{font-size:.84rem;margin:10px 0;color:var(--muted)}
+  .text-font-import label{display:grid;gap:5px;margin:6px 0}
 </style>
 <style id="navigation-style">
 :root{--sidebar-width:224px}
@@ -431,9 +439,14 @@ details[open] summary{margin-bottom:8px}
     <form id="cut-text-form">
       <div class="fields">
         <label>Texte<input name="text" maxlength="40" required></label>
-        <label>Police<select name="font" id="text-font"><option value="sans-serif">Inter</option><option value="serif">Source Serif 4</option><option value="monospace">IBM Plex Mono</option></select></label>
-        <label>Graisse<select name="weight" id="text-weight"><option value="light">Légère</option><option value="regular" selected>Normale</option><option value="bold">Grasse</option></select></label>
-        <label>Importer une police (.ttf ou .otf)<input id="text-font-files" type="file" accept=".ttf,.otf" multiple></label>
+        <label>Famille de police<select name="font" id="text-font">
+          <optgroup label="Polices intégrées">
+            <option value="fredoka">Fredoka</option><option value="sans-serif">Inter</option>
+            <option value="serif">Source Serif 4</option><option value="monospace">IBM Plex Mono</option>
+          </optgroup>
+          <optgroup label="Polices importées" id="imported-font-group"></optgroup>
+        </select></label>
+        <label>Style<select name="weight" id="text-weight"></select></label>
         <label>Hauteur (mm)<input name="height" type="number" min="1" value="20" required></label>
         <label>Orientation (°)<input name="angle" type="number" step="any" value="0" required></label>
         <label>Matière<select id="text-material" name="material"></select></label>
@@ -441,6 +454,15 @@ details[open] summary{margin-bottom:8px}
         <label>À vide (mm/min)<input name="travel" type="number" min="1" value="3000" required></label>
         <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
       </div>
+      <details class="text-font-import">
+        <summary>Importer une police</summary>
+        <label>Fichiers statiques .ttf ou .otf<input id="text-font-files" type="file" accept=".ttf,.otf" multiple></label>
+      </details>
+      <figure class="text-preview">
+        <figcaption><strong>Aperçu du tracé</strong><span id="text-preview-size"></span></figcaption>
+        <canvas id="text-preview" role="img" aria-label="Contours du texte qui seront envoyés à la découpe"></canvas>
+        <p id="text-preview-message" class="compact" role="status">Saisis ton texte pour voir les contours.</p>
+      </figure>
       <p class="compact" id="text-profile-status" role="status"></p>
       <button id="text-prepare">Préparer le texte</button>
     </form>
@@ -1698,40 +1720,84 @@ $('text-material').onchange=()=>{
   applyTextMaterial();
 };
 const vectorFonts=new Map(), importedFonts=new Map();
-async function loadVectorFonts(weight){
-  if(!vectorFonts.has(weight)){
-    const path=weight==='regular'?'/text-fonts.json':'/text-fonts-'+weight+'.json';
-    vectorFonts.set(weight,await request(path));
-  }
-  return vectorFonts.get(weight);
+const builtInStyles={
+  light:'Légère · Light',regular:'Normale · Regular',medium:'Moyenne · Medium',
+  semibold:'Demi-grasse · SemiBold',bold:'Grasse · Bold',
+};
+const familyPicker=$('text-font'), stylePicker=$('text-weight');
+const chosenStyles=new Map();
+function activeFontStyles(){
+  const family=familyPicker.value;
+  const imported=importedFonts.get(family);
+  if(imported)return [...imported.faces].sort((a,b)=>a[1].weight-b[1].weight).map(([key,face])=>[key,face.label]);
+  return (family==='fredoka'?Object.keys(builtInStyles):['light','regular','bold'])
+    .map(key=>[key,builtInStyles[key]]);
 }
-
-$('text-font').onchange=()=>{
-  const imported=importedFonts.has($('text-font').value);
-  $('text-weight').disabled=imported;
-  $('text-weight').title=imported?'La graisse correspond au fichier de police importé.':'';
+function refreshFontStyles(){
+  const styles=activeFontStyles();
+  stylePicker.replaceChildren(...styles.map(([key,label])=>new Option(label,key)));
+  const preferred=chosenStyles.get(familyPicker.value);
+  const regular=styles.find(([key])=>key==='regular')??styles.find(([,label])=>/regular|normal/i.test(label));
+  stylePicker.value=styles.some(([key])=>key===preferred)?preferred:(regular?.[0]??styles[0][0]);
+  scheduleTextPreview();
+}
+async function loadVectorFonts(family,weight){
+  const imported=importedFonts.get(family);
+  if(imported)return imported.faces.get(weight);
+  const path=family==='fredoka'?'/text-fonts-fredoka-'+weight+'.json':
+    weight==='regular'?'/text-fonts.json':'/text-fonts-'+weight+'.json';
+  if(!vectorFonts.has(path)){
+    vectorFonts.set(path,request(path).catch(error=>{vectorFonts.delete(path);throw error;}));
+  }
+  const data=await vectorFonts.get(path);
+  return family==='fredoka'?data:{glyphs:data[family]};
+}
+const fontName=entry=>entry?.fr||entry?.en||Object.values(entry??{})[0];
+function variableFont(buffer){
+  const bytes=new DataView(buffer);
+  if(bytes.byteLength<12)return false;
+  const count=bytes.getUint16(4);
+  for(let offset=12,index=0;index<count&&offset+16<=bytes.byteLength;index++,offset+=16){
+    if(bytes.getUint32(offset)===0x66766172)return true;
+  }
+  return false;
+}
+familyPicker.onchange=refreshFontStyles;
+stylePicker.onchange=()=>{
+  chosenStyles.set(familyPicker.value,stylePicker.value);
+  scheduleTextPreview();
 };
 $('text-font-files').onchange=async event=>{
   const field=event.currentTarget, message=$('cut-text-message');
-  const prepare=$('text-prepare'), picker=$('text-font');
-  const files=Array.from(field.files);
+  const prepare=$('text-prepare'), files=Array.from(field.files);
   prepare.disabled=true;
   const errors=[];
   try{
     for(const file of files){
       try{
-        const font=opentype.parse(await file.arrayBuffer());
-        if(!font.supported)throw Error('Police non prise en charge.');
-        const key='import-'+importedFonts.size;
-        const name=font.names.fullName?.fr||font.names.fullName?.en||file.name;
-        importedFonts.set(key,font);
-        picker.add(new Option(name,key));
-        picker.value=key;
-      }catch(error){errors.push(file.name);}
+        const buffer=await file.arrayBuffer(), font=opentype.parse(buffer);
+        if(!font.supported)throw Error('format non pris en charge');
+        const family=fontName(font.names.preferredFamily)||fontName(font.names.fontFamily)||file.name;
+        if(variableFont(buffer)){
+          if(family.toLowerCase()==='fredoka'){familyPicker.value='fredoka';continue;}
+          throw Error('importe les variantes statiques de cette police');
+        }
+        let item=[...importedFonts].find(([,entry])=>entry.family===family);
+        if(!item){
+          item=['import-'+importedFonts.size,{family,faces:new Map()}];
+          importedFonts.set(...item);
+          $('imported-font-group').append(new Option(family,item[0]));
+        }
+        const [key,entry]=item;
+        const label=fontName(font.names.preferredSubfamily)||fontName(font.names.fontSubfamily)||file.name;
+        const weight=font.tables.os2?.usWeightClass??400;
+        const faceKey=label.toLowerCase();
+        entry.faces.set(faceKey,{font,label,weight});
+        familyPicker.value=key;
+      }catch(error){errors.push(file.name+' ('+error.message+')');}
     }
-    message.textContent=errors.length?'Police illisible ou non prise en charge · '+errors.join(', '):
-      'Police chargée pour cette session.';
-  }finally{field.value='';prepare.disabled=false;picker.onchange();}
+    message.textContent=errors.length?errors.join(' · '):'Police disponible dans le sélecteur pour cette session.';
+  }finally{field.value='';prepare.disabled=false;refreshFontStyles();}
 };
 function glyphsFromFont(text,font){
   const glyphs=Object.create(null);
@@ -1771,13 +1837,15 @@ function flattenGlyphCurve(points,path,tolerance,depth=0){
   flattenGlyphCurve(left,path,tolerance,depth+1);
   flattenGlyphCurve(right.reverse(),path,tolerance,depth+1);
 }
-function vectorTextContours(text,glyphs,height){
+function vectorTextContours(text,glyphs,height,kerning={}){
   let x=0, minY=Infinity, maxY=-Infinity;
   const commands=[];
+  let previous='';
   for(const char of text.normalize('NFC')){
     const glyph=glyphs[char];
     if(!glyph)throw Error('Cette police ne contient pas le caractère « '+char+' ».');
     const [advance,outline]=glyph;
+    x+=kerning[previous+char]??0;
     for(const [kind,...coordinates] of outline){
       const points=[];
       for(let i=0;i<coordinates.length;i+=2){
@@ -1787,7 +1855,7 @@ function vectorTextContours(text,glyphs,height){
       }
       commands.push({kind,points});
     }
-    x+=advance;
+    x+=advance;previous=char;
   }
   const tolerance=(maxY-minY)/height*0.015;
   const contours=[];
@@ -1802,6 +1870,64 @@ function vectorTextContours(text,glyphs,height){
   }
   return contours;
 }
+async function textGeometry(values){
+  const text=String(values.get('text')).trim(), height=Number(values.get('height'));
+  const font=await loadVectorFonts(values.get('font'),values.get('weight'));
+  const glyphs=font.font?glyphsFromFont(text,font.font):font.glyphs;
+  const contours=vectorTextContours(text,glyphs,height,font.kerning);
+  const vertices=contours.flat();
+  if(!vertices.length)throw Error('Saisis un texte visible.');
+  if(vertices.length>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
+  let low=Infinity, high=-Infinity;
+  for(const [,y] of vertices){low=Math.min(low,y);high=Math.max(high,y);}
+  if(!(height>0)||!(high>low))throw Error('Saisis une hauteur de texte valide.');
+  const angle=Number(values.get('angle'))*Math.PI/180, size=height/(high-low);
+  const cosine=Math.cos(angle)*size, sine=Math.sin(angle)*size;
+  const rotated=contours.map(path=>path.map(([x,y])=>[x*cosine-y*sine,x*sine+y*cosine]));
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const [x,y] of rotated.flat()){
+    minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+  }
+  return {paths:rotated.map(path=>path.map(([x,y])=>[x-minX,y-minY])),width:maxX-minX,height:maxY-minY};
+}
+let previewTimer, previewVersion=0;
+function scheduleTextPreview(){
+  clearTimeout(previewTimer);
+  const version=++previewVersion;
+  previewTimer=setTimeout(()=>showTextPreview(version),100);
+}
+async function showTextPreview(version){
+  const canvas=$('text-preview'), box=canvas.getBoundingClientRect();
+  if(!box.width||!box.height)return;
+  const message=$('text-preview-message'), size=$('text-preview-size');
+  const ratio=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(box.width*ratio);canvas.height=Math.round(box.height*ratio);
+  size.textContent='';
+  const form=$('cut-text-form'), values=new FormData(form);
+  if(!String(values.get('text')).trim()){message.textContent='Saisis ton texte pour voir les contours.';return;}
+  try{
+    const geometry=await textGeometry(values);
+    if(version!==previewVersion)return;
+    const brush=canvas.getContext('2d');
+    const scale=Math.min((box.width-28)/geometry.width,(box.height-28)/geometry.height);
+    if(!(scale>0))return;
+    const left=(box.width-geometry.width*scale)/2, bottom=(box.height+geometry.height*scale)/2;
+    brush.setTransform(ratio,0,0,ratio,0,0);
+    brush.beginPath();
+    for(const path of geometry.paths){
+      path.forEach(([x,y],i)=>brush[i?'lineTo':'moveTo'](left+x*scale,bottom-y*scale));
+      brush.closePath();
+    }
+    brush.fillStyle='#b7efc733';brush.fill('nonzero');
+    brush.strokeStyle='#b7efc7';brush.stroke();
+    size.textContent=geometry.width.toFixed(1)+' × '+geometry.height.toFixed(1)+' mm';
+    message.textContent='';
+  }catch(error){if(version===previewVersion)message.textContent=error.message;}
+}
+for(const name of ['text','height','angle'])$('cut-text-form').elements.namedItem(name).addEventListener('input',scheduleTextPreview);
+window.addEventListener('resize',scheduleTextPreview);
+refreshFontStyles();
+
 $('cut-text-form').onsubmit=async event=>{
   event.preventDefault();
   if(sdBusy()||busy||projectWorking||pendingVerification)return;
@@ -1809,27 +1935,14 @@ $('cut-text-form').onsubmit=async event=>{
   const message=$('cut-text-message');
   button.disabled=true;projectWorking=true;updateLaunch();
   try{
-    const text=String(values.get('text')).trim(), family=values.get('font');
-    const imported=importedFonts.get(family);
-    const glyphs=imported?glyphsFromFont(text,imported):(await loadVectorFonts(values.get('weight')))[family];
-    const contours=vectorTextContours(text,glyphs,Number(values.get('height')));
-    const vertices=contours.flat();
-    if(!vertices.length)throw Error('Saisis un texte visible.');
-    if(vertices.length>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
-    let low=Infinity, high=-Infinity;
-    for(const [,y] of vertices){low=Math.min(low,y);high=Math.max(high,y);}
-    const angle=Number(values.get('angle'))*Math.PI/180, size=Number(values.get('height'))/(high-low);
-    const cosine=Math.cos(angle)*size, sine=Math.sin(angle)*size;
-    const paths=contours.map(path=>path.map(([x,y])=>[x*cosine-y*sine,x*sine+y*cosine]));
-    let minX=Infinity,minY=Infinity;
-    for(const [x,y] of paths.flat()){minX=Math.min(minX,x);minY=Math.min(minY,y);}
+    const {paths}=await textGeometry(values);
     const area=path=>Math.abs(path.reduce((sum,[x,y],i)=>{
       const [a,b]=path[(i+1)%path.length];return sum+x*b-y*a;
     },0));
     const profile=materials.find(entry=>entry.name===values.get('material'));
     const feed=profile?.feed??Number(values.get('feed')), travel=profile?.travel??Number(values.get('travel'));
     const pwm=Math.floor((profile?.power_cap??Number(values.get('power')))*255/100);
-    const xy=([x,y])=>'X'+(x-minX+5).toFixed(3)+' Y'+(y-minY+5).toFixed(3);
+    const xy=([x,y])=>'X'+(x+5).toFixed(3)+' Y'+(y+5).toFixed(3);
     const lines=['G21','G90','M5'];
     for(const path of paths.sort((a,b)=>area(a)-area(b))){
       lines.push('G0 '+xy(path[0])+' F'+travel,'M3 S'+pwm);
@@ -2127,6 +2240,7 @@ function showPage(){
   $('job-panel').hidden=onMachine;
   $('machine').hidden=!onMachine;
   for(const view of document.querySelectorAll('[data-app-page]'))view.hidden=view.dataset.appPage!==selected;
+  if(selected==='texte')scheduleTextPreview();
   if(!$('workstation').hidden)requestAnimationFrame(()=>{
     if(!view.width||canvas.width===0)resize();
   });
