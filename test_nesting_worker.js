@@ -90,4 +90,27 @@ function pack(pieces, options = {}) {
   assert.ok(combined.usedLength < separateLength, 'Joint search must reduce the total X used on this fixture.');
 }
 
+{
+  const actualClock=global.performance;
+  let calls=0;
+  global.performance={now:()=>calls++ === 0 ? 0 : 1000};
+  try {
+    const result=pack([rectangle('fits',4,4,4),rectangle('not-tall-enough',4,31)],{
+      mode:'tables-x',width:20,length:20,margin:1,gap:2,effort:0.1
+    });
+    assert.equal(result.attempt,0,'The search clock elapsed before rasterization.');
+    assert.deepEqual(result.unplaced,['not-tall-enough']);
+    assert.deepEqual(result.unplacedDetails,[{id:'not-tall-enough',reason:'dimensions'}]);
+    assert.equal(result.sheets.length,1,'The complete seed still groups all feasible pieces.');
+    assert.equal(result.sheets[0].placements.length,4);
+    for(const [index,a] of result.sheets[0].placements.entries()){
+      for(const b of result.sheets[0].placements.slice(index+1)) {
+        assert.ok(Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))>=6);
+      }
+    }
+  } finally {
+    global.performance=actualClock;
+  }
+}
+
 console.log('Nesting worker: concavity, rotation, margins, clearance and unplaced copies verified.');

@@ -34,7 +34,7 @@ button[aria-pressed="true"]{border-color:var(--green);color:var(--green)}
 .material-menu{position:fixed;z-index:5;min-width:170px;max-width:min(320px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:7px;
   background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0008}
 .material-menu button{display:block;width:100%;text-align:left;margin:3px 0}
-.material-menu p{padding:4px}.plot-foot{border-top:1px solid var(--line)}
+.material-menu p{padding:4px}.material-menu label{display:grid;gap:4px;padding:4px;font-size:.8rem}.plot-foot{border-top:1px solid var(--line)}
 #metrics{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--green)}
 .section-note{margin-top:7px}.filename{overflow-wrap:anywhere}
 @media(max-width:780px){.shell{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -68,10 +68,10 @@ window.addEventListener('load',()=>{
       <div class="actions"><button id="all-pieces" type="button">Tout sélectionner</button><button id="no-pieces" type="button">Tout retirer</button></div>
       <div id="pieces" class="list"></div>
       <div class="fields">
-        <label>Matière à attribuer<select id="assign-material"><option value="">Sans profil</option></select></label>
-        <label>Sélection<button id="assign-selected" type="button" disabled>Attribuer aux pièces</button></label>
+        <label>Matière<select id="assign-material"><option value="">Conserver la matière</option><option value="profile:">Sans profil</option></select></label>
+        <label>Copies par pièce<input id="assign-quantity" type="number" min="0" max="99" step="1" placeholder="Conserver"></label>
       </div>
-      <div class="actions"><button id="select-shapes" type="button">Sélectionner les pièces actives</button></div>
+      <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button></div>
       <p class="compact status" id="material-assign-status" role="status"></p>
       <h2 class="section-note">Calques à conserver</h2>
       <div id="layers" class="list"></div>
@@ -126,7 +126,7 @@ window.addEventListener('load',()=>{
     <canvas id="preview" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
     <div class="plot-foot">
       <span id="metrics">Aucune pièce placée</span>
-      <span class="compact" id="plot-help">Clique sur une pièce · Maj + clic pour en sélectionner plusieurs</span>
+      <span class="compact" id="plot-help">Glisse pour sélectionner · Clic droit pour choisir matière et quantité</span>
     </div>
     <div class="plot-foot" id="remaining" hidden>
       <p class="compact" id="remaining-list"></p>

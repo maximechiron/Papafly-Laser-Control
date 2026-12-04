@@ -91,7 +91,8 @@ function geometry(id, angle) {
     greatest[axis]=Math.max(greatest[axis],point[axis]);
   }
   const local=([x,y])=>[x-least[0],y-least[1]];
-  const shape={path:outlinePath(rotated.map(local)),width:greatest[0]-least[0],height:greatest[1]-least[1],
+  const points=rotated.map(local);
+  const shape={path:outlinePath(points),points,width:greatest[0]-least[0],height:greatest[1]-least[1],
     marks:(piece.marks||[]).map(mark=>({layer:mark.layer,points:mark.points.map(point=>local(rotate(point)))}))};
   shapeCache.set(key,shape);
   return shape;
@@ -150,7 +151,8 @@ function displaySelection(){
     item.dataset.selected=String(overviewSelection.has(item.dataset.piece));
     item.querySelector('small').textContent=assignments.get(item.dataset.piece)||'Sans profil';
   }
-  $('material-assign-status').textContent=overviewSelection.size+' sélectionnée(s)';
+  const copies=[...overviewSelection].reduce((total,id)=>total+(quantities.get(id)||0),0);
+  status('material-assign-status',overviewSelection.size+' sélectionnée(s) · '+copies+' copie(s)');
   updateButtons();
 }
 function selectSourcePiece(id, extend){
@@ -173,7 +175,7 @@ function colorFor(id){
 function showOverview(){
   overviewMode=true;allSheetsMode=false;selected=-1;dragging=null;
   $('plot-title').textContent='Patron complet';
-  $('plot-help').textContent='Maj + clic : sélection multiple · Clic droit : matières';
+  $('plot-help').textContent='Glisse pour sélectionner · Maj : ajouter · Clic droit : matière et quantité';
   $('sheet').value='';
   $('sheet-material').textContent='';
   displaySelection();updateMetrics();fit();
@@ -183,20 +185,32 @@ $('select-shapes').onclick=()=>{
   overviewSelection=new Set([...quantities].filter(([,quantity])=>quantity>0).map(([id])=>id));
   showOverview();
 };
-$('assign-selected').onclick=()=>{
+function applySelection(option,quantityField){
+  if(worker||busy||!overviewSelection.size||!quantityField.reportValidity())return;
+  const quantity=quantityField.value===''?null:quantityField.valueAsNumber;
+  if(quantity!==null&&(!Number.isInteger(quantity)||quantity<0||quantity>99))return;
+  if(!option&&quantity===null){
+    status('material-assign-status','Choisis une matière ou un nombre de copies.',true);return;
+  }
+  for(const id of overviewSelection){
+    if(option)assignments.set(id,option.slice('profile:'.length));
+    if(quantity!==null){
+      quantities.set(id,quantity);
+      $('quantity-'+id).value=quantity;
+    }
+  }
   closeMaterialMenu();
-  const material=$('assign-material').value;
-  for(const id of overviewSelection)assignments.set(id,material);
   clearLayout();
   displaySelection();
-};
+}
+$('assign-selected').onclick=()=>applySelection($('assign-material').value,$('assign-quantity'));
 async function loadProfiles(){
   try{
     const response=await fetch('/api/settings');
     if(!response.ok)throw new Error('Profils matière indisponibles.');
     const data=await response.json();
     profiles=data.materials||[];
-    for(const entry of profiles)$('assign-material').add(new Option(entry.name,entry.name));
+    for(const entry of profiles)$('assign-material').add(new Option(entry.name,'profile:'+entry.name));
   }catch(error){status('material-assign-status',error.message,true);}
 }
 function usedLength(items=placements){
@@ -248,15 +262,35 @@ function updateMetrics(){
   $('material-usage').textContent=materialUsage();
   showRemaining();
 }
+function dimensionReason(id){
+  if(!piecesById.has(id))return 'ne tient dans aucune rotation autorisée';
+  const {width,length,margin,angles}=options();
+  const fits=angle=>{
+    const item=geometry(id,angle);
+    return item.width<=width-2*margin+1e-6&&item.height<=length-2*margin+1e-6;
+  };
+  if([90,270].some(angle=>!angles.includes(angle)&&fits(angle))){
+    const shape=geometry(id,0);
+    return 'Y d’origine '+Math.round(shape.height)+' mm · tient avec un quart de tour';
+  }
+  return 'ne tient dans aucune rotation autorisée';
+}
 function showRemaining(){
   $('remaining').hidden=Boolean(worker)||!unplaced.length;
   const counts=new Map();
   for(const item of unplaced){
     const id=typeof item==='string'?item:item.id;
-    counts.set(id,(counts.get(id)||0)+1);
+    const reason=typeof item==='string'?'interrupted':item.reason;
+    const key=JSON.stringify([id,reason]);
+    counts.set(key,(counts.get(key)||0)+1);
   }
-  $('remaining-list').textContent='Hors planches : '+[...counts].map(([id,count])=>
-    (piecesById.get(id)?.label||id)+(count>1?' × '+count:'')).join(' · ');
+  $('remaining-list').textContent='Hors planches : '+[...counts].map(([key,count])=>{
+    const [id,reason]=JSON.parse(key);
+    const label=piecesById.get(id)?.label||id;
+    const material=assignments.get(id)||'Sans profil';
+    const detail=reason==='dimensions'?dimensionReason(id):'calcul interrompu ou placement à revoir';
+    return material+' · '+label+(count>1?' × '+count:'')+' ('+detail+')';
+  }).join(' / ');
 }
 function showSheet(index){
   const sheet=sheets[index];
@@ -371,7 +405,7 @@ function draw(){
       drawPiece(placement,overviewMode?overviewSelection.has(placement.id):index===selected);
     }
   }
-  if(dragging?.kind==='lasso'){
+  if(dragging?.kind==='lasso'&&dragging.moved){
     const [x,y,width,height]=selectionRect(dragging.start,dragging.end);
     ctx.fillStyle='#b1e6b930';ctx.fillRect(x,y,width,height);
     ctx.setLineDash([5/view.scale,3/view.scale]);ctx.strokeStyle='#b1e6b9';
@@ -566,7 +600,7 @@ function runNextMaterial(){
     if(data.type==='result'){
       worker.terminate();worker=null;
       storeSheets(task,data);
-      batch.missed.push(...data.unplaced);
+      batch.missed.push(...reportedUnplaced(data));
       batch.current=null;batch.best=null;
       runNextMaterial();
     }
@@ -574,11 +608,14 @@ function runNextMaterial(){
   running.onerror=event=>finishBatch(event.message||'Le moteur de placement a été interrompu.');
   running.postMessage({...batch.options,pieces:task.pieces,mode:'tables-x'});
 }
+function reportedUnplaced(result){
+  return result.unplacedDetails||result.unplaced.map(id=>({id,reason:'interrupted'}));
+}
 function finishBatch(error, stopped=false){
   if(worker){worker.terminate();worker=null;}
   const {current,best,queue,missed}=batch;
   if(current&&best)storeSheets(current,best);
-  unplaced=[...missed,...queue.flatMap(taskIds),...(current?(best?.unplaced??taskIds(current)):[])];
+  unplaced=[...missed,...queue.flatMap(taskIds),...(current?(best?reportedUnplaced(best):taskIds(current)):[])];
   batch=null;
   listSheets();
   if(sheets.length)showAllSheets();
@@ -612,11 +649,31 @@ $('lasso-tool').onclick=()=>setPointerMode(pointerMode==='lasso'?'direct':'lasso
 function selectionRect(a,b){
   return [Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])];
 }
+function edgeIntersectsBox(a,b,x,y,w,h){
+  const [dx,dy]=[b[0]-a[0],b[1]-a[1]];
+  let low=0, high=1;
+  for(const [delta,distance] of [[-dx,a[0]-x],[dx,x+w-a[0]],[-dy,a[1]-y],[dy,y+h-a[1]]]){
+    if(delta===0){
+      if(distance<0)return false;
+    }else if(delta<0)low=Math.max(low,distance/delta);
+    else high=Math.min(high,distance/delta);
+    if(low>high)return false;
+  }
+  return true;
+}
 function piecesInSelection(items,rect){
   const [x,y,w,h]=rect;
   return items.filter(item=>{
-    const {width,height}=geometry(item.id,item.angle);
-    return item.x>=x&&item.y>=y&&item.x+width<=x+w&&item.y+height<=y+h;
+    const {width,height,points,path}=geometry(item.id,item.angle);
+    const left=x-item.x, bottom=y-item.y;
+    if(left>width||bottom>height||left+w<0||bottom+h<0)return false;
+    for(let i=0;i<points.length;i++){
+      if(edgeIntersectsBox(points[i],points[(i+1)%points.length],left,bottom,w,h))return true;
+    }
+    ctx.save();ctx.resetTransform();
+    const inside=ctx.isPointInPath(path,left,bottom);
+    ctx.restore();
+    return inside;
   }).map(item=>item.id);
 }
 function pickPiece(items,x,y){
@@ -639,14 +696,16 @@ canvas.oncontextmenu=event=>{
   if(index>=0&&!overviewSelection.has(items[index].id))selectSourcePiece(items[index].id,false);
   if(!overviewSelection.size)return;
   const menu=$('material-menu');
-  menu.replaceChildren(row('p','compact','Matière · '+overviewSelection.size+' sélectionnée(s)'));
-  for(const name of ['',...profiles.map(profile=>profile.name)]){
-    const button=row('button','',name||'Sans profil');
+  menu.replaceChildren(row('p','compact',overviewSelection.size+' pièce(s) sélectionnée(s)'));
+  const label=row('label','','Copies par pièce');
+  const quantity=document.createElement('input');
+  quantity.type='number';quantity.min=0;quantity.max=99;quantity.step=1;quantity.placeholder='Conserver';
+  label.append(quantity);menu.append(label);
+  const choices=[['','Appliquer la quantité seule'],['profile:','Sans profil'],...profiles.map(p=>['profile:'+p.name,p.name])];
+  for(const [value,name] of choices){
+    const button=row('button','',name);
     button.type='button';button.setAttribute('role','menuitem');
-    button.onclick=()=>{
-      $('assign-material').value=name;
-      $('assign-selected').click();
-    };
+    button.onclick=()=>applySelection(value,quantity);
     menu.append(button);
   }
   menu.hidden=false;
@@ -664,15 +723,13 @@ canvas.onpointerdown=event=>{
   const displayed=overviewMode?sourcePlacements():placements;
   const index=allSheetsMode?-1:pickPiece(displayed,x,y);
   const tile=allSheetsMode?sheetTiles().find(item=>x>=item.x&&x<=item.x+item.width&&y>=item.y&&y<=item.y+item.height):null;
-  if(pointerMode==='pan'||(pointerMode==='direct'&&index<0&&!tile)){
+  if(pointerMode==='pan'||(!overviewMode&&pointerMode==='direct'&&index<0&&!tile)){
     dragging={kind:'pan',clientX:event.clientX,clientY:event.clientY,x:view.x,y:view.y};
-  }else if(overviewMode&&pointerMode==='lasso'){
-    dragging={kind:'lasso',start:point,end:point,extend:event.shiftKey};
+  }else if(overviewMode){
+    dragging={kind:'lasso',start:point,end:point,extend:event.shiftKey,hit:displayed[index]?.id??null,
+      clientX:event.clientX,clientY:event.clientY,moved:false};
   }else if(tile){
     dragging={kind:'open-sheet',index:tile.index,clientX:event.clientX,clientY:event.clientY,x:view.x,y:view.y};
-  }else if(overviewMode){
-    selectSourcePiece(displayed[index]?.id,event.shiftKey);
-    return;
   }else if(index>=0){
     selected=index;
     const p=placements[index];
@@ -691,6 +748,8 @@ canvas.onpointermove=event=>{
     view.x=dragging.x+event.clientX-dragging.clientX;
     view.y=dragging.y+event.clientY-dragging.clientY;
   }else if(dragging.kind==='lasso'){
+    if(!dragging.moved&&Math.hypot(event.clientX-dragging.clientX,event.clientY-dragging.clientY)<4)return;
+    dragging.moved=true;
     dragging.end=pointerWorldPosition(event);
   }else{
     const [x,y]=pointerWorldPosition(event), p=placements[dragging.index], shape=geometry(p.id,p.angle);
@@ -706,6 +765,7 @@ canvas.onpointerup=event=>{
   const gesture=dragging;dragging=null;
   if(gesture.kind==='open-sheet'){showSheet(gesture.index);return;}
   if(gesture.kind==='lasso'){
+    if(!gesture.moved){selectSourcePiece(gesture.hit,gesture.extend);return;}
     if(!gesture.extend)overviewSelection.clear();
     const rect=selectionRect(gesture.start,pointerWorldPosition(event));
     for(const id of piecesInSelection(sourcePlacements(),rect))overviewSelection.add(id);
