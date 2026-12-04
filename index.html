@@ -1981,6 +1981,7 @@ $('project-open').onclick=async()=>{
     const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600'});
     calibrationSource=null;librarySource=null;$('dry-file').value='';$('dxf-options').hidden=true;
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
+    $('material').value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
     verified=true;stopSDHead();sdView=null;sdRead=0;projectRevision=state.revision;
     projectTicket={id:project.id,index,done,projectName:project.name,recut:done>=sheet.copies,
       label:done>=sheet.copies?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies,
