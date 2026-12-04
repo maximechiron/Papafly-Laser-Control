@@ -96,6 +96,41 @@ class MotionTestCases(unittest.TestCase):
         self.assertAlmostEqual(track.ramp, .4)
         self.assertAlmostEqual(track.duration, 1.65)
 
+    def test_home_estimate_follows_x_then_y_when_position_is_known(self):
+        self.motion.position = self.position = [80, 120]
+        snapshots = []
+        original = self.motion.command
+
+        def command(code, timeout=15):
+            if code == "G28 X Y":
+                snapshots.append(self.motion.move_snapshot())
+                self.position = [0, 0]
+            return original(code, timeout)
+
+        self.motion.command = command
+        self.motion.home()
+        self.assertEqual(snapshots[0]["kind"], "home")
+        self.assertEqual(snapshots[0]["from"], [80, 120])
+        self.assertEqual(snapshots[0]["legs"][0]["to"], [0, 120])
+        self.assertEqual(snapshots[0]["legs"][-1]["to"], [0, 0])
+        self.assertIsNone(self.motion.move_snapshot())
+
+    def test_first_home_reports_unknown_position_until_g28_has_finished(self):
+        snapshots = []
+        original = self.motion.command
+
+        def command(code, timeout=15):
+            if code == "G28 X Y":
+                snapshots.append(self.motion.move_snapshot())
+            return original(code, timeout)
+
+        self.motion.command = command
+        self.motion.home()
+        self.assertEqual(snapshots[0]["kind"], "home")
+        self.assertIsNone(snapshots[0]["from"])
+        self.assertEqual(snapshots[0]["legs"], [])
+        self.assertEqual(self.motion.position, [0, 0])
+
 class SerialReplyTests(unittest.TestCase):
     def test_waits_until_a_split_acknowledgement_is_complete(self):
         from collections import deque

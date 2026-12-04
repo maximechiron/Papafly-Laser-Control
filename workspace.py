@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 import hashlib
 import json
+import re
 from pathlib import Path
 import sqlite3
 import time
@@ -10,6 +11,7 @@ import unicodedata
 
 
 DEFAULT_TABLE = (1930, 1575)
+DEFAULT_TABLE_LIMITS = {"x": 2500, "y": 1700}
 JOG_STEPS = (1, 5, 10, 50)
 MAX_EXACT_INT = 9007199254740991  # Shared numeric precision with the browser.
 
@@ -17,12 +19,18 @@ MAX_EXACT_INT = 9007199254740991  # Shared numeric precision with the browser.
 def defaults():
     return dict(table=dict(zip(('x', 'y'), DEFAULT_TABLE)),
                 motion={"homeX": 2400, "homeY": 2400, "feed": 300, "step": 1},
-                materials=[], material="")
+                materials=[], material="", points=[])
 
 
 def bounded(value, low, high, label):
     if type(value) is not int or not low <= value <= high:
         raise ValueError(f"{label} : saisis une valeur entière de {low} à {high}.")
+    return value
+
+
+def positive(value, label):
+    if type(value) is not int or not 1 <= value <= MAX_EXACT_INT:
+        raise ValueError(f"{label} : saisis une valeur entière positive.")
     return value
 
 
@@ -36,9 +44,9 @@ def validate_settings(payload):
     normalized = {
         "table": {"x": bounded(table.get("x"), 1, 2500, "Table X"),
                   "y": bounded(table.get("y"), 1, 1700, "Table Y")},
-        "motion": {"homeX": bounded(motion.get("homeX"), 300, 2400, "Origine X"),
-                   "homeY": bounded(motion.get("homeY"), 300, 2400, "Origine Y"),
-                   "feed": bounded(motion.get("feed"), 1, MAX_EXACT_INT, "Avance manuelle"),
+        "motion": {"homeX": positive(motion.get("homeX"), "Origine X"),
+                   "homeY": positive(motion.get("homeY"), "Origine Y"),
+                   "feed": positive(motion.get("feed"), "Avance manuelle"),
                    "step": bounded(motion.get("step"), min(JOG_STEPS), max(JOG_STEPS), "Pas manuel")},
     }
     if normalized["motion"]["step"] not in JOG_STEPS:
@@ -56,17 +64,49 @@ def validate_settings(payload):
             raise ValueError(f"Le profil matière « {name} » existe déjà.")
         names.add(name)
         feed, travel_feed = item.get("feed"), item.get("travel")
-        if feed is None and travel_feed is None:
-            raise ValueError("Renseigne au moins une avance dans le profil matière.")
-        entry = {"name": name, "feed": bounded(feed, 60, 6000, "Avance de coupe") if feed is not None else None}
+        color = item.get("color")
+        if color is not None and (not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
+            raise ValueError("Couleur de matière invalide.")
+        power_cap = item.get("power_cap")
+        if feed is None and travel_feed is None and color is None and power_cap is None:
+            raise ValueError("Renseigne une couleur, une avance ou un plafond laser dans le profil matière.")
+        entry = {"name": name, "feed": positive(feed, "Avance de coupe") if feed is not None else None}
         if travel_feed is not None:
-            entry["travel"] = bounded(travel_feed, 60, 6000, "Avance à vide")
+            entry["travel"] = positive(travel_feed, "Avance à vide")
+        if color is not None:
+            entry["color"] = color.lower()
+        if power_cap is not None:
+            entry["power_cap"] = bounded(power_cap, 1, 100, "Plafond laser (%)")
         normalized["materials"].append(entry)
     selected = payload.get("material")
     if not isinstance(selected, str) or (selected and selected not in names):
         raise ValueError("Le profil matière sélectionné n’existe plus.")
     normalized["material"] = selected
+    points = payload.get("points", [])
+    if not isinstance(points, list):
+        raise ValueError("Liste de repères invalide.")
+    names, normalized["points"] = set(), []
+    for item in points:
+        if not isinstance(item, dict):
+            raise ValueError("Repère invalide.")
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 48:
+            raise ValueError("Le nom d’un repère doit comporter 1 à 48 caractères.")
+        name = name.strip()
+        if name in names:
+            raise ValueError(f"Le repère « {name} » existe déjà.")
+        coords = {axis: item.get(axis) for axis in ("x", "y")}
+        if any(type(coords[axis]) not in (int, float)
+               or not 0 <= coords[axis] <= DEFAULT_TABLE_LIMITS[axis] for axis in coords):
+            raise ValueError("Coordonnées de repère invalides.")
+        names.add(name)
+        normalized["points"].append({"name": name, **coords})
     return revision, normalized
+
+
+def clean_filename(name):
+    name = unicodedata.normalize("NFC", name.replace("\\", "/").rsplit("/", 1)[-1])
+    return "".join(c for c in name if not unicodedata.category(c).startswith("C")).strip()[:160] or "decoupe.gcode"
 
 
 class Workspace:
@@ -116,12 +156,11 @@ class Workspace:
         return dict(normalized, revision=revision + 1)
 
     def add(self, name, data):
-        name = unicodedata.normalize("NFC", name.replace("\\", "/").rsplit("/", 1)[-1])
-        name = "".join(c for c in name if not unicodedata.category(c).startswith("C")).strip()[:160]
+        name = clean_filename(name)
         key = hashlib.sha256(data).hexdigest()
         with self.connection() as connection:
             connection.execute("INSERT OR IGNORE INTO source VALUES (?, ?, ?, ?)",
-                               (key, name or "decoupe.gcode", data, int(time.time())))
+                               (key, name, data, int(time.time())))
             row = connection.execute("SELECT id, name, length(data) AS size, created FROM source WHERE id=?", (key,)).fetchone()
             return dict(row)
 

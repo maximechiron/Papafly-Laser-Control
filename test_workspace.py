@@ -50,3 +50,17 @@ class WorkspaceTests(unittest.TestCase):
         values["motion"]["feed"] = 12000
         saved = self.store.save_settings(values)
         self.assertEqual(saved["motion"]["feed"], 12000)
+
+    def test_material_can_save_a_color_without_overriding_speeds(self):
+        values = self.store.settings()
+        values["materials"] = [{"name": "Spi bleu", "color": "#3A80DA"}]
+        values["material"] = "Spi bleu"
+        saved = self.store.save_settings(values)
+        self.assertEqual(saved["materials"], [{"name": "Spi bleu", "feed": None, "color": "#3a80da"}])
+        self.assertEqual(Workspace(self.path).settings(), saved)
+
+    def test_rejects_an_invalid_material_color(self):
+        values = self.store.settings()
+        values["materials"] = [{"name": "Spi", "color": "blue"}]
+        with self.assertRaisesRegex(ValueError, "Couleur de matière"):
+            self.store.save_settings(values)

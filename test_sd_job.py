@@ -33,6 +33,21 @@ class SDJobTests(unittest.TestCase):
         self.assertEqual(start_file(device, ["M5"]), device.name)
         self.assertEqual(device.sent[-2:], ["M23 /" + device.name, "M24"])
 
+    def test_arms_monitoring_before_the_start_command(self):
+        class StartingMarlin(Marlin):
+            def command(self, command, timeout=15):
+                if command == "M24":
+                    self.assert_start()
+                return super().command(command, timeout)
+
+        device = StartingMarlin(["M5"])
+
+        def check_start():
+            self.assertEqual(device.sent[-2:], ["M23 /" + device.name, "monitor"])
+
+        device.assert_start = check_start
+        start_file(device, ["M5"], before_start=lambda: device.sent.append("monitor"))
+
     def test_missing_file_does_not_start(self):
         device = Marlin(["M5"], present=False)
         with self.assertRaises(ValueError):
@@ -128,3 +143,37 @@ class BackgroundTransferTests(unittest.TestCase):
             self.assertEqual(transfer.status()["state"], "done")
             self.assertEqual(transfer.status()["revision"], 4)
             self.assertTrue(server.sd_monitor)
+
+    def test_refused_upload_keeps_connection_to_the_active_sd_job(self):
+        import threading
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from sd_job import SDTransfer
+        from usb_motion import MotionRejected
+
+        motion = SimpleNamespace(connect=lambda: None)
+        server = SimpleNamespace(motion=motion, usb_lock=threading.Lock(), sd_monitor=False)
+        server.usb_lock.acquire()
+        transfer = SDTransfer()
+        with patch("sd_job.upload_file", side_effect=MotionRejected("Découpe en cours.")):
+            transfer.write(server, ["M5"])
+        self.assertTrue(server.sd_monitor)
+        self.assertEqual(transfer.status()["state"], "error")
+        self.assertFalse(server.usb_lock.locked())
+
+
+class SDNameTests(unittest.TestCase):
+    def test_preserves_original_and_adds_only_overridden_speeds(self):
+        from sd_job import export_name, short_name
+
+        name = "Logo 12 cm.gcode"
+        self.assertEqual(export_name(name), name)
+        self.assertEqual(export_name(name, travel_speed=10000), "Logo 12 cm - Vide 10000.gcode")
+        self.assertEqual(short_name(name), "LOGO12CM.GCO")
+        self.assertEqual(short_name(name, modified=True), "LOGO12-V.GCO")
+
+    def test_collision_uses_an_unused_suffix(self):
+        from sd_job import unused_name
+
+        files = [{"name": "LOGO12CM.GCO"}, {"name": "LOGO12~1.GCO"}]
+        self.assertEqual(unused_name("LOGO12CM.GCO", files), "LOGO12~2.GCO")

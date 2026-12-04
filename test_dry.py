@@ -35,3 +35,7 @@ class DryRunTests(unittest.TestCase):
         self.assertEqual(len(plan.preview), 2)
         with self.assertRaisesRegex(ValueError, "hors de la table"):
             prepare(b"G1 X1 Y-0.0002", 10, 10, 600)
+
+    def test_refuses_a_feed_that_would_round_to_zero_on_export(self):
+        with self.assertRaisesRegex(ValueError, "trop petite"):
+            prepare(b"M3\nG1 X5 F0.0000001\nM5", 10, 10, 600)

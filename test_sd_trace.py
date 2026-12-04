@@ -41,6 +41,7 @@ class SDStatusTests(unittest.TestCase):
 
         motion = SimpleNamespace(device=object(), command=command, position=[0, 0])
         server = SimpleNamespace(sd_monitor=True, sd_checked=0., motion=motion,
+                                 sd_stopping=False, sd_stop_message="",
                                  usb_lock=threading.Lock(), sd_trace=trace, sd_status_cache={})
         server.usb_lock.acquire()
         Handler.refresh_sd_status(SimpleNamespace(server=server))
@@ -66,6 +67,7 @@ class SDStatusTests(unittest.TestCase):
 
         motion = SimpleNamespace(device=object(), command=command, position=[0, 0])
         server = SimpleNamespace(sd_monitor=True, sd_checked=0., motion=motion,
+                                 sd_stopping=False, sd_stop_message="",
                                  usb_lock=threading.Lock(), sd_trace=None, sd_polling=False,
                                  sd_status_cache={"state": "reading", "bytes": 20, "size": 200})
         replies = []
@@ -86,3 +88,24 @@ class SDStatusTests(unittest.TestCase):
         self.assertTrue(server.usb_lock.acquire(timeout=2))
         server.usb_lock.release()
         self.assertEqual(server.sd_status_cache["state"], "idle")
+
+    def test_stop_confirms_sd_idle_and_invalidates_position(self):
+        import threading
+        from types import SimpleNamespace
+        from app import Handler
+
+        commands = []
+
+        def command(code, timeout):
+            commands.append(code)
+            return ["Not SD printing"] if code == "M27" else []
+
+        trace = SimpleNamespace(active=True)
+        motion = SimpleNamespace(command=command, position=[2, 3])
+        server = SimpleNamespace(motion=motion, sd_stopping=True, sd_trace=trace, usb_lock=threading.Lock())
+        Handler.stop_sd(SimpleNamespace(server=server))
+        self.assertEqual(commands, ["M524", "M27", "M5"])
+        self.assertEqual(server.sd_status_cache, {"state": "idle"})
+        self.assertIsNone(motion.position)
+        self.assertFalse(trace.active)
+        self.assertFalse(server.sd_stopping)

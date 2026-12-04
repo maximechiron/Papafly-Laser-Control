@@ -61,15 +61,23 @@ class MotionTest:
             device.close()
 
     def connect(self):
-        if self.device is None:
-            self.device = open_usb()
-            firmware = identify_connection(self.device)
+        if self.device is not None:
+            return
+        device = open_usb()
+        try:
+            firmware = identify_connection(device)
             if not (firmware.startswith("FIRMWARE_NAME:Marlin ")
                     and "MACHINE_TYPE:MarlinLaser " in firmware
                     and "AXIS_COUNT:2 " in firmware):
                 raise ValueError("Le firmware détecté ne correspond pas au MarlinLaser XY attendu.")
+        except (ValueError, OSError):
+            device.close()
+            raise
+        self.device = device
 
     def command(self, command, timeout=15):
+        if self.device is None:
+            raise MotionRejected("Connecte d’abord l’Arduino.")
         self.device.write((command + "\n").encode("ascii"))
         deadline = None if timeout is None else monotonic() + timeout
         replies = []
@@ -93,7 +101,7 @@ class MotionTest:
 
     def check_idle(self):
         if "Not SD printing" not in self.command("M27"):
-            raise ValueError("Marlin ne confirme pas que la carte SD est à l’arrêt.")
+            raise MotionRejected("Marlin ne confirme pas que la carte SD est à l’arrêt.")
 
     def read_position(self, wait=True, timeout=15):
         if wait:
@@ -105,19 +113,40 @@ class MotionTest:
         raise ValueError("Marlin n’a pas renvoyé la position X/Y.")
 
     def home(self, speed_x=2400, speed_y=2400):
-        if any(type(speed) is not int or not 300 <= speed <= 2400 for speed in (speed_x, speed_y)):
-            raise MotionRejected("Choisis des vitesses d’origine entre 300 et 2400 mm/min.")
+        if any(type(speed) is not int or not 1 <= speed <= MAX_EXACT_INT for speed in (speed_x, speed_y)):
+            raise MotionRejected("Saisis une avance d’origine entière positive.")
         self.connect()
         self.check_idle()
         self.command("M5")
         self.command("G21")
         self.command(f"M210 X{speed_x} Y{speed_y}")
-        self.command("G28 X Y", timeout=1200)
-        position = self.read_position()
-        if position != [0, 0]:
-            raise ValueError(f"L’origine rapportée par Marlin est {position}, au lieu de X0 Y0.")
-        self.position = position
-        return position
+        origin = self.position
+        legs = []
+        if origin is not None and self.read_position() == origin:
+            feeds, accelerations, travel_acceleration = self.movement_limits()
+            point = origin.copy()
+            # This MarlinLaser build homes X before Y, with a 5 mm
+            # switch backoff and a second approach at half speed.
+            for axis, speed in enumerate((speed_x, speed_y)):
+                for destination, feed in ((0, speed), (5, speed), (0, speed / 2)):
+                    target = point.copy()
+                    target[axis] = destination
+                    if point != target:
+                        estimate = MoveEstimate.between(point, target, feed / 60, feeds, accelerations, travel_acceleration)
+                        legs.append(self.move_leg(point, target, estimate))
+                    point = target
+        else:
+            origin = None
+        self.track_move("home", origin, [0, 0], legs)
+        try:
+            self.command("G28 X Y", timeout=1200)
+            position = self.read_position()
+            if position != [0, 0]:
+                raise ValueError(f"L’origine rapportée par Marlin est {position}, au lieu de X0 Y0.")
+            self.position = position
+            return position
+        finally:
+            self.active_move = None
 
     def jog(self, direction, step, speed=300, *, bounds=DEFAULT_TABLE):
         if self.position is None:
@@ -127,13 +156,32 @@ class MotionTest:
         target = [coordinate + delta * step for coordinate, delta in zip(self.position, DIRECTIONS[direction])]
         return self.move_to(*target, speed, bounds=bounds)
 
+    def movement_limits(self):
+        rate_report = self.command("M203")
+        accel_report = self.command("M201")
+        travel_report = self.command("M204")
+        feeds = [setting(rate_report, "M203", axis, 100.) for axis in "XY"]
+        accelerations = [setting(accel_report, "M201", axis, 500.) for axis in "XY"]
+        travel_acceleration = setting(travel_report, "M204", "T", 300.)
+        return feeds, accelerations, travel_acceleration
+
+    @staticmethod
+    def move_leg(origin, target, estimate):
+        return {"from": origin, "to": target, "ramp": estimate.ramp, "duration": estimate.duration}
+
+    def track_move(self, kind, origin, target, legs, started=None):
+        self.active_move = {"kind": kind, "from": origin, "to": target, "legs": legs,
+                            "duration": sum(leg["duration"] for leg in legs),
+                            "ramp": legs[0]["ramp"] if len(legs) == 1 else 0,
+                            "started": monotonic() if started is None else started}
+
     def move_snapshot(self):
         active = self.active_move
         if active is None:
             return None
-        origin, target, estimate, started = active
-        return {"from": origin, "to": target, "ramp": estimate.ramp,
-                "duration": estimate.duration, "elapsed": monotonic() - started}
+        snapshot = dict(active)
+        snapshot["elapsed"] = monotonic() - snapshot.pop("started")
+        return snapshot
 
     def move_to(self, x, y, speed=300, *, bounds=DEFAULT_TABLE):
         if self.position is None:
@@ -146,19 +194,15 @@ class MotionTest:
         self.check_idle()
         position = self.read_position()
         if position != self.position:
-            raise ValueError("La position a changé hors de Papafly. Relance Home auto.")
+            self.position = None
+            raise MotionRejected("La position a changé hors de Papafly. Relance Home auto.")
         if position == target:
             return position
         self.command("M5")
         self.command("G21")
         self.command("G90")
-        rate_report = self.command("M203")
-        accel_report = self.command("M201")
-        travel_report = self.command("M204")
+        feeds, accelerations, travel_acceleration = self.movement_limits()
         multiplier_report = self.command("M220")
-        feeds = [setting(rate_report, "M203", axis, 100.) for axis in "XY"]
-        accelerations = [setting(accel_report, "M201", axis, 500.) for axis in "XY"]
-        travel_acceleration = setting(travel_report, "M204", "T", 300.)
         multiplier = next((int(reply[3:-1]) / 100 for reply in multiplier_report
                            if re.fullmatch(r"FR:-?\d+%", reply)), 1.)
         if multiplier <= 0:
@@ -174,7 +218,7 @@ class MotionTest:
         feed_word = f"{effective_feed:.3f}".rstrip("0").rstrip(".")
         started = monotonic()
         self.command(f"G1 X{target[0]:.2f} Y{target[1]:.2f} F{feed_word}")
-        self.active_move = (position, target, estimate, started)
+        self.track_move("manual", position, target, [self.move_leg(position, target, estimate)], started)
         try:
             self.position = self.read_position(timeout=15 + 2 * estimate.duration)
             if self.position != target:

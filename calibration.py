@@ -1,0 +1,109 @@
+"""Generate table-bounded, laser-marked speed samples."""
+
+from math import ceil, floor, hypot
+
+from dry_run import numeric
+from workspace import bounded, positive
+
+
+# Single-stroke numerals on a 2 by 3 mm grid. Some need a second stroke.
+DIGITS = {
+    "0": (((0, 0), (2, 0), (2, 3), (0, 3), (0, 0)),),
+    "1": (((0, 2), (1, 3), (1, 0)),),
+    "2": (((0, 3), (2, 3), (2, 1.5), (0, 1.5), (0, 0), (2, 0)),),
+    "3": (((0, 3), (2, 3), (2, 0), (0, 0)), ((0, 1.5), (2, 1.5))),
+    "4": (((0, 3), (0, 1.5), (2, 1.5)), ((2, 3), (2, 0))),
+    "5": (((2, 3), (0, 3), (0, 1.5), (2, 1.5), (2, 0), (0, 0)),),
+    "6": (((2, 3), (0, 3), (0, 0), (2, 0), (2, 1.5), (0, 1.5)),),
+    "7": (((0, 3), (2, 3), (0.5, 0)),),
+    "8": (((0, 0), (2, 0), (2, 3), (0, 3), (0, 0)), ((0, 1.5), (2, 1.5))),
+    "9": (((2, 0), (2, 3), (0, 3), (0, 1.5), (2, 1.5)),),
+}
+
+
+def broken_stroke(stroke, mark, space):
+    for (x, y), (a, b) in zip(stroke, stroke[1:]):
+        length = hypot(a - x, b - y)
+        pitch = mark + space
+        for index in range(ceil(length / pitch)):
+            start = index * pitch
+            end = min(start + mark, length)
+            if end - start > 0.000001:
+                yield tuple((x + (a - x) * distance / length, y + (b - y) * distance / length)
+                            for distance in (start, end))
+
+
+def sample_paths(speed, dash_length):
+    label = str(speed)
+    yield ((0, 1.5), (1.2, 1.5))
+    yield ((0.6, 0.9), (0.6, 2.1))
+    for index, digit in enumerate(label):
+        for stroke in DIGITS[digit]:
+            placed = tuple((x + 2 + index * 3, y) for x, y in stroke)
+            if index == 0:
+                yield placed
+            elif index == 1:
+                yield from broken_stroke(placed, mark=0.65, space=0.45)
+            else:
+                yield from broken_stroke(placed, mark=0.12, space=0.5)
+    dash_start = 2 + len(label) * 3
+    yield ((dash_start, 1.5), (dash_start + dash_length, 1.5))
+
+
+def speed_pattern(params, width, height):
+    if not isinstance(params, dict):
+        raise ValueError("Paramètres d’étalonnage invalides.")
+    minimum = positive(params.get("minimum"), "Vitesse minimale")
+    maximum = positive(params.get("maximum"), "Vitesse maximale")
+    increment = positive(params.get("increment"), "Pas de vitesse")
+    dash_length = params.get("dash_length", 5)
+    scale_percent = positive(params.get("scale", 30), "Échelle (%)")
+    scale = scale_percent / 30
+    if type(dash_length) not in (int, float) or not 0.1 <= dash_length <= width:
+        raise ValueError("La longueur du tiret doit être d’au moins 0,1 mm et tenir sur la table.")
+    gap = positive(params.get("gap"), "Espacement")
+    power = bounded(params.get("power", 100), 1, 100, "Puissance (%)")
+    axis = params.get("axis", "Y")
+    if axis not in ("X", "Y"):
+        raise ValueError("Choisis l’axe X ou Y.")
+    if maximum < minimum:
+        raise ValueError("La vitesse maximale doit être au moins égale à la vitesse minimale.")
+
+    margin = 5
+    sample_width = 2 + len(str(maximum)) * 3 + dash_length
+    pitch_x, pitch_y = (sample_width + gap) * scale, (3 + gap) * scale
+    scaled_gap = gap * scale
+    columns = floor((width - margin + scaled_gap) / pitch_x + 1e-10)
+    rows = floor((height - margin + scaled_gap) / pitch_y + 1e-10)
+    steps, remainder = divmod(maximum - minimum, increment)
+    count = steps + 1 + bool(remainder)
+    if columns < 1 or rows < 1 or count > columns * rows:
+        raise ValueError("La figure ne tient pas sur la table. Réduis le nombre d’échantillons, le tiret ou l’espacement.")
+
+    per_line = columns if axis == "X" else rows
+    speeds = [minimum + index * increment for index in range(steps + 1)]
+    if remainder:
+        speeds.append(maximum)
+    pwm = power * 255 // 100
+    lines, samples = ["G21", "G90", "M5"], []
+    moves = 1  # Reserve the final return to the origin.
+    for index, speed in enumerate(speeds):
+        line, along = divmod(index, per_line)
+        if line % 2:
+            along = min(per_line, count - line * per_line) - 1 - along
+        column, row = (along, line) if axis == "X" else (line, along)
+        x, y = margin + column * pitch_x, margin + row * pitch_y
+        for path in sample_paths(speed, dash_length):
+            moves += len(path)
+            if moves > 16000:
+                raise ValueError("La figure dépasse la capacité de 16 000 segments. Augmente le pas de vitesse.")
+            first, *rest = [f"X{numeric(x + a * scale)} Y{numeric(y + b * scale)}" for a, b in path]
+            lines.extend((f"G0 {first} F3000", f"M3 S{pwm}"))
+            lines.extend(f"G1 {point} F{speed}" for point in rest)
+            lines.append("M5")
+        samples.append({"x": x, "y": y, "speed": speed})
+    lines.append("G0 X0 Y0 F3000")
+    return ("\n".join(lines) + "\n").encode("ascii"), {
+        "minimum": minimum, "maximum": maximum, "increment": increment,
+        "dash_length": dash_length, "scale": scale_percent, "gap": gap, "power": power, "axis": axis, "samples": samples,
+    }

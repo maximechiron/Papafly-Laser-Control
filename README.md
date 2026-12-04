@@ -1,81 +1,113 @@
 # Papafly Laser Control
 
-Console Web en français pour la découpeuse Papafly. Elle fonctionne sur un
-Raspberry Pi Zero 2 W relié en USB à l’Arduino Mega 2560 avec MarlinLaser.
+Console Web en français pour une découpeuse laser textile cartésienne à deux
+axes. Le Raspberry Pi prépare les fichiers et les transfère par USB.
+L’Arduino Mega et la RAMPS exécutent la découpe depuis la carte SD de l’écran.
 
-## Installation sur le Raspberry Pi
-
-Installe Raspberry Pi OS Lite avec Raspberry Pi Imager. Pendant la
-personnalisation, renseigne le Wi-Fi et active SSH. Copie ce dossier sur
-le Pi. Dans ta session SSH sur le Pi, installe la bibliothèque USB série et
-lance l’installateur depuis le dossier :
-
-```sh
-sudo apt install python3-serial
-cd ~/Papafly-Laser-Control
-bash installer-service.sh
+```mermaid
+flowchart LR
+    Browser["Navigateur"] -->|"Réseau local"| Pi["Raspberry Pi Zero 2 W"]
+    Pi <-->|"USB série"| Mega["Mega 2560 et RAMPS 1.4"]
+    Card["Carte SD de l’écran"] --> Mega
+    Mega -->|"A4988"| XY["Moteurs X et Y"]
+    Mega -->|"PWM D5"| Laser["Commande du module laser"]
 ```
 
-Le script installe un service qui démarre avec le Pi. Il écoute sur
-`192.168.0.100:8080`. L’identifiant Web est `papafly` et tu choisis
-son mot de passe à la première installation. Après une mise à jour des
-fichiers, redémarre le service avec `sudo systemctl restart papafly`
-lorsque la machine est à l’arrêt.
+[Guide de montage et schémas de câblage](docs/montage.md) · [Firmware Papafly et compilation](docs/montage.md#6-préparer-le-firmware-et-le-pi) · [Audit logiciel](docs/audit.md)
 
-## Usage quotidien
+## Installer sur le Raspberry Pi
 
-1. Importe un G-code ou choisis **Préparer** dans la bibliothèque du Pi.
-   Papafly vérifie le parcours dans la table configurée et affiche
-   l’aperçu. La durée présentée est indicative, hors accélérations.
-2. Règle séparément **Coupe** et **À vide**, ou choisis un profil matière.
-   Un champ vide conserve l’avance programmée dans le G-code pour cette
-   catégorie. Le profil peut mémoriser l’une ou les deux valeurs. Une
-   modification des avances change le fichier préparé, à retransférer.
-   Les commandes de puissance du fichier sont conservées.
-3. Machine à l’arrêt et laser physiquement hors tension, envoie le
-   fichier sur la carte SD laissée dans l’Arduino. Le transfert s’exécute
-   en arrière-plan, avec une progression affichée dans le navigateur.
-   Utilise **Home auto** avant de lancer.
-4. Lorsque la machine est prête, **Lancer la découpe SD** sélectionne
-   le fichier sur la carte et demande à Marlin de le démarrer. Les segments
-   colorés correspondent aux mouvements lus sur la carte. La lecture peut
-   précéder leur exécution. Le viseur affiche la position planifiée par
-   Marlin, sans synchroniser le planificateur. Lorsqu’une réponse tarde,
-   le tableau de bord conserve le dernier relevé et signale l’attente.
-   Pour éviter de redémarrer l’Arduino pendant la découpe, le suivi
-   n’ouvre pas automatiquement une nouvelle connexion USB.
+1. Dans Raspberry Pi Imager, choisis **Raspberry Pi OS Lite**. Configure
+   un compte, le nom d’hôte, le Wi-Fi si nécessaire et le serveur SSH.
+2. Télécharge ou copie ce dépôt sur le Pi, dans
+   `~/Papafly-Laser-Control`. Depuis ta session SSH sur le Pi, lance :
 
-Le panneau Carte SD liste et supprime les G-codes présents à sa racine.
-Il permet aussi de récupérer l’export préparé. La bibliothèque du Pi
-conserve les **fichiers d’origine**, permet de les rechercher et de les
-télécharger à nouveau. Supprimer un fichier de la bibliothèque ne touche
-pas sa copie sur la carte de l’Arduino.
+   ```sh
+   sudo apt update
+   sudo apt install python3-serial
+   sudo usermod -aG dialout "$(id -un)"
+   cd ~/Papafly-Laser-Control
+   bash installer-service.sh
+   ```
 
-Le panneau **Commande machine** regroupe les axes X et Y, le choix du
-pas (1, 5, 10 ou 50 mm) et **Home auto**. Les déplacements manuels sont
-bornés par les dimensions enregistrées de la table. Dans **Parcours XY**,
-le bouton **Pointer** arme un déplacement unique vers le prochain point
-cliqué. Le bouton **Table** permet d’afficher toute la surface. Les
-glissements déplacent la vue et la touche Échap quitte le mode Pointer.
-L’avance manuelle accepte les valeurs supérieures à 2 400 mm/min.
-Papafly applique les limites d’axe rapportées par Marlin selon la
-direction du mouvement. Le viseur animé est une estimation basée sur
-ces limites et sur l’accélération de Marlin. La position de la tête
-est confirmée par Marlin une fois le déplacement terminé.
+3. Ouvre l’adresse IP du Pi sur le **port 8080**, par exemple
+   `http://192.168.0.100:8080`. Tu peux aussi utiliser
+   `http://papafly.local:8080` si ton Pi s’appelle `papafly` et que ton
+   réseau résout les noms en `.local`. L’identifiant Web est **papafly**.
+   Le mot de passe est choisi pendant l’installation.
+4. Dans **Positionnement → Connexion Arduino**, connecte la machine à
+   l’arrêt. Cette connexion peut redémarrer le Mega. **Home auto** est une
+   commande distincte.
 
-Les champs de table et les vitesses de déplacement peuvent être conservés
-avec **Enregistrer les réglages sur le Pi**. Les profils matière sont
-enregistrés dès leur création, modification ou suppression. Au premier
-accès depuis un navigateur déjà utilisé, Papafly récupère ses anciens
-réglages si le Pi n’a encore aucun réglage enregistré. La base SQLite se
-trouve dans `~/.local/share/papafly/workspace.sqlite`.
+L’installation démarre Papafly au démarrage du Pi. Par défaut, le service
+écoute sur les interfaces IPv4 du Pi. Pour choisir une adresse ou un port,
+lance l’installateur avec `PAPAFLY_BIND` et `PAPAFLY_PORT`, par exemple
+`PAPAFLY_BIND=192.168.0.100 PAPAFLY_PORT=8080 bash installer-service.sh`.
+Utilise la console sur le réseau local de confiance. HTTP transmet
+l’authentification sans chiffrement. Garde le port hors d’Internet.
 
-Marlin exécute la découpe et sa finition SD. La pause réelle depuis
-Papafly demande une validation séparée du comportement de la sortie laser
-dans le firmware.
+Pour mettre à jour le code, remplace les fichiers du projet, puis exécute
+`sudo systemctl restart papafly` à l’arrêt. Si tu veux aussi installer le
+nouveau réglage d’écoute réseau sur un Pi déjà configuré, relance
+`bash installer-service.sh`. Le mot de passe existant est réutilisé.
+Les réglages et la bibliothèque sont dans
+`~/.local/share/papafly/workspace.sqlite`.
 
-## Vérification
+## Utiliser la console
+
+| Bloc | Fonction |
+| --- | --- |
+| **Préparer et lancer** | Ouvrir un G-code ou DXF, appliquer la matière, ajuster les avances et le plafond laser, transférer puis lancer |
+| **Parcours XY** | Vérifier les contours et les trous, pointer un emplacement et lire la progression estimée |
+| **Positionnement** | Connecter le Mega, prendre l’origine, déplacer la tête et enregistrer des repères |
+| **Commande laser** | Commander la coupure du faisceau à l’arrêt et demander l’arrêt d’un travail SD |
+| **Bibliothèque du Pi / Carte SD** | Retrouver les fichiers préparés, télécharger l’export et gérer les fichiers de la carte |
+| **Réglages machine** | Enregistrer la table et les avances manuelles sur le Pi. Lire et régler les paramètres XY exposés par Marlin, avec sauvegarde EEPROM explicite |
+| **Profils matière** | Enregistrer une couleur, les avances de coupe et à vide, et le plafond de puissance |
+| **Étalonnage des vitesses** | Générer les marques de comparaison avec plage, pas, axe, puissance et échelle |
+
+Glisse le coin supérieur gauche d’un bloc pour le déplacer et le coin
+inférieur droit pour le redimensionner. Le navigateur conserve la
+disposition. Les commandes d’annulation et de réinitialisation se trouvent
+dans **Parcours XY → Disposition**.
+
+### Préparer une découpe
+
+1. Sélectionne un fichier, puis vérifie l’aperçu et les dimensions
+   enregistrées de la table. Pour un G-code, un champ d’avance vide
+   conserve celle du fichier. Le plafond laser réduit la puissance du
+   programme préparé. Le maximum d’origine et le maximum préparé sont
+   affichés avant envoi.
+2. Pour un DXF texte 2D, saisis une vitesse et une puissance. Les lignes,
+   polylignes R12 et légères, arcs et cercles sont pris en charge.
+   Papafly interprète un DXF sans unité en millimètres et place le dessin
+   à 5 mm des bords X0/Y0. Il prépare les marquages et les découpes
+   intérieures avant leur contour extérieur. Les petits tracés passent
+   en premier et les trajets à vide sont optimisés entre tailles proches.
+3. À l’arrêt et avec l’alimentation laser physiquement coupée, envoie le
+   fichier sur la carte SD de l’Arduino. Papafly vérifie le nom et la taille
+   après transfert. La carte utilise les noms courts 8.3. Le téléchargement
+   préparé garde un nom lisible, complété par les réglages qui le modifient.
+4. Fais **Home auto**, vérifie la zone, puis lance la découpe depuis le
+   bloc de préparation. Le viseur suit une estimation établie à partir de
+   la lecture SD. Cette lecture peut devancer la tête.
+5. Le bouton d’arrêt Web passe par la liaison série et dépend de Marlin.
+   Pour une coupure immédiate, utilise le dispositif de coupure physique.
+   La version actuelle ne propose pas de pause/reprise série pendant la
+   découpe.
+
+### Étalonner une vitesse
+
+Choisis le minimum, le maximum et le pas en mm/min. Chaque marque grave
+une croix, la vitesse, puis un tiret tracé à cette vitesse. Le premier
+chiffre est continu, le deuxième en tirets et les suivants en points.
+À 30 %, le tiret proposé mesure 5 mm. L’axe Y et la puissance de 100 %
+sont proposés par défaut. Le plafond laser du travail peut réduire la
+puissance. Le programme ramène la tête à X0 Y0, faisceau coupé.
+
+## Vérifier le code
 
 ```sh
 python3 -m unittest
+bash -n installer-service.sh
 ```

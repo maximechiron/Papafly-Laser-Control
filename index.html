@@ -7,7 +7,7 @@
 <style>
 :root{
   color-scheme:dark;font:15px system-ui,sans-serif;
-  --base:#101716;--surface:#17201f;--raised:#202b29;--line:#364540;
+  --base:#111615;--surface:#191f1d;--raised:#222b27;--line:#36413a;
   --text:#edf2eb;--muted:#a9b8ad;--green:#b1e6b9;--green-dark:#25392c;
   --gold:#ffd08c;--danger:#ffb5ab;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;
   background:var(--base);color:var(--text);scroll-behavior:smooth
@@ -24,13 +24,13 @@ button,a,input,select,summary{outline-offset:3px}
 small,.compact{font-size:.79rem}
 .compact,.muted{color:var(--muted)}
 button,select,input[type=number],input[type=text],input[type=search],.button{
-  min-height:42px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--text)
+  min-height:39px;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--text)
 }
 button,.button{font-weight:560}
 .button{display:inline-flex;align-items:center;text-decoration:none}
 button:enabled,.button,summary{cursor:pointer}
 button:disabled{opacity:.42}
-button:hover:enabled,.button:hover{border-color:var(--green);background:#263730}
+button:hover:enabled,.button:hover{border-color:#7b9783;background:#2c3831}
 button.primary{color:#102518;background:var(--green);border-color:var(--green);font-weight:750}
 button.primary:hover:enabled{background:#cbf0c9}
 .danger,.error{color:var(--danger)}
@@ -40,9 +40,8 @@ button.primary:hover:enabled{background:#cbf0c9}
 input[type=number]{font-family:var(--mono)}
 input[type=file]{min-width:0;width:100%;color:var(--muted);font-size:.84rem}
 input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px;margin-right:8px;cursor:pointer}
-.shell{max-width:1516px;margin:auto;padding:0 24px 24px}
-.header{min-height:75px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin-bottom:20px}
-.header>.chip{justify-self:end}
+.shell{max-width:1536px;margin:auto;padding:20px 24px 24px}
+.chip{justify-self:end}
 .brand{display:flex;align-items:center;gap:12px}
 .brandmark{width:37px;height:37px;display:grid;place-items:center;background:var(--green);color:#14291c;border-radius:10px;font:800 22px var(--mono)}
 .brand h1{font-size:1.3rem;letter-spacing:-.04em}
@@ -54,19 +53,25 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:#697c74;flex:none}
 .chip[data-live="true"]::before{background:var(--green)}
 .dashboard{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:16px;align-items:start}
-.stack,.storage-grid{display:grid;gap:16px;min-width:0}
-.storage-grid{grid-column:1/-1;grid-template-columns:1fr 1fr}
-.panel{padding:16px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:13px}
-.panel-header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.panel h2{font-size:1.09rem;letter-spacing:-.02em}
+.stack,.storage-grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px;min-width:0}
+.storage-grid{grid-column:1/-1;--default-panel-width:50%;--default-gap-share:8px}
+.panel{container-type:inline-size;padding:17px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:11px}
+.panel-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
+.panel h2{font-size:1.02rem;font-weight:680;letter-spacing:-.015em}
 .visual{padding:0;overflow:hidden}
-.visual .panel-header{padding:13px 15px;margin:0}
+.visual .panel-header{padding:12px 15px;margin:0;border-bottom:1px solid var(--line)}
 .controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
-.controls button{min-height:34px;padding:4px 8px;font-size:.79rem}
+.controls button{min-height:32px;padding:4px 8px;font-size:.78rem}
+.control-group{display:inline-flex}
+.control-group button+button{margin-left:-1px}
+.control-group button:first-child{border-radius:7px 0 0 7px}
+.control-group button:last-child{border-radius:0 7px 7px 0}
+.control-group button:focus-visible{position:relative;z-index:1}
 .map{position:relative;background:#101918;touch-action:none}
 .map canvas{display:block;width:100%;height:clamp(295px,48vh,570px);cursor:grab}
 .map canvas:active{cursor:grabbing}
 .map canvas[data-pointing=true]{cursor:crosshair}
+.layout-plan .visual #head-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #point-mode[aria-pressed=true]{color:var(--green);border-color:#789f80;background:#253c2e}
 #point-readout{font-family:var(--mono);color:var(--green)}
 .empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:25px;color:var(--muted);background:#101918aa;font-size:.85rem}
@@ -78,7 +83,10 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .swatch{display:inline-block;width:11px;height:3px;background:var(--gold);vertical-align:middle;margin-right:4px}
 .swatch.travel{background:#668d86}
 .swatch.done{background:var(--green)}
-.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:#192522}
+.swatch.pieces{width:10px;height:10px;border-radius:2px;background:#d3ad73}
+#material-color{width:42px;height:39px;padding:3px;border:1px solid var(--line);border-radius:8px;
+  background:var(--raised);cursor:pointer}
+.telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);background:#1d2521}
 .telemetry div{min-width:0;padding:10px 13px;border-right:1px solid var(--line)}
 .telemetry div:last-child{border-right:0}
 .telemetry small{display:block;color:var(--muted);margin-bottom:5px}
@@ -86,8 +94,18 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .sd-live{display:grid;gap:6px;padding:11px 15px;border-top:1px solid var(--line)}
 .sd-live-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.82rem}
 progress{width:100%;height:8px;accent-color:var(--green)}
-.machine-panel{background:linear-gradient(145deg,#202e28 0%,var(--surface) 72%)}
 .machine-panel .panel-header{align-items:flex-start}
+.machine-status{display:flex;gap:5px 8px;align-items:center;flex-wrap:wrap}
+.machine-status .chip{padding:4px 7px}
+.connection-button{min-height:32px;padding:4px 8px;font-size:.78rem}
+.connection-dialog{width:min(440px,calc(100% - 24px));padding:20px;border:1px solid var(--line);
+  border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 12px 45px #0008}
+.connection-dialog::backdrop{background:#0b100de0}
+.connection-dialog h2{font-size:1.04rem;margin-bottom:12px}
+.connection-dialog .compact{margin:8px 0}
+.connection-option{display:flex;align-items:flex-start;gap:8px;margin:12px 0}
+.connection-option input{accent-color:var(--green)}
+#link-state.connection-lost{color:var(--danger)}
 .motion-controls{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,.9fr);gap:12px;align-items:center}
 .jog-pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". up ." "left center right" ". down .";gap:5px}
 .jog-pad .up{grid-area:up}.jog-pad .left{grid-area:left}.jog-pad .right{grid-area:right}.jog-pad .down{grid-area:down}
@@ -105,9 +123,10 @@ progress{width:100%;height:8px;accent-color:var(--green)}
 .home-button{min-height:43px;background:#304937;color:#ddf6dc;border-color:#587961}
 .motion-message{min-height:1.4em;margin-top:10px;color:var(--muted);font-size:.8rem;overflow-wrap:anywhere}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.material-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
 .fields label,.file-input{display:grid;gap:5px;color:var(--muted);font-size:.76rem}
 .fields input,.fields select,.search{width:100%;min-width:0}
-.file-input{padding:10px;border:1px dashed #496057;border-radius:9px;background:#192520}
+.file-input{padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:#1c2520}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .job-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .job-actions button{font-size:.82rem}
@@ -116,7 +135,8 @@ progress{width:100%;height:8px;accent-color:var(--green)}
 .nested{margin-top:11px;border-top:1px solid var(--line);padding-top:10px}
 summary{font-size:.86rem;font-weight:650;color:var(--text)}
 details[open] summary{margin-bottom:8px}
-.connection-result{overflow-wrap:anywhere}
+#sd-stop:enabled{border-color:#92635c;background:#3e2b28}
+.panel :is(.compact,.status):empty{display:none}
 .library-list{max-height:290px;overflow:auto;margin-top:8px}
 .file-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.82rem}
 .file-row:last-child{border-bottom:0}
@@ -125,43 +145,80 @@ details[open] summary{margin-bottom:8px}
 .file-row .actions>*{min-height:33px;padding:4px 7px;font-size:.76rem}
 .file-row[data-selected=true] .file-name{color:var(--green)}
 .transfer-progress{margin-top:8px}
-footer{margin-top:16px;color:var(--muted);font-size:.76rem}
+[data-layout-zone]{min-height:32px;align-content:start}
+.preview-column{grid-column:1}
+.command-column{grid-column:2}
+[data-layout-zone]:empty{display:none}
+.layout-moving [data-layout-zone]:empty{display:flex}
+.layout-moving [data-layout-zone]{outline:1px dashed var(--line);outline-offset:3px;border-radius:8px}
+.layout-plan .panel{position:relative;align-self:start;flex:none;width:calc(var(--panel-width,var(--default-panel-width,100%)) - var(--panel-gap-share,var(--default-gap-share,0px)));min-height:var(--panel-height,0);box-sizing:border-box}
+.layout-plan .visual canvas{height:var(--canvas-height,clamp(295px,48vh,570px))}
+.layout-grip{position:absolute;z-index:2;display:grid;place-items:center;width:30px;min-height:30px;
+  padding:0;border-color:transparent;background:transparent;color:var(--muted);
+  touch-action:none;user-select:none;line-height:1}
+.layout-grip:hover:enabled,.layout-grip:focus-visible{color:var(--text);border-color:var(--line)}
+.move-grip{top:7px;left:5px;cursor:grab!important;font-size:1.2rem}
+.resize-grip{right:3px;bottom:3px;cursor:nwse-resize!important;font-size:.95rem}
+.layout-plan .panel-header,.layout-plan #calibration-panel>details>summary,.layout-plan #materials-panel>details>summary{padding-left:23px}
+.layout-plan .visual .panel-header{padding-left:36px}
+.layout-plan .panel:not(.visual){padding-bottom:25px}
+.layout-plan .visual .sd-live{padding-right:36px}
+.layout-moving .preview-column,.layout-moving .command-column{align-self:stretch}
+.layout-moving .panel.layout-source{opacity:.42}
+.layout-options{position:relative;margin:0 36px 8px 15px}
+.layout-options>summary{font-size:.76rem;color:var(--muted)}
+.layout-options[open]>summary{margin-bottom:5px}
+.layout-options .actions{margin-top:0}
+.layout-options button{min-height:32px;padding:4px 8px;font-size:.76rem}
+.layout-options p:not(:empty){margin-top:6px}
+.layout-drag-preview,.layout-drop-marker{position:fixed;top:0;left:0;pointer-events:none;z-index:20}
+.layout-drag-preview{padding:9px 13px;border:1px solid var(--green);border-radius:8px;
+  max-width:calc(100vw - 24px);background:var(--surface);color:var(--text);box-shadow:0 6px 20px #0007}
+.layout-drop-marker{border-radius:4px;background:var(--green);box-shadow:0 0 0 2px var(--surface)}
+.layout-drop-marker[data-empty]{border:2px dashed var(--green);background:transparent;box-shadow:none}
+.layout-moving,.layout-moving .move-grip{cursor:grabbing!important;user-select:none}
 @media(max-width:900px){
-  .shell{padding:0 12px 18px}.header{min-height:65px;margin-bottom:12px}
+  .shell{padding:12px 12px 18px}
 }
 @media(max-width:720px){
-  .dashboard,.storage-grid{grid-template-columns:1fr}
+  .dashboard{grid-template-columns:1fr}
+  .preview-column,.command-column{grid-column:1}
+  .layout-plan .panel{width:100%}
+  .layout-plan .visual canvas{height:var(--canvas-height,clamp(250px,39vh,390px))}
   .map canvas{height:clamp(250px,39vh,390px)}.motion-controls{max-width:460px}
 }
 @media(max-width:530px){
-  .header{grid-template-columns:1fr auto;gap:4px 8px;padding:8px 0}
-  .section-nav{grid-row:2;grid-column:1/-1}.section-nav a{padding:5px 9px}
   .chip{font-size:10px}.panel{padding:12px}.visual{padding:0}.visual .panel-header{padding:9px 10px}
   .telemetry div{padding:7px 8px}.telemetry small{font-size:.68rem}
-  .brand h1{font-size:1.15rem}.brand small{font-size:.72rem}
+}
+@container (max-width:340px){
+  .fields,.job-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .job-actions button:first-child{grid-column:1/-1}
+  .job-actions button.primary{grid-column:1/-1}
+  .file-row{flex-wrap:wrap}
+  .file-row .actions{justify-content:flex-start}
+  .file-row .file-name{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <div class="shell">
-<header class="header">
-  <div class="brand"><div class="brandmark" aria-hidden="true">P</div><div><h1>Papafly</h1><small>Console de découpe</small></div></div>
-  <nav class="section-nav" aria-label="Aller à un panneau">
-    <a href="#preview">Parcours</a><a href="#machine">Machine</a><a href="#library">Fichiers</a>
-  </nav>
-  <div class="chip" id="link-state">USB à connecter</div>
-</header>
-<main class="dashboard">
-<div class="stack preview-column">
+<main class="dashboard layout-plan" id="dashboard" aria-label="Papafly · Console de découpe">
+<div class="stack preview-column" data-layout-zone="preview">
   <section class="panel visual" id="preview" aria-labelledby="visual-title">
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
-      <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button><button id="fit">Parcours</button><button id="fit-table">Table</button><button id="point-mode" aria-pressed="false" disabled>Pointer</button>
+      <div class="control-group" role="group" aria-label="Zoom">
+        <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button>
+      </div>
+      <button id="fit" title="Cadrer le parcours">Cadrer</button><button id="fit-table">Table</button>
+      <button id="point-mode" aria-pressed="false" disabled>Pointer</button>
     </div></div>
-    <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong><span>La vérification commence à la sélection du fichier.</span></div></div>
+    <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><canvas id="head-overlay" aria-hidden="true"></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong></div></div>
     <div class="legend"><div class="keys">
       <label><input id="show-travel" type="checkbox" checked><span><i class="swatch travel"></i>Trajets</span></label>
       <label><input id="show-cut" type="checkbox" checked><span><i class="swatch"></i>Coupe prévue</span></label>
+      <label><input id="show-pieces" type="checkbox" checked><span><i class="swatch pieces" id="material-swatch"></i>Pièces</span></label>
       <span><i class="swatch done"></i>Lu sur la SD</span>
     </div><span id="point-readout" hidden></span><span id="bounds">mm</span></div>
   <div class="telemetry" aria-label="Coordonnées et parcours">
@@ -173,15 +230,62 @@ footer{margin-top:16px;color:var(--muted);font-size:.76rem}
     <div class="sd-live-head"><strong>Lecture SD</strong><span class="chip" id="sd-state">Suivi inactif</span></div>
     <progress id="sd-progress" max="100" value="0" aria-label="Lecture de la carte SD"></progress>
     <p id="sd-info" class="compact">Progression du fichier sur la carte.</p>
+    <p id="piece-status" class="compact"></p>
   </div>
+    <details class="layout-options">
+      <summary>Disposition</summary>
+      <div class="actions">
+        <button id="layout-undo" disabled>Annuler le déplacement</button>
+        <button id="layout-reset">Disposition d’origine</button>
+      </div>
+      <p id="layout-help" class="compact" role="status"></p>
+    </details>
   </section>
   
 </div>
-<aside class="stack command-column">
+<aside class="stack command-column" data-layout-zone="controls">
+  <section class="panel" id="job-panel">
+    <div class="panel-header"><h2>Préparer et lancer</h2></div>
+    <div class="file-input"><label for="dry-file">Fichier G-code ou DXF</label><input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc,.dxf"></div>
+    <div id="dxf-options" class="fields" hidden>
+      <label>Puissance DXF (%)<input id="dxf-power" type="number" min="1" max="100" step="1"></label>
+    </div>
+    <div class="fields">
+      <label>Matière<select id="material" aria-label="Profil matière"></select></label>
+    </div>
+    <div class="fields">
+      <label>Coupe (mm/min)<input id="job-cut-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
+      <label>À vide (mm/min)<input id="job-travel-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
+      <label>Plafond laser (%)<input id="job-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
+    </div>
+    <p id="laser-power-summary" class="compact" role="status"></p>
+    <p class="error" id="dry-error" role="status"></p>
+    <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><p id="job-recipe"></p></div>
+    <div class="job-actions">
+      <button id="sd-upload" disabled>Envoyer sur la carte SD</button>
+      <button id="dry-start" class="primary" disabled>Lancer la découpe</button>
+    </div>
+    <p class="compact status" id="launch-reason" role="status">Choisis un fichier G-code.</p>
+    <div class="transfer-progress" id="transfer-progress" hidden><progress id="transfer-meter" max="1" value="0" aria-label="Écriture sur la carte SD"></progress><p id="transfer-count" class="compact"></p></div>
+    
+  </section>
+  <section class="panel" id="laser-panel">
+    <div class="panel-header"><h2>Commande laser</h2></div>
+    <div class="actions">
+      <button id="laser-off" disabled>Couper le faisceau à l’arrêt</button>
+      <button id="sd-stop" class="danger" disabled>Arrêter la découpe</button>
+    </div>
+    <p id="laser-message" class="compact" role="status"></p>
+    
+  </section>
   <section class="panel machine-panel" id="machine" aria-labelledby="machine-title">
     <div class="panel-header">
-    <div><h2 id="machine-title">Commande machine</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
-    <span class="chip" id="motion-ready">À référencer</span>
+    <div><h2 id="machine-title">Positionnement</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
+    <div class="machine-status">
+      <span class="chip" id="link-state" data-live="false" role="status">USB à connecter</span>
+      <span class="chip" id="motion-ready">À référencer</span>
+      <button id="connection-open" class="connection-button" type="button" aria-haspopup="dialog">Connexion Arduino</button>
+    </div>
   </div>
   <div class="motion-controls">
     <div class="jog-pad" role="group" aria-label="Déplacements manuels X et Y">
@@ -203,59 +307,20 @@ footer{margin-top:16px;color:var(--muted);font-size:.76rem}
         <select id="usb-step" hidden aria-label="Pas de déplacement"><option value="1">1 mm</option><option value="5">5 mm</option><option value="10">10 mm</option><option value="50">50 mm</option></select>
       </div>
       <button class="home-button" data-motion="home">Home auto</button>
-      <p class="compact">Référence les axes X et Y.</p>
     </div>
   </div>
   <p class="motion-message" id="motion-result" role="status">Lance Home auto pour activer les déplacements.</p>
-  <details class="nested">
-      <summary>Réglages machine</summary>
-      <div class="fields">
-        <label>Home X<input id="home-x" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine X en mm par minute"></label>
-        <label>Home Y<input id="home-y" type="number" min="300" max="2400" value="2400" aria-label="Vitesse d’origine Y en mm par minute"></label>
-        <label>Déplacement<input id="jog-feed" type="number" min="1" step="1" value="300" aria-label="Avance de déplacement en mm par minute"></label>
-      </div>
-      <p class="compact">Vitesses en mm/min.</p>
-      <div class="actions"><button id="usb-test">Identifier l’Arduino</button><button data-motion="disconnect">Déconnecter l’USB</button></div>
-      <p id="usb-result" class="connection-result compact" role="status"></p>
-    </details>
-    <div class="actions"><button id="save-settings">Enregistrer les réglages</button></div>
-    <p id="settings-message" class="compact status" role="status">Les réglages enregistrés sont partagés entre tes navigateurs.</p>
-  </section>
-  <section class="panel">
-    <div class="panel-header"><h2>Découpe</h2></div>
-    <div class="file-input"><label for="dry-file">Fichier G-code</label><input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc"></div>
-    <div class="fields">
-      <label>Table X (mm)<input id="table-x" type="number" min="1" max="2500" value="1930"></label>
-      <label>Table Y (mm)<input id="table-y" type="number" min="1" max="1700" value="1575"></label>
-      <label>Matière<select id="material" aria-label="Profil matière"></select></label>
-    </div>
-    <div class="fields">
-      <label>Coupe (mm/min)<input id="job-cut-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
-      <label>À vide (mm/min)<input id="job-travel-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
-    </div>
-    <p class="error" id="dry-error" role="status"></p>
-    <div class="status"><strong id="dry-status">Aucun parcours vérifié</strong><p id="job-recipe"></p></div>
-    <div class="job-actions">
-      <button id="sd-upload" disabled>Envoyer sur la carte SD</button>
-      <button id="dry-start" class="primary" disabled>Lancer la découpe</button>
-    </div>
-    <p class="compact status" id="launch-reason" role="status">Choisis un fichier G-code.</p>
-    <div class="transfer-progress" id="transfer-progress" hidden><progress id="transfer-meter" max="1" value="0" aria-label="Écriture sur la carte SD"></progress><p id="transfer-count" class="compact"></p></div>
+  
     <details class="nested">
-      <summary>Gérer les profils matière</summary>
-      <div class="fields">
-        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
-        <label>Coupe (mm/min)<input id="material-feed" type="number" min="60" max="6000" placeholder="Fichier"></label>
-        <label>À vide (mm/min)<input id="material-travel" type="number" min="60" max="6000" placeholder="Fichier"></label>
-      </div>
-      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
-      <p class="error" id="material-message" role="status"></p>
+      <summary>Repères XY</summary>
+      <label>Nom du repère<input id="point-name" maxlength="48"></label>
+      <button id="point-save">Enregistrer la position actuelle</button>
+      <div id="point-list"></div>
+      <p class="compact" id="point-message" role="status"></p>
     </details>
   </section>
-  
-  
 </aside>
-<div class="storage-grid">
+<div class="storage-grid" data-layout-zone="files">
   <section class="panel" id="library">
     <div class="panel-header"><h2>Bibliothèque du Pi</h2><span id="library-count" class="chip">0 fichier</span></div>
     <input class="search" type="search" id="library-search" placeholder="Rechercher un fichier" aria-label="Rechercher dans la bibliothèque">
@@ -264,13 +329,89 @@ footer{margin-top:16px;color:var(--muted);font-size:.76rem}
   </section>
   <section class="panel" id="sd-card">
     <div class="panel-header"><h2>Carte SD de l’Arduino</h2></div>
-    <div class="actions"><a class="button" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code préparé</a><button id="sd-link">Connecter le suivi SD</button><button id="sd-list">Afficher les fichiers</button></div>
+    <div class="actions"><a class="button" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code préparé</a><button id="sd-list">Afficher les fichiers</button></div>
     <div id="sd-directory" class="status" aria-label="Fichiers à la racine de la carte"></div>
+  </section>
+  <section class="panel" id="marlin-panel">
+    <div class="panel-header"><h2>Réglages machine</h2></div>
+    <details>
+      <summary>Table et déplacements</summary>
+      <div class="fields">
+        <label>Table X (mm)<input id="table-x" type="number" min="1" max="2500" value="1930"></label>
+        <label>Table Y (mm)<input id="table-y" type="number" min="1" max="1700" value="1575"></label>
+      </div>
+      <div class="fields">
+        <label>Home X<input id="home-x" type="number" min="1" step="1" value="2400" aria-label="Vitesse d’origine X en mm par minute"></label>
+        <label>Home Y<input id="home-y" type="number" min="1" step="1" value="2400" aria-label="Vitesse d’origine Y en mm par minute"></label>
+        <label>Déplacement<input id="jog-feed" type="number" min="1" step="1" value="300" aria-label="Avance de déplacement en mm par minute"></label>
+      </div>
+      <p class="compact">Vitesses en mm/min.</p>
+        <div class="actions"><button id="save-settings">Enregistrer les réglages</button></div>
+    <p id="settings-message" class="compact status" role="status"></p>
+</details>
+    <details class="nested">
+      <summary>Réglages Marlin</summary>
+      <div class="actions">
+        <button id="marlin-read">Lire l’Arduino</button>
+        <button id="marlin-apply" disabled>Appliquer</button>
+        <button id="marlin-save" disabled>Enregistrer dans l’EEPROM</button>
+      </div>
+      <div id="marlin-fields"></div>
+      <p id="marlin-message" class="compact" role="status"></p>
+    </details>
+  </section>
+  <section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
+    <details>
+      <summary>Étalonnage des vitesses</summary>
+      <form id="calibration-form">
+        <div class="fields">
+          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
+          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" step="1" value="1000" required></label>
+          <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
+          <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
+          <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
+          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
+          <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
+          <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
+        </div>
+        <button id="calibration-prepare" type="submit">Préparer la figure</button>
+        <p id="calibration-message" class="compact status" role="status"></p>
+      </form>
+    </details>
+  </section>
+  <section class="panel" id="materials-panel" aria-label="Profils matière">
+    <details>
+      <summary>Profils matière</summary>
+      <div class="fields material-fields">
+        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
+        <label>Couleur<input id="material-color" type="color" value="#d3ad73"></label>
+        <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
+        <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
+        <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
+      </div>
+      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
+      <p class="error" id="material-message" role="status"></p>
+    </details>
   </section>
 </div>
 </main>
-<footer>MarlinLaser · liaison USB série</footer>
 </div>
+<dialog id="connection-dialog" class="connection-dialog" aria-labelledby="connection-title">
+  <h2 id="connection-title">Connexion Arduino</h2>
+  <p id="connection-state" role="status">USB à connecter</p>
+  <p class="compact">Port USB détecté automatiquement · 250 000 bauds</p>
+  <label class="connection-option">
+    <input id="connection-auto" type="checkbox">
+    <span>Connecter à l’ouverture de cette page</span>
+  </label>
+  <p class="compact">L’ouverture du port USB peut redémarrer l’Arduino. Active la connexion automatique si la machine est à l’arrêt à l’ouverture de Papafly.</p>
+  <p id="connection-message" class="error" role="status"></p>
+  <div class="actions">
+    <button id="connection-connect" type="button" class="primary">Connecter l’Arduino</button>
+    <button id="connection-disconnect" type="button" hidden>Déconnecter</button>
+    <form method="dialog"><button>Fermer</button></form>
+  </div>
+</dialog>
 <script>
 const $ = id => document.getElementById(id);
 async function request(path, body, headers = {}) {
@@ -282,19 +423,21 @@ async function request(path, body, headers = {}) {
 }
 const canvas = $('map');
 const ctx = canvas.getContext('2d');
+const headCanvas=$('head-overlay'), headCtx=headCanvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
 let plan = [], seen = -1, dryState = {}, actual = null, usbPosition = null, busy = false, verified = false, starting = false, configured = false, sdState = 'offline';
 let dragging = null, pointing = false, pointerTarget = null;
 let moveTrack = null, moveMarker = null, motionFrame = 0, lastFrame = 0;
 let transferTimer = 0, pollingTransfer = false, motionCompletedAt = -1;
 let sdWaiting = false;
+let uploadedName = null;
 let transferring = false, uploadedRevision = null, transferRequest = false, transferKey = '', transferRevision = null;
 let transferGeneration = -1, transferFinished = false, transferSession = null;
-let libraryFiles = [], librarySource = null, settingsRevision = 0, savingSettings = false;
-let sdView = null, sdRead = 0;
+let libraryFiles = [], librarySource = null, calibrationSource = null, settingsRevision = 0, savingSettings = false;
+let sdView = null, sdRead = 0, sdHead = null, sdHeadFrame = 0;
 let savedTable = {x:1930,y:1575}, motionFeedback = "";
 const jogDirections = {up:[0,1],down:[0,-1],left:[-1,0],right:[1,0]};
-const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2'};
+const colors = {cut:'#ffcb83',travel:'#668d86',done:'#a9e3b2',doneTravel:'#80b9ae'};
 const world = ([x,y]) => [view.x + x * view.scale, view.y - y * view.scale];
 const pathCache = new WeakMap();
 function tracePath(path, points){
@@ -302,11 +445,96 @@ function tracePath(path, points){
   path.moveTo(points[0][0],points[0][1]);
   for(let i=1;i<points.length;i++)path.lineTo(points[i][0],points[i][1]);
 }
+const defaultMaterialColor='#d3ad73';
+let materials=[];
+function currentMaterialColor(){
+  return materials.find(entry=>entry.name===$('material').value)?.color??defaultMaterialColor;
+}
+function closedContours(segments){
+  const contours=new Map();
+  let points=[];
+  const near=([x,y],[a,b])=>Math.abs(x-a)<=0.001&&Math.abs(y-b)<=0.001;
+  for(const [index,[powered,path]] of segments.entries()){
+    if(!powered||path.length<2){points=[];continue;}
+    if(!points.length||!near(points.at(-1),path[0]))points=[path[0]];
+    for(let i=1;i<path.length;i++){
+      const point=path[i];
+      if(!near(points.at(-1),point))points.push(point);
+    }
+    if(points.length<4||!near(points[0],points.at(-1)))continue;
+    const ring=points.slice(0,-1);
+    points=[];
+    let area=0,minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(let i=0;i<ring.length;i++){
+      const [x,y]=ring[i], [a,b]=ring[(i+1)%ring.length];
+      area+=x*b-y*a;
+      minX=Math.min(minX,x);minY=Math.min(minY,y);
+      maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+    }
+    if(Math.abs(area)<0.000001)continue;
+    const forward=ring.map(point=>point.join(','));
+    const first=forward.reduce((best,value,i)=>value<forward[best]?i:best,0);
+    const rotated=[...forward.slice(first),...forward.slice(0,first)];
+    const reverse=[rotated[0],...rotated.slice(1).reverse()];
+    const key=[rotated.join(';'),reverse.join(';')].sort()[0];
+    const previous=contours.get(key);
+    if(previous)previous.end=index+1;
+    else contours.set(key,{ring,area:Math.abs(area),minX,minY,maxX,maxY,end:index+1});
+  }
+  return [...contours.values()];
+}
+function withinContour([x,y],ring){
+  let inside=false;
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+    const [a,b]=ring[i], [c,d]=ring[j];
+    if((b>y)!==(d>y)&&x<(c-a)*(y-b)/(d-b)+a)inside=!inside;
+  }
+  return inside;
+}
+function pieceGroups(contours){
+  const sorted=[...contours].sort((a,b)=>a.area-b.area);
+  const groups=[];
+  for(const [index,inner] of sorted.entries()){
+    for(let i=index+1;i<sorted.length;i++){
+      const outer=sorted[i];
+      if(outer.area===inner.area||inner.minX<outer.minX||inner.minY<outer.minY||
+         inner.maxX>outer.maxX||inner.maxY>outer.maxY||!inner.ring.every(point=>withinContour(point,outer.ring)))continue;
+      inner.parent=outer;
+      break;
+    }
+  }
+  for(const contour of sorted.reverse()){
+    contour.depth=contour.parent?contour.parent.depth+1:0;
+    if(contour.depth%2===0){
+      contour.group={rings:[contour.ring],end:contour.end};
+      groups.push(contour.group);
+    }else{
+      const group=contour.parent.group;
+      group.end=Math.max(group.end,contour.end);
+      group.rings.push(contour.ring);
+    }
+  }
+  return groups;
+}
+function preparePiecePaths(segments){
+  const contours=closedContours(segments), mask=new Path2D();
+  for(const {ring} of contours){
+    tracePath(mask,ring);
+    mask.closePath();
+  }
+  const pieces=pieceGroups(contours).map(({rings,end})=>{
+    const path=new Path2D();
+    for(const ring of rings){tracePath(path,ring);path.closePath();}
+    return {path,end};
+  });
+  return {mask,pieces};
+}
 function cachedPaths(segments, count){
   let cache=pathCache.get(segments);
   if(!cache){
     cache={cut:new Path2D(),travel:new Path2D(),doneCut:new Path2D(),doneTravel:new Path2D(),count:0};
     for(const [powered,points] of segments)tracePath(powered?cache.cut:cache.travel,points);
+    cache.regions=preparePiecePaths(segments);
     pathCache.set(segments,cache);
   }
   if(count<cache.count){cache.doneCut=new Path2D();cache.doneTravel=new Path2D();cache.count=0;}
@@ -351,12 +579,37 @@ function draw() {
   const paths=cachedPaths(segments,completed);
   ctx.save();
   ctx.transform(view.scale,0,0,-view.scale,view.x,view.y);
+  const regions=paths.regions;
+  const calibration=dryState.calibration&&(!sdView||sdView.revision===dryState.revision);
+  const showPieces=!calibration&&$('show-pieces').checked&&regions.pieces.length>0;
+  let piecesRead=0;
+  if(showPieces){
+    const color=currentMaterialColor();
+    $('material-swatch').style.backgroundColor=color;
+    ctx.fillStyle=color;
+    ctx.globalAlpha=.38;
+    ctx.fill(regions.mask,'evenodd');
+    // Keep holes transparent even after a piece's contours have been read.
+    ctx.save();
+    ctx.clip(regions.mask,'evenodd');
+    ctx.fillStyle='#101918';
+    ctx.globalAlpha=.72;
+    for(const piece of regions.pieces){
+      if(piece.end<=completed){ctx.fill(piece.path,'evenodd');piecesRead++;}
+    }
+    ctx.restore();
+    ctx.globalAlpha=1;
+  }
+  const summary=showPieces?(sdView
+    ?(regions.pieces.length-piecesRead)+' à lire sur la SD · '+piecesRead+' entièrement lues'
+    :regions.pieces.length+(regions.pieces.length===1?' pièce fermée':' pièces fermées')):'';
+  if($('piece-status').textContent!==summary)$('piece-status').textContent=summary;
   if(travel){ctx.strokeStyle=colors.travel;ctx.lineWidth=1/view.scale;ctx.stroke(paths.travel);}
   if(cut){ctx.strokeStyle=colors.cut;ctx.lineWidth=1.75/view.scale;ctx.stroke(paths.cut);}
   if(completed){
-    ctx.strokeStyle=colors.done;ctx.lineWidth=1.75/view.scale;
-    if(travel)ctx.stroke(paths.doneTravel);
-    if(cut)ctx.stroke(paths.doneCut);
+    ctx.lineWidth=1.75/view.scale;
+    if(travel){ctx.strokeStyle=colors.doneTravel;ctx.stroke(paths.doneTravel);}
+    if(cut){ctx.strokeStyle=colors.done;ctx.stroke(paths.doneCut);}
   }
   ctx.restore();
   if(pointerTarget){
@@ -365,20 +618,36 @@ function draw() {
     ctx.beginPath();ctx.rect(x-4,y-4,8,8);ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.moveTo(x,y-9);ctx.lineTo(x,y+9);ctx.stroke();
   }
   if(moveTrack){
-    const [x0,y0]=world(moveTrack.from), [x1,y1]=world(moveTrack.to);
+    const [x1,y1]=world(moveTrack.to);
     ctx.strokeStyle='#9acbd3';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
-    ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.setLineDash([]);
-    ctx.strokeRect(x1-4,y1-4,8,8);
+    if(moveTrack.from){
+      ctx.beginPath();ctx.moveTo(...world(moveTrack.from));
+      for(const leg of moveTrack.legs)ctx.lineTo(...world(leg.to));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);ctx.strokeRect(x1-4,y1-4,8,8);
   }
-  if(moveMarker||actual){
-    const [x,y]=world(moveMarker||actual);
-    ctx.strokeStyle=moveMarker?'#9acbd3':'#d5fff1';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.moveTo(x,y-11);ctx.lineTo(x,y+11);ctx.stroke();
+  drawHead();
+}
+function drawHead(){
+  if(!view.width)return;
+  headCtx.clearRect(0,0,view.width,view.height);
+  const visibleHead=moveMarker||(!moveTrack&&actual);
+  if(visibleHead){
+    const [x,y]=world(visibleHead);
+    headCtx.strokeStyle=moveMarker?'#9acbd3':'#d5fff1';headCtx.lineWidth=1.5;
+    headCtx.beginPath();headCtx.arc(x,y,6,0,Math.PI*2);
+    headCtx.moveTo(x-11,y);headCtx.lineTo(x+11,y);headCtx.moveTo(x,y-11);headCtx.lineTo(x,y+11);headCtx.stroke();
   }
 }
 function resize() {
   const rect = canvas.getBoundingClientRect(), ratio=Math.min(2,window.devicePixelRatio || 1);
   view.width=rect.width;view.height=rect.height;
-  canvas.width=Math.round(rect.width*ratio);canvas.height=Math.round(rect.height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);fit();
+  headCanvas.width=canvas.width=Math.round(rect.width*ratio);
+  headCanvas.height=canvas.height=Math.round(rect.height*ratio);
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  headCtx.setTransform(ratio,0,0,ratio,0,0);
+  fit();
 }
 function zoom(factor,x=view.width/2,y=view.height/2){
   const next=Math.min(200,Math.max(.035,view.scale*factor)), relative=next/view.scale;
@@ -386,7 +655,7 @@ function zoom(factor,x=view.width/2,y=view.height/2){
 }
 new ResizeObserver(resize).observe(canvas);
 $('fit').onclick=()=>fit();$('fit-table').onclick=()=>fit(sdView?.limits||tableSize()||dryState.limits||[1930,1575]);$('zoom-in').onclick=()=>zoom(1.25);$('zoom-out').onclick=()=>zoom(.8);
-$('show-cut').onchange=draw;$('show-travel').onchange=draw;
+$('show-cut').onchange=draw;$('show-travel').onchange=draw;$('show-pieces').onchange=draw;
 canvas.addEventListener('wheel',e=>{e.preventDefault();const p=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.12:.89,e.clientX-p.left,e.clientY-p.top)},{passive:false});
 function safePoint(position){
   return position&&position[0]>=0&&position[0]<=savedTable.x&&position[1]>=0&&position[1]<=savedTable.y;
@@ -451,43 +720,70 @@ function moveFraction(track, elapsed){
 }
 function renderMove(now){
   motionFrame=0;
-  if(!moveTrack)return;
-  const fraction=moveFraction(moveTrack,moveTrack.elapsed+(now-moveTrack.sampled)/1000);
-  if(now-lastFrame>=30||fraction>=1){
+  if(!moveTrack||!moveTrack.from)return;
+  const elapsed=moveTrack.elapsed+(now-moveTrack.sampled)/1000;
+  const finished=elapsed>=moveTrack.duration;
+  if(now-lastFrame>=30||finished){
     lastFrame=now;
-    moveMarker=moveTrack.from.map((value,axis)=>value+(moveTrack.to[axis]-value)*fraction);
+    let remaining=elapsed;
+    moveMarker=moveTrack.to;
+    for(const leg of moveTrack.legs){
+      if(remaining<=leg.duration){
+        const fraction=moveFraction(leg,remaining);
+        moveMarker=leg.from.map((value,axis)=>value+(leg.to[axis]-value)*fraction);
+        break;
+      }
+      remaining-=leg.duration;
+    }
     $('x-label').textContent='X estimé';$('y-label').textContent='Y estimé';
     $('actual-x').textContent=moveMarker[0].toFixed(2)+' mm';
     $('actual-y').textContent=moveMarker[1].toFixed(2)+' mm';
     draw();
   }
-  if(fraction<1)motionFrame=requestAnimationFrame(renderMove);
+  if(!finished)motionFrame=requestAnimationFrame(renderMove);
 }
 function showMove(data){
-  if(data&&data.duration>0){
-    moveTrack={...data,sampled:performance.now()};
-    if(!motionFrame)motionFrame=requestAnimationFrame(renderMove);
+  if(data){
+    const now=performance.now();
+    const before=moveTrack;
+    const same=before&&data.kind===before.kind&&String(data.from)===String(before.from)&&String(data.to)===String(before.to);
+    moveTrack={...data,elapsed:same?Math.max(data.elapsed,before.elapsed+(now-before.sampled)/1000):data.elapsed,sampled:now};
+    if(data.from){
+      if(!moveMarker)moveMarker=data.from;
+      if(!motionFrame)motionFrame=requestAnimationFrame(renderMove);
+    }else{
+      moveMarker=null;
+      $('x-label').textContent='X non référencé';$('y-label').textContent='Y non référencé';
+      $('actual-x').textContent='—';$('actual-y').textContent='—';draw();
+    }
   }else if(moveTrack){
     moveTrack=null;moveMarker=null;
     if(motionFrame)cancelAnimationFrame(motionFrame);
     motionFrame=0;setActual(actual);draw();
   }
 }
-function setActual(xy, planned=false) {
+function setActual(xy, planned=false, estimated=false) {
   actual=xy;
-  $('x-label').textContent=planned?'X planifié par Marlin':'X rapporté par Marlin';
-  $('y-label').textContent=planned?'Y planifié par Marlin':'Y rapporté par Marlin';
+  const label=estimated?' estimé depuis la SD':planned?' planifié par Marlin':' rapporté par Marlin';
+  $('x-label').textContent='X'+label;
+  $('y-label').textContent='Y'+label;
   $('actual-x').textContent=xy?Number(xy[0]).toFixed(2)+' mm':'—';
   $('actual-y').textContent=xy?Number(xy[1]).toFixed(2)+' mm':'—';
 }
+let usbConnected=false, connecting=false, webOffline=false;
 function setConnection(connected){
-  $('link-state').dataset.live=String(connected);
-  $('link-state').textContent=connected?'Marlin connecté':'USB à connecter';
+  usbConnected=connected;
+  const status=$('link-state');
+  status.dataset.live=String(connected);
+  status.classList.remove('connection-lost');
+  const label=connected?'Marlin connecté':'USB à connecter';
+  if($('connection-state').textContent!==label)$('connection-state').textContent=label;
+  if(status.textContent!==label)status.textContent=label;
 }
 function activeDry(){return starting || transferring}
-function sdBusy(){return sdWaiting||['reading','unknown'].includes(sdState)}
+function sdBusy(){return sdWaiting||['starting','reading','unknown'].includes(sdState)}
 function updateMotion(){
-  const blocked=busy||Boolean(moveTrack)||activeDry()||sdBusy();
+  const blocked=webOffline||busy||Boolean(moveTrack)||activeDry()||sdBusy();
   $('point-mode').disabled=blocked||!usbPosition;
   if($('point-mode').disabled&&pointing)pointMode(false);
   const step=Number($('usb-step').value);
@@ -495,7 +791,7 @@ function updateMotion(){
     const delta=jogDirections[button.dataset.motion];
     const destination=delta&&usbPosition?usbPosition.map((mm,axis)=>mm+delta[axis]*step):null;
     const within=destination&&destination[0]>=0&&destination[0]<=savedTable.x&&destination[1]>=0&&destination[1]<=savedTable.y;
-    button.disabled=blocked||(delta&&!within);
+    button.disabled=blocked||!usbConnected||(delta&&!within);
   }
   for(const button of document.querySelectorAll('[data-jog-step]')){
     button.disabled=blocked;
@@ -504,10 +800,15 @@ function updateMotion(){
   $('motion-bounds').textContent='Table X '+savedTable.x+' · Y '+savedTable.y+' mm';
   $('motion-ready').textContent=sdBusy()?'Découpe SD':busy?'En mouvement':usbPosition?'Axes référencés':'À référencer';
   $('motion-ready').dataset.live=String(Boolean(usbPosition)&&!blocked);
-  const position=usbPosition?'Position · X '+usbPosition[0]+' mm · Y '+usbPosition[1]+' mm':'Lance Home auto pour activer les déplacements.';
-  $('motion-result').textContent=busy?moveTrack?'Déplacement · position estimée.':'Commande en cours…':motionFeedback||position;
-  $('usb-test').disabled=activeDry()||sdBusy();
-  $('sd-list').disabled=activeDry()||sdBusy();
+  const position=usbPosition?'Position · X '+usbPosition[0]+' mm · Y '+usbPosition[1]+' mm':usbConnected?'Lance Home auto pour activer les déplacements.':'Connecte l’Arduino pour commencer.';
+  const activity=moveTrack?.kind==='home'?(moveTrack.from?'Home auto · position estimée.':'Home auto · origine en cours de recherche.'):
+    moveTrack?'Déplacement · position estimée.':busy?'Commande en cours…':'';
+  $('motion-result').textContent=(connecting?'Connexion USB en cours…':activity)||motionFeedback||position;
+  $('connection-connect').hidden=usbConnected;
+  $('connection-disconnect').hidden=!usbConnected;
+  $('connection-connect').disabled=blocked||connecting;
+  $('connection-disconnect').disabled=blocked||connecting;
+  $('sd-list').disabled=blocked||!usbConnected;
   updateLaunch();
 }
 async function showDry(state, forceFit=false) {
@@ -523,7 +824,14 @@ async function showDry(state, forceFit=false) {
   $('dry-status').textContent=state.filename?(state.can_download?'Validé · ':'Incompatible pour la découpe · ')+state.filename:'Aucun parcours vérifié';
   const nominal=Number.isFinite(state.nominal_seconds)?' · '+durationText(state.nominal_seconds)+' hors accélérations':'';
   const speedLabel=value=>value?value+' mm/min':'fichier';
-  $('job-recipe').textContent=state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
+  const powerText=value=>Math.round(value*1000/255)/10+' % (S'+value+')';
+  $('laser-power-summary').textContent=state.filename
+    ?'Maximum du fichier '+powerText(state.source_power)+' · Préparé '+powerText(state.effective_power)
+    :'';
+  const figure=state.calibration;
+  $('job-recipe').textContent=figure
+    ?figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min'
+    :state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
 }
@@ -537,13 +845,14 @@ function atOrigin(){
   return usbPosition?.[0]===0 && usbPosition?.[1]===0;
 }
 function updateLaunch(){
-  const ready=verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
+  const ready=!webOffline&&!pendingVerification&&!connecting&&verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
   $('sd-upload').disabled=!ready;
   const uploaded=uploadedRevision===dryState.revision;
   const fitsMachine=!dryState.peak||(dryState.peak[0]<=savedTable.x&&dryState.peak[1]<=savedTable.y);
-  $('dry-start').disabled=!ready||!atOrigin()||!uploaded||!fitsMachine;
+  $('dry-start').disabled=!ready||!usbConnected||!atOrigin()||!uploaded||!fitsMachine;
   let reason='';
-  if(transferring)reason='Transfert vers la carte SD en cours.';
+  if(webOffline)reason='Connexion au Pi interrompue.';
+  else if(transferring)reason='Transfert vers la carte SD en cours.';
   else if(starting)reason='Demande de départ en cours.';
   else if(sdBusy())reason='Marlin signale un fichier SD ouvert ou un état SD inconnu.';
   else if(busy)reason='Commande de déplacement en cours.';
@@ -552,12 +861,15 @@ function updateLaunch(){
   else if(!dryState.can_download)reason='Ce fichier ne peut pas être utilisé pour la découpe.';
   else if(!uploaded)reason='Envoie le fichier vers la carte SD.';
   else if(dryState.peak&&(dryState.peak[0]>savedTable.x||dryState.peak[1]>savedTable.y))reason='Le parcours dépasse les dimensions enregistrées de la table.';
+  else if(!usbConnected)reason='Connecte l’Arduino dans Positionnement.';
   else if(!atOrigin())reason='Lance Home auto pour autoriser le départ.';
   else reason='Fichier sur la carte SD. Home auto confirmé.';
   $('launch-reason').textContent=reason;
-  for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed'])$(id).disabled=activeDry()||sdBusy();
+  for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed','job-power-cap','dxf-power'])$(id).disabled=activeDry()||sdBusy();
+  $('calibration-prepare').disabled=activeDry()||sdBusy();
+  $('job-cut-feed').disabled=Boolean(calibrationSource)||activeDry()||sdBusy();
   $('sd-download').hidden=!verified||!dryState.can_download;
-  if(verified&&dryState.sd_name)$('sd-download').textContent='Télécharger '+dryState.sd_name;
+  if(verified&&dryState.download_name)$('sd-download').textContent='Télécharger '+dryState.download_name;
 }
 let pendingVerification = false, changeNumber = 0;
 async function verifySelected(){
@@ -569,34 +881,57 @@ async function verifySelected(){
   try {
     do {
       handled=changeNumber;
-      const file=$('dry-file').files[0], saved=librarySource;
-      if(!file&&!saved)break;
+      const file=$('dry-file').files[0], saved=librarySource, figure=calibrationSource;
+      if(!file&&!saved&&!figure)break;
       $('dry-error').textContent='';
+      $('calibration-message').textContent=figure?'Vérification de la figure…':'';
       $('dry-status').textContent='Vérification en cours…';
       const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
       if(file)headers['X-Filename']=encodeURIComponent(file.name);
-      if($('job-cut-feed').value)headers['X-Cut-Speed']=$('job-cut-feed').value;
+      if(file?.name.toLowerCase().endsWith('.dxf')&&$('dxf-power').value)headers['X-DXF-Power']=$('dxf-power').value;
+      if(!figure&&$('job-cut-feed').value)headers['X-Cut-Speed']=$('job-cut-feed').value;
       if($('job-travel-feed').value)headers['X-Travel-Speed']=$('job-travel-feed').value;
+      if($('job-power-cap').value)headers['X-Power-Cap']=$('job-power-cap').value;
       try {
-        const state=await request(saved?'/api/library-open':'/api/dry-file',saved||file,headers);
+        const state=await request(figure?'/api/calibration':saved?'/api/library-open':'/api/dry-file',
+          figure?JSON.stringify(figure):saved||file,headers);
         if(handled===changeNumber){
-          verified=true;sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
-          librarySource=state.source_id;$('dry-file').value='';await showDry(state);loadLibrary();
+          verified=true;stopSDHead();sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
+          librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;await showDry(state);
+          if(figure)$('calibration-message').textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
+          else loadLibrary();
         }
       } catch(error) {
-        if(handled===changeNumber){plan=[];seen=-1;$('empty').hidden=false;draw();$('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';}
+        if(handled===changeNumber){
+          plan=[];seen=-1;stopSDHead();sdView=null;sdRead=0;
+          await showDry({revision:-1},true);
+          $('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';
+          if(figure)$('calibration-message').textContent=error.message;
+        }
       }
     } while(handled!==changeNumber);
   } finally {pendingVerification=false;updateLaunch();}
 }
-$('dry-file').addEventListener('change',()=>{librarySource=null;verifySelected();});
-for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed']){
-  $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource)fit();verifySelected();});
+$('dry-file').addEventListener('change',()=>{
+  librarySource=null;calibrationSource=null;
+  $('dxf-options').hidden=!$('dry-file').files[0]?.name.toLowerCase().endsWith('.dxf');
+  $('dxf-power').value='';
+  verifySelected();
+});
+$('calibration-form').onsubmit=event=>{
+  event.preventDefault();
+  if(activeDry()||sdBusy())return;
+  calibrationSource=Object.fromEntries([...new FormData(event.currentTarget)].map(([key,value])=>[key,key==='axis'?value:Number(value)]));
+  librarySource=null;
+  $('dry-file').value='';$('dxf-options').hidden=true;
+  verifySelected();
+};
+for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed','job-power-cap','dxf-power']){
+  $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource&&!calibrationSource)fit();verifySelected();});
 }
-let materials=[];
 let editing=null;
 function refreshMaterials(selected=''){
-  $('material').replaceChildren(new Option('Vitesse du fichier',''));
+  $('material').replaceChildren(new Option('Sans profil matière',''));
   for(const entry of materials)$('material').add(new Option(entry.name,entry.name));
   $('material').value=selected;
 }
@@ -604,20 +939,30 @@ function editMaterial(name){
   const entry=materials.find(p=>p.name===name);
   editing=entry?entry.name:null;
   $('material-name').value=entry?.name||'';
+  $('material-color').value=entry?.color??defaultMaterialColor;
+  $('material-power-cap').value=entry?.power_cap??'';
   $('material-feed').value=entry?.feed??'';
   $('material-travel').value=entry?.travel??'';
   $('material-delete').disabled=!entry;
 }
 function applyProfile(name){
   const entry=materials.find(p=>p.name===name);
-  $('job-cut-feed').value=entry?.feed??'';
-  $('job-travel-feed').value=entry?.travel??'';
+  const cut=String(entry?.feed??''), travel=String(entry?.travel??'');
+  const power=String(entry?.power_cap??'');
+  const changed=$('job-cut-feed').value!==cut||$('job-travel-feed').value!==travel||$('job-power-cap').value!==power;
+  $('job-cut-feed').value=cut;
+  $('job-travel-feed').value=travel;
+  $('job-power-cap').value=power;
+  $('material-swatch').style.backgroundColor=currentMaterialColor();
+  draw();
+  return changed;
 }
+let savedPoints=[];
 function currentSettings(){
   const number=id=>Number($(id).value);
   return {revision:settingsRevision,table:{x:number('table-x'),y:number('table-y')},
     motion:{homeX:number('home-x'),homeY:number('home-y'),feed:number('jog-feed'),step:number('usb-step')},
-    materials,material:$('material').value};
+    materials,material:$('material').value,points:savedPoints};
 }
 function applySettings(data){
   settingsRevision=data.revision;
@@ -625,13 +970,14 @@ function applySettings(data){
   $('table-x').value=data.table.x;$('table-y').value=data.table.y;
   $('home-x').value=data.motion.homeX;$('home-y').value=data.motion.homeY;
   $('jog-feed').value=data.motion.feed;$('usb-step').value=data.motion.step;
+  savedPoints=data.points??[];renderPoints();
   materials=data.materials;refreshMaterials(data.material);editMaterial(data.material);applyProfile(data.material);
 }
 async function loadSettings(){
   const data=await request('/api/settings');
   if(data.revision===0){
     // One-time migration from the same browser used by the earlier console.
-    const fields=[['table-x','table','x',1,2500],['table-y','table','y',1,1700],['home-x','motion','homeX',300,2400],['home-y','motion','homeY',300,2400],['jog-feed','motion','feed',1,Number.MAX_SAFE_INTEGER],['usb-step','motion','step',1,50]];
+    const fields=[['table-x','table','x',1,2500],['table-y','table','y',1,1700],['home-x','motion','homeX',1,Number.MAX_SAFE_INTEGER],['home-y','motion','homeY',1,Number.MAX_SAFE_INTEGER],['jog-feed','motion','feed',1,Number.MAX_SAFE_INTEGER],['usb-step','motion','step',1,50]];
     let migrate=false;
     try{
       for(const [id,group,key,low,high] of fields){
@@ -645,7 +991,7 @@ async function loadSettings(){
         const names=new Set();
         data.materials=old.filter(item=>{
           if(typeof item?.name!=='string'||!item.name.trim()||item.name.length>48||names.has(item.name.trim())||
-             !Number.isInteger(item.feed)||item.feed<60||item.feed>6000)return false;
+             !Number.isSafeInteger(item.feed)||item.feed<1)return false;
           names.add(item.name.trim());return true;
         });
         migrate=migrate||data.materials.length>0;
@@ -669,10 +1015,89 @@ async function saveSettings(messageId='settings-message'){
   }catch(error){message.textContent=error.message;return false;}
   finally{savingSettings=false;$('save-settings').disabled=false;}
 }
+function renderPoints(){
+  const list=$('point-list');
+  list.replaceChildren();
+  for(const point of savedPoints){
+    const row=document.createElement('div'), move=document.createElement('button'), remove=document.createElement('button');
+    row.className='actions';
+    move.textContent=point.name+' · '+point.x+' / '+point.y+' mm';
+    move.onclick=()=>sendMotion('point',{x:point.x,y:point.y});
+    remove.textContent='Supprimer';
+    remove.onclick=()=>changePoints(savedPoints.filter(entry=>entry!==point));
+    row.append(move,remove);
+    list.append(row);
+  }
+}
+async function changePoints(next){
+  if(savingSettings)return;
+  const previous=savedPoints;
+  savedPoints=next;
+  if(!await saveSettings('point-message'))savedPoints=previous;
+  renderPoints();
+}
+$('point-save').onclick=()=>{
+  const name=$('point-name').value.trim();
+  if(!name||!usbPosition||busy||moveTrack||sdBusy()){
+    $('point-message').textContent='Saisis un nom et attends une position confirmée à l’arrêt.';
+    return;
+  }
+  const [x,y]=usbPosition;
+  changePoints([...savedPoints.filter(point=>point.name!==name),{name,x,y}]);
+};
+let marlinFields=[];
+async function marlinSettings(action){
+  const read=action==='read', save=action==='save';
+  if(save&&!confirm('Enregistrer les réglages actuels de l’Arduino dans son EEPROM ?'))return;
+  const updates={};
+  if(!read)for(const {command,axis,input,value} of marlinFields){
+    if(input.value!==value)(updates[command]??={})[axis]=input.value;
+  }
+  for(const id of ['marlin-read','marlin-apply','marlin-save'])$(id).disabled=true;
+  try{
+    const data=await request('/api/marlin-settings',read?'read':JSON.stringify({updates,save}));
+    $('marlin-fields').replaceChildren();marlinFields=[];
+    for(const [command,{label,values}] of Object.entries(data)){
+      const title=document.createElement('p'), row=document.createElement('div');
+      title.textContent=label;row.className='fields';
+      for(const [axis,value] of Object.entries(values)){
+        const field=document.createElement('label'),input=document.createElement('input');
+        field.textContent=axis;input.type='number';input.step='any';input.value=value;
+        field.append(input);row.append(field);marlinFields.push({command,axis,input,value});
+      }
+      $('marlin-fields').append(title,row);
+    }
+    const home=data.M210?.values;
+    if(home&&['X','Y'].every(axis=>Number.isSafeInteger(Number(home[axis]))&&Number(home[axis])>0)){
+      $('home-x').value=Number(home.X);$('home-y').value=Number(home.Y);
+      if(!read&&updates.M210)await saveSettings();
+    }
+    if(!read&&Object.keys(updates).length){usbPosition=null;updateMotion();}
+    $('marlin-message').textContent=marlinFields.length?'Valeurs relues sur l’Arduino.':'Marlin n’a renvoyé aucun réglage compatible.';
+  }catch(error){$('marlin-message').textContent=error.message;}
+  finally{
+    $('marlin-read').disabled=false;
+    for(const id of ['marlin-apply','marlin-save'])$(id).disabled=!marlinFields.length;
+  }
+}
+for(const action of ['read','apply','save'])$('marlin-'+action).onclick=()=>marlinSettings(action);
+$('laser-off').onclick=async()=>{
+  try{await request('/api/laser-off','off');$('laser-message').textContent='Coupure du faisceau confirmée par Marlin.';}
+  catch(error){$('laser-message').textContent=error.message;}
+};
+$('sd-stop').onclick=async()=>{
+  if(!confirm('Arrêter la découpe ? Marlin peut ensuite relancer un Home auto.'))return;
+  try{
+    await request('/api/sd-stop','confirm-stop');
+    $('sd-stop').disabled=true;
+    $('laser-message').textContent='Arrêt demandé. En attente de Marlin.';
+  }catch(error){$('laser-message').textContent=error.message;}
+};
 refreshMaterials();editMaterial('');
 $('save-settings').onclick=()=>saveSettings();
 $('material').addEventListener('change',()=>{
-  const selected=$('material').value;editMaterial(selected);applyProfile(selected);verifySelected();
+  const selected=$('material').value;editMaterial(selected);
+  if(applyProfile(selected))verifySelected();
 });
 $('material-new').onclick=()=>{editMaterial('');$('material-name').focus();};
 $('material-save').onclick=async()=>{
@@ -680,21 +1105,26 @@ $('material-save').onclick=async()=>{
   const name=$('material-name').value.trim();
   const cutInput=$('material-feed').value, travelInput=$('material-travel').value;
   const feed=cutInput?Number(cutInput):null, travel=travelInput?Number(travelInput):null;
-  const isFeed=value=>value===null||(Number.isInteger(value)&&value>=60&&value<=6000);
-  if(!name||(feed===null&&travel===null)||!isFeed(feed)||!isFeed(travel)){
-    $('material-message').textContent='Donne un nom et au moins une avance entre 60 et 6000 mm/min.';return;
+  const powerInput=$('material-power-cap').value;
+  const power_cap=powerInput?Number(powerInput):null;
+  if(power_cap!==null&&(!Number.isInteger(power_cap)||power_cap<1||power_cap>100)){
+    $('material-message').textContent='Saisis un plafond entier de 1 à 100 %.';return;
+  }
+  const isFeed=value=>value===null||(Number.isSafeInteger(value)&&value>0);
+  if(!name||!isFeed(feed)||!isFeed(travel)){
+    $('material-message').textContent='Saisis un nom et, si nécessaire, des avances entières positives.';return;
   }
   if(materials.some(p=>p.name===name&&p.name!==editing)){$('material-message').textContent='Ce nom de profil existe déjà.';return;}
   const previous=materials, selected=$('material').value;
-  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel}];refreshMaterials(name);editMaterial(name);
-  if(await saveSettings('material-message')){applyProfile(name);verifySelected();}
+  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel,power_cap,color:$('material-color').value}];refreshMaterials(name);editMaterial(name);
+  if(await saveSettings('material-message')){if(applyProfile(name))verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
 $('material-delete').onclick=async()=>{
   if(savingSettings||!editing||!confirm('Supprimer ce profil matière ?'))return;
   const previous=materials, selected=$('material').value;
   materials=materials.filter(p=>p.name!==editing);refreshMaterials();editMaterial('');
-  if(await saveSettings('material-message')){applyProfile('');verifySelected();}
+  if(await saveSettings('material-message')){if(applyProfile(''))verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
 $('sd-upload').onclick=async()=>{
@@ -719,6 +1149,13 @@ function showTransfer(data){
     $('dry-status').textContent='Papafly a redémarré. Prépare le fichier depuis la bibliothèque.';
   }
   transferSession=data.session;
+  if(!connecting&&!busy&&!$('link-state').classList.contains('connection-lost')&&typeof data.connected==='boolean'){
+    setConnection(data.connected);
+    if(!data.connected||(!starting&&!sdBusy()&&!data.position)){
+      usbPosition=null;
+      if(!sdBusy()&&actual){setActual(null);draw();}
+    }
+  }
   if(data.motion)showMove(data.motion);
   else if(!busy)showMove(null);
   const generation=data.generation;
@@ -730,7 +1167,7 @@ function showTransfer(data){
   if(!busy&&!starting&&!sdBusy()&&Array.isArray(data.position)){
     usbPosition=data.position;
     if(actual?.[0]!==usbPosition[0]||actual?.[1]!==usbPosition[1]){
-      setActual(usbPosition);setConnection(true);draw();
+      setActual(usbPosition);draw();
     }
   }
   transferring=data.state==='writing';
@@ -743,13 +1180,14 @@ function showTransfer(data){
   const key=generation+':'+data.state;
   if(key!==transferKey){
     transferKey=key;
+    if(data.state!=='done')uploadedName=uploadedRevision=transferRevision=null;
     if(data.state==='done'){
       transferRevision=data.revision;
+      uploadedName=data.name;
       if(dryState.revision===data.revision){
         uploadedRevision=data.revision;
-        $('dry-status').textContent='Carte SD vérifiée · '+data.name;
+        $('dry-status').textContent='Carte SD vérifiée · '+dryState.download_name+' ('+data.name+')';
       }
-      setConnection(true);
     }else if(data.state==='error'){
       usbPosition=null;
       $('dry-error').textContent=data.error;
@@ -761,56 +1199,146 @@ function showTransfer(data){
 $('dry-start').onclick=async()=>{
   if(activeDry()||!verified||!dryState.can_download||!atOrigin()||uploadedRevision!==dryState.revision||
      !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la machine est prête à découper.'))return;
-  starting=true;updateMotion();updateLaunch();
+  starting=true;usbPosition=null;stopSDHead();sdView=null;sdRead=0;setActual(null);draw();
+  updateMotion();
   try{
     const data=await request('/api/sd-start',JSON.stringify({revision:dryState.revision,confirm:true}));
-    usbPosition=null;sdView=null;sdRead=0;setActual(null);draw();
     $('dry-error').textContent='';
     $('dry-status').textContent='Départ confirmé par Marlin · '+data.name;
-    await pollSD();
   } catch(error){$('dry-error').textContent=error.message;}
-  finally{starting=false;updateMotion();updateLaunch();}
+  finally{starting=false;updateMotion();}
 };
 document.querySelectorAll('[data-jog-step]').forEach(button=>{
   button.onclick=()=>{$('usb-step').value=button.dataset.jogStep;updateMotion();};
 });
 async function sendMotion(action, extra={}){
-  if(busy||moveTrack||activeDry()||sdBusy())return;
+  if(webOffline||!usbConnected||busy||moveTrack||activeDry()||sdBusy())return;
   const confirmed=action==='home'&&confirm('Home auto va déplacer X et Y jusqu’aux butées. Le laser est-il hors tension et le trajet dégagé ?');
   if(action==='home'&&!confirmed)return;
   motionFeedback='';busy=true;updateMotion();
   clearTimeout(transferTimer);refreshTransfer();
   try{
     const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value),...extra}));
-    usbPosition=data.xy;setActual(data.xy);setConnection(Boolean(data.xy));draw();
-    motionFeedback=data.xy?'':'USB déconnecté.';
-  }catch(error){usbPosition=null;motionFeedback=error.message;}
+    usbPosition=data.xy;setActual(data.xy);setConnection(data.connected);draw();
+    motionFeedback='';
+  }catch(error){
+    if(action==='disconnect')$('connection-message').textContent=error.message;
+    else{usbPosition=null;motionFeedback=error.message;}
+  }
   finally{busy=false;motionCompletedAt=performance.now();showMove(null);updateMotion();}
 }
 document.querySelectorAll('[data-motion]').forEach(button=>{
   button.onclick=()=>sendMotion(button.dataset.motion);
 });
-$('usb-test').onclick=async()=>{
-  if(!confirm('Machine à l’arrêt et laser hors tension ? Le diagnostic peut redémarrer l’Arduino.'))return;
-  $('usb-result').textContent='Identification en cours…';
-  $('usb-test').disabled=true;
-  try{const data=await request('/api/usb','confirm-idle');$('usb-result').textContent=data.port+' · '+data.firmware;}
-  catch(error){$('usb-result').textContent=error.message;}
-  finally{updateMotion();}
+const autoConnectionKey='papafly:auto-connect';
+try{$('connection-auto').checked=localStorage.getItem(autoConnectionKey)==='true';}
+catch(error){$('connection-auto').disabled=true;}
+$('connection-auto').onchange=()=>{
+  try{localStorage.setItem(autoConnectionKey,String($('connection-auto').checked));}
+  catch(error){
+    $('connection-auto').checked=false;
+    $('connection-message').textContent='Ce navigateur ne permet pas de mémoriser la connexion automatique.';
+  }
 };
-$('sd-link').onclick=async()=>{
-  if(!confirm('Confirme que la machine est à l’arrêt. L’ouverture USB peut redémarrer Marlin.'))return;
-  $('sd-link').disabled=true;
-  try{await request('/api/sd-link','confirm-idle');await pollSD();}
-  catch(error){$('sd-info').textContent=error.message;$('sd-link').disabled=false;}
+$('connection-open').onclick=()=>$('connection-dialog').showModal();
+async function connectArduino(){
+  if(webOffline||usbConnected||connecting||busy||moveTrack||activeDry()||sdBusy())return;
+  connecting=true;motionFeedback='';
+  $('connection-message').textContent='';
+  $('connection-state').textContent='Connexion en cours…';
+  updateMotion();
+  try{
+    await request('/api/usb-connect','confirm-idle');
+    setConnection(true);
+  }catch(error){
+    setConnection(false);
+    $('connection-message').textContent=error.message;
+    motionFeedback=error.message;
+  }finally{
+    connecting=false;
+    motionCompletedAt=performance.now();
+    updateMotion();
+  }
+}
+$('connection-connect').onclick=connectArduino;
+$('connection-disconnect').onclick=()=>{
+  $('connection-message').textContent='';
+  sendMotion('disconnect');
 };
+function sdHeadPath(segments){
+  const edges=[], ends=[0];
+  let total=0;
+  for(const [,points] of segments){
+    for(let i=1;i<points.length;i++){
+      const from=points[i-1], to=points[i];
+      const length=Math.hypot(to[0]-from[0],to[1]-from[1]);
+      if(!length)continue;
+      edges.push({from,to,start:total,end:total+length});
+      total+=length;
+    }
+    ends.push(total);
+  }
+  return {edges,ends};
+}
+function sdHeadPosition(path,distance){
+  if(!path.edges.length)return null;
+  let low=0, high=path.edges.length-1;
+  while(low<high){
+    const mid=(low+high)>>1;
+    if(path.edges[mid].end<distance)low=mid+1;else high=mid;
+  }
+  const {from,to,start,end}=path.edges[low];
+  const fraction=Math.max(0,Math.min(1,(distance-start)/(end-start)));
+  return from.map((value,axis)=>value+(to[axis]-value)*fraction);
+}
+function stopSDHead(){
+  cancelAnimationFrame(sdHeadFrame);
+  sdHeadFrame=0;
+  sdHead=null;
+}
+function renderSDHead(now){
+  sdHeadFrame=0;
+  if(!sdHead)return;
+  const {path,from,to,start,duration}=sdHead;
+  const fraction=duration?Math.min(1,Math.max(0,(now-start)/duration)):1;
+  sdHead.distance=from+(to-from)*fraction;
+  setActual(sdHeadPosition(path,sdHead.distance),false,true);
+  drawHead();
+  if(fraction<1)sdHeadFrame=requestAnimationFrame(renderSDHead);
+}
+function advanceSDHead(segments,read){
+  if(!Number.isInteger(read))return false;
+  const now=performance.now();
+  if(sdHead?.segments!==segments){
+    stopSDHead();
+    const path=sdHeadPath(segments);
+    if(!path.edges.length)return false;
+    const distance=path.ends[Math.max(0,Math.min(read,segments.length))];
+    sdHead={segments,path,distance,from:distance,to:distance,start:now,duration:0};
+    renderSDHead(now);
+    return true;
+  }
+  const {path,distance,to,start}=sdHead;
+  const next=path.ends[Math.max(0,Math.min(read,segments.length))];
+  if(next<=to)return true;
+  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(950,Math.max(180,now-start));
+  Object.assign(sdHead,{from:distance,to:next,start:now,duration});
+  if(!sdHeadFrame)renderSDHead(now);
+  return true;
+}
 async function pollSD(){
+  const requestedAt=performance.now();
   const data=await request('/api/sd-status');
-  sdState=data.state;sdWaiting=Boolean(data.waiting);
+  if(requestedAt<=motionCompletedAt||connecting)return;
+  webOffline=false;
+  sdState=data.state;sdWaiting=Boolean(data.waiting||data.stopping);
+  if(sdState!=='reading'||data.stopping)stopSDHead();
+  $('sd-stop').disabled=data.stopping||!['starting','reading'].includes(data.state);
+  $('laser-off').disabled=data.state!=='idle'||busy||activeDry();
+  if(data.stopping||data.stop_message)$('laser-message').textContent=data.stopping?'Arrêt demandé. En attente de Marlin.':data.stop_message;
   const label={offline:'Suivi inactif',idle:'SD à l’arrêt',reading:'Fichier SD ouvert',unknown:'État SD inconnu',error:'Suivi interrompu'};
   $('sd-state').textContent=label[data.state]||'Suivi inactif';
   $('sd-state').dataset.live=String(data.state==='reading'||data.state==='idle');
-  $('sd-link').disabled=sdWaiting||['reading','idle','unknown'].includes(data.state)||activeDry();
   const size=data.size||data.last_size, bytes=data.bytes??data.last_read;
   const pct=size?Math.min(100,100*bytes/size):0;
   $('sd-progress').value=pct;
@@ -831,14 +1359,21 @@ async function pollSD(){
       $('segments-label').textContent='Segments lus sur la SD';
       $('segment-count').textContent=sdRead+' / '+data.total_segments;
     }
-    if(data.planned_xy)setActual(data.planned_xy,true);
+    const lastRead=sdView?.revision===data.revision?sdView.segments[sdRead-1]?.[1]:null;
+    if(!data.stopping){
+      const onPath=sdView?.revision===data.revision&&advanceSDHead(sdView.segments,sdRead);
+      if(!onPath&&data.planned_xy)setActual(data.planned_xy,true);
+      else if(!onPath&&lastRead?.length)setActual(lastRead[lastRead.length-1],false,true);
+    }
     if(newView)fit();else if(oldRead!==sdRead||oldXY?.[0]!==actual?.[0]||oldXY?.[1]!==actual?.[1])draw();
-  } else if(data.state==='reading'&&data.planned_xy){
+  } else if(data.state==='reading'&&!data.stopping&&data.planned_xy){
     setActual(data.planned_xy,true);
     draw();
   }
-  if(data.state==='reading'){usbPosition=null;setConnection(true);}
-  if(data.state==='error'){usbPosition=null;setConnection(false);}
+  if(data.state==='reading')usbPosition=null;
+  if(data.state==='error')usbPosition=null;
+  if(['reading','idle'].includes(data.state))setConnection(true);
+  else if(data.state==='error'||$('link-state').classList.contains('connection-lost'))setConnection(Boolean(usbPosition));
   updateMotion();
 }
 function showFiles(files){
@@ -855,7 +1390,7 @@ function showFiles(files){
       catch(error){$('sd-info').textContent=error.message;}
     };
     row.append(label);
-    if(verified&&file.name===dryState.sd_name){
+    if(verified&&uploadedRevision===dryState.revision&&file.name===uploadedName){
       const download=document.createElement('a');download.href='/api/sd-download';
       download.className='button';download.textContent='Retélécharger l’export';row.append(download);
     }
@@ -880,7 +1415,7 @@ function renderLibrary(){
     actions.className='actions';
     const open=document.createElement('button');open.textContent='Préparer';open.onclick=()=>{
       if(activeDry()||sdBusy()){$('library-message').textContent='Attends que la machine soit disponible.';return;}
-      $('dry-file').value='';librarySource=file.id;verifySelected();renderLibrary();
+      $('dry-file').value='';$('dxf-options').hidden=true;calibrationSource=null;librarySource=file.id;verifySelected();renderLibrary();
     };
     const download=document.createElement('a');download.className='button';download.textContent='Télécharger';
     download.href='/api/library-file/'+encodeURIComponent(file.id);
@@ -904,7 +1439,16 @@ async function loadLibrary(){
 }
 async function refresh(){
   try{await pollSD();}
-  catch(error){$('link-state').textContent='Connexion au Pi interrompue';}
+  catch(error){
+    stopSDHead();
+    webOffline=true;
+    $('sd-stop').disabled=$('laser-off').disabled=true;
+    const status=$('link-state');
+    status.dataset.live='false';
+    status.classList.add('connection-lost');
+    if(status.textContent!=='Connexion au Pi interrompue')status.textContent='Connexion au Pi interrompue';
+    updateMotion();
+  }
   finally{window.setTimeout(refresh,1000);}
 }
 async function refreshTransfer(){
@@ -913,23 +1457,36 @@ async function refreshTransfer(){
   const requestedAt=performance.now();
   try{
     const data=await request('/api/transfer');
-    if(requestedAt<=motionCompletedAt&&data.motion)data.motion=null;
+    if(requestedAt<=motionCompletedAt){
+      delete data.motion;
+      delete data.connected;
+      delete data.position;
+    }
     showTransfer(data);
   }
   catch(error){if(transferring)$('dry-error').textContent='Suivi du transfert interrompu.';}
-  finally{pollingTransfer=false;transferTimer=window.setTimeout(refreshTransfer,busy?160:transferring?450:1800);}
+  finally{pollingTransfer=false;transferTimer=window.setTimeout(refreshTransfer,busy?85:transferring?450:moveTrack?200:1800);}
 }
 async function initialize(){
   await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary()]);
   try{
     const state=await request('/api/dry-status');
-    if(state.source_id&&state.state==='ready'){
+    if((state.source_id||state.calibration)&&state.state==='ready'){
       verified=true;librarySource=state.source_id;
+      if(state.calibration){
+        const {samples,...settings}=state.calibration;
+        calibrationSource=settings;
+        for(const [key,value] of Object.entries(settings)){
+          const field=$('calibration-form').elements.namedItem(key);
+          if(field)field.value=value;
+        }
+      }
       if(state.limits){$('table-x').value=state.limits[0];$('table-y').value=state.limits[1];}
-      const matches=p=>(p.feed??null)===(state.cut_speed??null)&&(p.travel??null)===(state.travel_speed??null);
-      const material=materials.find(p=>p.name===$('material').value&&matches(p))||materials.find(matches);
+      const matches=p=>(p.feed??null)===(state.cut_speed??null)&&(p.travel??null)===(state.travel_speed??null)&&(p.power_cap??null)===(state.power_cap??null);
+      const material=materials.find(p=>p.name===$('material').value)||materials.find(matches);
       refreshMaterials(material?.name||'');editMaterial(material?.name||'');
       $('job-cut-feed').value=state.cut_speed??'';$('job-travel-feed').value=state.travel_speed??'';
+      $('job-power-cap').value=state.power_cap??'';
       renderLibrary();
     }
     await showDry(state);
@@ -937,9 +1494,264 @@ async function initialize(){
     updateLaunch();
   } catch(error){$('dry-error').textContent=error.message;}
   updateMotion();
+  if($('connection-auto').checked){
+    try{
+      const data=await request('/api/transfer');
+      showTransfer(data);
+      await connectArduino();
+    }catch(error){motionFeedback=error.message;updateMotion();}
+  }
   refresh();
   refreshTransfer();
 }
+function layoutSlot(items,x,y,remainingWidth,gap){
+  const firstInNextRow=items.findIndex(({rect})=>y<rect.top);
+  const preceding=firstInNextRow<0?items:items.slice(0,firstInNextRow);
+  const last=preceding.at(-1);
+  const nextRow=items[firstInNextRow];
+  if(!last)return {before:nextRow?.item??null,reference:nextRow?.rect};
+  const row=preceding.filter(({rect})=>Math.abs(rect.top-last.rect.top)<2);
+  if(y<=Math.max(...row.map(({rect})=>rect.bottom))){
+    const next=row.find(({rect})=>x<rect.left+rect.width/2);
+    const used=row.reduce((total,{rect})=>total+rect.width,0)+gap*(row.length-1);
+    // Compare against the zone width, passed in as the space remaining
+    // after allocating the dragged panel and its gap.
+    if(row.length>1||used<=remainingWidth+0.5){
+      return {before:next?.item??nextRow?.item??null,reference:next?.rect??last.rect,
+        side:next?'left':'right'};
+    }
+    const first=row[0];
+    if(y<first.rect.top+first.rect.height/2)return {before:first.item,reference:first.rect};
+  }
+  return {before:nextRow?.item??null,reference:nextRow?.rect??last.rect,side:nextRow?'top':'bottom'};
+}
+function setupLayout(){
+  const dashboard=$('dashboard'), zones=[...dashboard.querySelectorAll('[data-layout-zone]')];
+  const panels=[...dashboard.querySelectorAll('.panel')];
+  const original=zones.map(zone=>[...zone.children]);
+  const key='papafly:layout:v1', sizes={};
+  let gesture=null, previousMove=null;
+  const preview=document.createElement('div'), marker=document.createElement('div');
+  preview.className='layout-drag-preview';marker.className='layout-drop-marker';
+  for(const item of [preview,marker]){
+    item.hidden=true;
+    item.setAttribute('aria-hidden','true');
+    dashboard.append(item);
+  }
+  function place(panel,zone,before){
+    if(panel.parentElement===zone&&panel.nextElementSibling===before)return;
+    previousMove={panel,zone:panel.parentElement,before:panel.nextElementSibling};
+    zone.insertBefore(panel,before);
+    applySize(panel);
+    $('layout-undo').disabled=false;
+    persist();
+  }
+  function persist(){
+    try{
+      localStorage.setItem(key,JSON.stringify({
+        order:zones.map(zone=>[...zone.children].map(panel=>panel.id)),sizes
+      }));
+    }catch(error){$('layout-help').textContent='Ce navigateur ne permet pas de conserver la disposition.';}
+  }
+  function applySize(panel){
+    const size=sizes[panel.id], style=panel.style;
+    if(!size){
+      for(const name of ['--panel-width','--panel-gap-share','--panel-height','--canvas-height'])style.removeProperty(name);
+      return;
+    }
+    style.setProperty('--panel-width',size.width+'%');
+    style.setProperty('--panel-gap-share',gapShare(panel.parentElement,size.width)+'px');
+    style.setProperty('--panel-height',size.height+'px');
+    if(panel.contains(canvas))style.setProperty('--canvas-height',size.canvas+'px');
+  }
+  try{
+    const saved=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(saved?.order)&&saved.order.length===zones.length){
+      const byId=new Map(panels.map(panel=>[panel.id,panel])), restored=new Set();
+      saved.order.forEach((ids,index)=>{
+        if(!Array.isArray(ids))return;
+        for(const id of ids){
+          if(!byId.has(id)||restored.has(id))continue;
+          zones[index].append(byId.get(id));
+          restored.add(id);
+        }
+      });
+      original.forEach((defaults,index)=>{
+        for(const panel of defaults)if(!restored.has(panel.id))zones[index].append(panel);
+      });
+    }
+    for(const panel of panels){
+      const size=saved?.sizes?.[panel.id];
+      if(size&&Number.isFinite(size.width)&&size.width>=45&&size.width<=100&&
+         Number.isFinite(size.height)&&size.height>=0&&size.height<=4000&&
+         Number.isFinite(size.canvas)&&size.canvas>=180&&size.canvas<=4000){
+        sizes[panel.id]=size;
+        applySize(panel);
+      }
+    }
+  }catch(error){/* Disposition d’origine si le stockage est indisponible. */}
+  function zoneGap(zone){
+    return parseFloat(getComputedStyle(zone).columnGap)||0;
+  }
+  function gapShare(zone,width){
+    return zoneGap(zone)*(1-width/100);
+  }
+  function panelWidth(panel,zone){
+    return sizes[panel.id]?.width??(zone.dataset.layoutZone==='files'?50:100);
+  }
+  function begin(event,panel,kind){
+    if(gesture||event.button!==0)return;
+    const rect=panel.getBoundingClientRect();
+    const zone=panel.parentElement, gap=zoneGap(zone), available=zone.clientWidth+gap;
+    gesture={kind,panel,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height,
+      available,gap,canvas:panel.contains(canvas)?canvas.offsetHeight:180,pointer:event.pointerId,
+      before:sizes[panel.id]};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function updateDrop(){
+    const {panel,clientX:x,clientY:y}=gesture;
+    preview.style.transform='translate('+Math.max(8,Math.min(x+14,innerWidth-preview.offsetWidth-8))+'px,'+
+      Math.max(8,Math.min(y+19,innerHeight-preview.offsetHeight-8))+'px)';
+    const zone=document.elementFromPoint(x,y)?.closest('[data-layout-zone]');
+    marker.hidden=true;
+    gesture.drop=null;
+    if(!zone)return;
+    const items=[...zone.children].filter(item=>item!==panel)
+      .map(item=>({item,rect:item.getBoundingClientRect()}));
+    const bounds=zone.getBoundingClientRect(), gap=zoneGap(zone);
+    const width=matchMedia('(max-width:720px)').matches?100:panelWidth(panel,zone);
+    const remaining=(bounds.width+gap)*(1-width/100)-gap;
+    const {before,reference=bounds,side}=layoutSlot(items,x,y,remaining,gap);
+    if(zone===panel.parentElement&&before===panel.nextElementSibling)return;
+    gesture.drop={zone,before};
+    marker.toggleAttribute('data-empty',!items.length);
+    const vertical=side==='left'||side==='right';
+    const left=side==='left'?reference.left-5:side==='right'?reference.right+4:bounds.left;
+    const top=vertical?reference.top:side==='bottom'?reference.bottom+4:reference.top-(items.length?5:0);
+    marker.style.transform='translate('+left+'px,'+top+'px)';
+    marker.style.width=(vertical?3:bounds.width)+'px';
+    marker.style.height=(vertical||!items.length?reference.height:3)+'px';
+    marker.hidden=false;
+  }
+  function dragFrame(){
+    const edge=72, y=gesture.clientY;
+    const direction=y<edge?-1:y>innerHeight-edge?1:0;
+    if(direction){
+      const distance=direction<0?edge-y:y-(innerHeight-edge);
+      document.scrollingElement.scrollTop+=direction*Math.ceil(Math.min(edge,distance)/4);
+    }
+    updateDrop();
+    gesture.frame=requestAnimationFrame(dragFrame);
+  }
+  function move(event){
+    if(!gesture||gesture.pointer!==event.pointerId)return;
+    const {panel,kind,x,y,available,gap,width,height}=gesture;
+    if(kind==='resize'){
+      if(!gesture.resizing&&Math.hypot(event.clientX-x,event.clientY-y)<5)return;
+      gesture.resizing=true;
+      sizes[panel.id]={
+        width:matchMedia('(max-width:720px)').matches?panelWidth(panel,panel.parentElement):
+          Math.max(45,Math.min(100,100*(width+gap+event.clientX-x)/available)),
+        height:Math.max(0,Math.min(4000,height+event.clientY-y)),
+        canvas:Math.max(180,Math.min(4000,gesture.canvas+event.clientY-y))
+      };
+      applySize(panel);
+      return;
+    }
+    gesture.clientX=event.clientX;gesture.clientY=event.clientY;
+    if(!gesture.moving&&Math.hypot(event.clientX-x,event.clientY-y)>=5){
+      gesture.moving=true;
+      panel.classList.add('layout-source');
+      dashboard.classList.add('layout-moving');
+      preview.textContent=panel.querySelector('h2,summary').textContent;
+      preview.hidden=false;
+      dragFrame();
+    }
+  }
+  function finish(event){
+    if(!gesture||gesture.pointer!==event.pointerId)return;
+    const cancelled=event.type!=='pointerup';
+    if(gesture.moving&&!cancelled){
+      gesture.clientX=event.clientX;gesture.clientY=event.clientY;
+      updateDrop();
+    }
+    const {panel,drop,before,frame,resizing}=gesture;
+    gesture=null;
+    cancelAnimationFrame(frame);
+    preview.hidden=marker.hidden=true;
+    panel.classList.remove('layout-source');
+    dashboard.classList.remove('layout-moving');
+    if(cancelled){
+      if(resizing){
+        if(before)sizes[panel.id]=before;else delete sizes[panel.id];
+        applySize(panel);
+      }
+    }else if(drop){
+      place(panel,drop.zone,drop.before);
+    }else if(resizing){
+      persist();
+    }
+  }
+  dashboard.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&gesture){
+      event.preventDefault();
+      finish({type:'cancel',pointerId:gesture.pointer});
+    }
+  });
+  function makeGrip(panel,kind,title,text){
+    const grip=document.createElement('button');
+    grip.type='button';grip.className='layout-grip '+kind+'-grip';
+    grip.textContent=text;grip.title=title;grip.setAttribute('aria-label',title);
+    grip.onpointerdown=event=>begin(event,panel,kind);
+    grip.onpointermove=move;grip.onpointerup=finish;grip.onpointercancel=finish;grip.onlostpointercapture=finish;
+    grip.onkeydown=event=>{
+      const key=event.key;
+      if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key))return;
+      event.preventDefault();
+      if(kind==='move'){
+        if(key==='ArrowUp'&&panel.previousElementSibling)place(panel,panel.parentElement,panel.previousElementSibling);
+        if(key==='ArrowDown'&&panel.nextElementSibling)place(panel,panel.parentElement,panel.nextElementSibling.nextElementSibling);
+        const index=zones.indexOf(panel.parentElement);
+        const neighbor=zones[index+(key==='ArrowLeft'?-1:key==='ArrowRight'?1:0)];
+        if(neighbor&&neighbor!==panel.parentElement)place(panel,neighbor,null);
+        grip.focus({preventScroll:true});
+        panel.scrollIntoView({block:'nearest'});
+      }else{
+        const size=sizes[panel.id]??{width:panelWidth(panel,panel.parentElement),height:panel.offsetHeight,canvas:panel.contains(canvas)?canvas.offsetHeight:180};
+        sizes[panel.id]={
+          width:Math.max(45,Math.min(100,size.width+(key==='ArrowLeft'?-5:key==='ArrowRight'?5:0))),
+          height:Math.max(0,Math.min(4000,size.height+(key==='ArrowUp'?-24:key==='ArrowDown'?24:0))),
+          canvas:Math.max(180,Math.min(4000,size.canvas+(key==='ArrowUp'?-24:key==='ArrowDown'?24:0)))
+        };
+        applySize(panel);
+      }
+      persist();
+    };
+    return grip;
+  }
+  for(const panel of panels){
+    const label=panel.querySelector('h2,summary').textContent;
+    panel.prepend(makeGrip(panel,'move','Déplacer '+label,'⠿'));
+    panel.append(makeGrip(panel,'resize','Redimensionner '+label,'↘'));
+  }
+  $('layout-undo').onclick=()=>{
+    if(!previousMove)return;
+    const {panel,zone,before}=previousMove;
+    zone.insertBefore(panel,before);
+    applySize(panel);
+    previousMove=null;$('layout-undo').disabled=true;persist();
+  };
+  $('layout-reset').onclick=()=>{
+    previousMove=null;$('layout-undo').disabled=true;
+    original.forEach((items,index)=>items.forEach(panel=>{
+      zones[index].append(panel);
+      delete sizes[panel.id];
+      applySize(panel);
+    }));
+    persist();
+  };
+}
+setupLayout();
 initialize();
 </script>
 </body>

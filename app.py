@@ -1,8 +1,7 @@
-"""Local web simulator for the Papafly controller."""
+"""Serve the Papafly control console and coordinate Marlin over USB."""
 
 import base64
 import gzip
-import hashlib
 import hmac
 import json
 import os
@@ -14,9 +13,12 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from jobs import parse_job
+from calibration import speed_pattern
+from dxf_import import convert_dxf
+from marlin_settings import apply_settings, read_settings
 from dry_run import DryRun, prepare
-from sd_job import SDTrace, SDTransfer, delete_file, list_files, start_file
-from workspace import Workspace
+from sd_job import SDTrace, SDTransfer, delete_file, list_files, short_name, start_file
+from workspace import Workspace, clean_filename
 from usb_probe import identify_usb
 from usb_motion import POSITION, MotionRejected, MotionTest
 
@@ -116,6 +118,7 @@ class Handler(BaseHTTPRequestHandler):
                          {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe="")})
         elif self.path == "/api/transfer":
             snapshot = self.server.transfer.status()
+            snapshot["connected"] = self.server.motion.device is not None
             snapshot["position"] = self.server.motion.position
             snapshot["motion"] = self.server.motion.move_snapshot()
             self.respond(200, snapshot)
@@ -133,13 +136,12 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, {"revision": trace.revision, "segments": trace.preview, "peak": trace.peak, "limits": trace.limits})
         elif self.path == "/api/sd-download":
             try:
-                content = self.server.dry_run.download()
+                name, content = self.server.dry_run.download_with_name()
             except ValueError as error:
                 self.respond(409, {"error": str(error)})
                 return
-            suffix = hashlib.sha256(content).hexdigest()[:6].upper()
             self.respond(200, content, "application/octet-stream",
-                         {"Content-Disposition": f'attachment; filename="PF{suffix}.GCO"'})
+                         {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe="")})
         elif self.path == "/api/sd-status":
             self.sd_status()
         elif self.path == "/api/dry-status":
@@ -153,7 +155,7 @@ class Handler(BaseHTTPRequestHandler):
             cached = server.sd_status_cache
             self.respond(200, cached if cached.get("state") == "error" else {"state": "offline"})
             return
-        if time.monotonic() - server.sd_checked >= .85 and server.usb_lock.acquire(blocking=False):
+        if not server.sd_stopping and time.monotonic() - server.sd_checked >= .85 and server.usb_lock.acquire(blocking=False):
             server.sd_polling = True
             server.sd_poll_started = time.monotonic()
             try:
@@ -161,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
             except RuntimeError:
                 server.sd_polling = False
                 server.usb_lock.release()
-        snapshot = dict(server.sd_status_cache)
+        snapshot = dict(server.sd_status_cache, stopping=server.sd_stopping, stop_message=server.sd_stop_message)
         if server.sd_polling and time.monotonic() - server.sd_poll_started >= 3:
             snapshot["waiting"] = True
         self.respond(200, snapshot)
@@ -192,10 +194,10 @@ class Handler(BaseHTTPRequestHandler):
                 # Show SD progress before requesting the planner's position.
                 previous = server.sd_status_cache
                 if previous.get("state") == "reading" and previous.get("revision") == snapshot.get("revision"):
-                    if "planned_xy" in previous:
+                    if "planned_xy" in previous and previous.get("bytes") == offset:
                         snapshot["planned_xy"] = previous["planned_xy"]
                 server.sd_status_cache = snapshot
-                for response in motion.command("M114", timeout=None):
+                for response in ([] if server.sd_stopping else motion.command("M114", timeout=None)):
                     position = POSITION.match(response)
                     if position:
                         server.sd_status_cache = dict(snapshot, planned_xy=[float(value) for value in position.groups()])
@@ -220,6 +222,27 @@ class Handler(BaseHTTPRequestHandler):
             server.sd_polling = False
             server.usb_lock.release()
 
+    def stop_sd(self):
+        server = self.server
+        with server.usb_lock:
+            try:
+                server.motion.command("M524", timeout=None)
+                if "Not SD printing" not in server.motion.command("M27", timeout=None):
+                    raise ValueError("Marlin n’a pas confirmé l’arrêt de la lecture SD.")
+                # On a paused job Marlin can close the SD file without
+                # taking its full abort path. Explicitly turn the cutter off.
+                server.motion.command("M5", timeout=None)
+                server.sd_status_cache = {"state": "idle"}
+                if server.sd_trace is not None:
+                    server.sd_trace.active = False
+                server.sd_stop_message = "Lecture SD arrêtée et commande M5 confirmée."
+            except (ValueError, OSError) as error:
+                server.sd_stop_message = str(error)
+            finally:
+                server.motion.position = None
+                server.sd_checked = time.monotonic()
+                server.sd_stopping = False
+
     def do_POST(self):
         if not self.authorized():
             return
@@ -231,6 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= MAX_UPLOAD:
                 raise ValueError("Taille de requête invalide (maximum 2 Mio).")
             data = self.rfile.read(size)
+            if len(data) != size:
+                raise ValueError("Requête incomplète.")
             if self.path == "/api/file":
                 filename = self.headers.get("X-Filename", "decoupe.gcode")
                 filename = unquote(filename)
@@ -248,23 +273,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.workspace.delete(data.decode("ascii"))
                 self.respond(200, {"files": self.server.workspace.files()})
                 return
-            elif self.path in {"/api/dry-file", "/api/library-open"}:
+            elif self.path in {"/api/dry-file", "/api/library-open", "/api/calibration"}:
                 dimensions = [int(self.headers.get(name, "0"))
                               for name in ("X-Width", "X-Height", "X-Speed")]
                 selected_feed = self.headers.get("X-Cut-Speed")
                 cut_speed = int(selected_feed) if selected_feed else None
                 travel_feed = self.headers.get("X-Travel-Speed")
                 travel_speed = int(travel_feed) if travel_feed else None
-                if self.path == "/api/library-open":
+                power_header = self.headers.get("X-Power-Cap")
+                power_cap = int(power_header) if power_header else None
+                calibration = None
+                if self.path == "/api/calibration":
+                    if not (1 <= dimensions[0] <= 2500 and 1 <= dimensions[1] <= 1700):
+                        raise ValueError("Dimensions de table hors plage.")
+                    source, calibration = speed_pattern(json.loads(data), *dimensions[:2])
+                    source_id, filename, cut_speed = None, "Etalonnage-vitesses.gcode", None
+                elif self.path == "/api/library-open":
                     source_id = data.decode("ascii")
                     filename, source = self.server.workspace.get(source_id)
                 else:
                     source = data
-                    filename = unquote(self.headers.get("X-Filename", "decoupe.gcode"))
-                plan = prepare(source, *dimensions, cut_speed=cut_speed, travel_speed=travel_speed)
+                    filename = clean_filename(unquote(self.headers.get("X-Filename", "decoupe.gcode")))
+                    if Path(filename).suffix.lower() == ".dxf":
+                        requested = self.headers.get("X-DXF-Power")
+                        if cut_speed is None or requested is None:
+                            raise ValueError("Renseigne la vitesse de coupe et la puissance du DXF.")
+                        source = convert_dxf(source, cut_speed, int(requested), travel_speed)
+                        filename = Path(filename).stem + ".gcode"
+                        cut_speed = travel_speed = None
+                plan = prepare(source, *dimensions, cut_speed=cut_speed, travel_speed=travel_speed, power_cap=power_cap)
+                plan.calibration = calibration
                 if self.path == "/api/dry-file":
                     entry = self.server.workspace.add(filename, source)
-                    source_id, filename = entry["id"], entry["name"]
+                    source_id = entry["id"]
                 self.server.dry_run.load(plan, filename, source_id)
                 self.respond(200, self.server.dry_run.status())
                 return
@@ -280,7 +321,10 @@ class Handler(BaseHTTPRequestHandler):
                     if dry.plan is None or dry.plan.sd_lines is None:
                         raise ValueError("Le fichier ne peut pas être utilisé pour la découpe SD.")
                     sd_lines = list(dry.plan.sd_lines)
-                self.respond(202, self.server.transfer.start(self.server, revision, sd_lines))
+                    modified = any(value is not None for value in
+                                   (dry.plan.cut_speed, dry.plan.travel_speed, dry.plan.power_cap))
+                    preferred_name = short_name(dry.filename, modified)
+                self.respond(202, self.server.transfer.start(self.server, revision, sd_lines, preferred_name))
                 return
             elif self.path == "/api/dry-action":
                 if data == b"start-with-laser-power-off":
@@ -293,6 +337,43 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Commande d’essai invalide.")
                 self.respond(200, self.server.dry_run.status())
                 return
+            elif self.path == "/api/sd-stop":
+                server = self.server
+                with server.sd_stop_lock:
+                    if data != b"confirm-stop" or server.sd_stopping or server.sd_status_cache.get("state") not in {"starting", "reading"}:
+                        raise ValueError("Aucune découpe SD à arrêter.")
+                    server.sd_stop_message = ""
+                    server.sd_stopping = True
+                    try:
+                        threading.Thread(target=self.stop_sd, daemon=True).start()
+                    except RuntimeError as error:
+                        server.sd_stopping = False
+                        raise ValueError("La demande d’arrêt n’a pas pu démarrer.") from error
+                self.respond(202, {"stopping": True})
+                return
+            elif self.path in {"/api/marlin-settings", "/api/laser-off"}:
+                server = self.server
+                if server.sd_stopping or not server.usb_lock.acquire(blocking=False):
+                    raise ValueError("Une commande USB est déjà en cours.")
+                try:
+                    motion = server.motion
+                    if motion.device is None:
+                        raise ValueError("Connecte d’abord Marlin.")
+                    if self.path == "/api/laser-off":
+                        motion.check_idle()
+                        motion.command("M5")
+                        result = {"ok": True}
+                    elif data == b"read":
+                        result = read_settings(motion)
+                    else:
+                        command = json.loads(data)
+                        if not isinstance(command, dict):
+                            raise ValueError("Réglages Marlin invalides.")
+                        result = apply_settings(motion, command.get("updates"), command.get("save", False))
+                finally:
+                    server.usb_lock.release()
+                self.respond(200, result)
+                return
             elif self.path in {"/api/sd-files", "/api/sd-delete", "/api/sd-start"}:
                 if not self.server.usb_lock.acquire(blocking=False):
                     self.respond(409, {"error": "Une commande USB est déjà en cours."})
@@ -300,12 +381,14 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     motion = self.server.motion
                     if motion.device is None:
-                        raise ValueError("Connecte d’abord Marlin avec le bouton Suivi SD ou Origine USB.")
+                        raise ValueError("Connecte d’abord l’Arduino dans le bloc Positionnement.")
                     if self.path == "/api/sd-files":
                         motion.check_idle()
                         result = {"files": list_files(motion)}
                     elif self.path == "/api/sd-delete":
-                        delete_file(motion, data.decode("ascii"))
+                        deleted = data.decode("ascii")
+                        delete_file(motion, deleted)
+                        self.server.transfer.forget(deleted)
                         result = {"files": list_files(motion)}
                     else:
                         command = json.loads(data)
@@ -322,31 +405,44 @@ class Handler(BaseHTTPRequestHandler):
                                 raise ValueError("Le parcours dépasse les dimensions enregistrées de la table.")
                             sd_lines = list(dry.plan.sd_lines)
                             trace = SDTrace(dry.plan, dry.revision)
-                        name = start_file(motion, sd_lines)
-                        self.server.sd_trace = trace
-                        self.server.sd_status_cache = {"state": "starting"}
-                        self.server.sd_monitor = True
-                        self.server.sd_checked = 0.
+                        transfer = self.server.transfer.status()
+                        if transfer["state"] != "done" or transfer.get("revision") != trace.revision:
+                            raise ValueError("Envoie cette version du fichier sur la carte SD avant de lancer.")
+                        def begin_monitoring():
+                            self.server.sd_trace = trace
+                            self.server.sd_stop_message = ""
+                            self.server.sd_status_cache = {"state": "starting"}
+                            self.server.sd_monitor = True
+                            self.server.sd_checked = 0.
+
+                        name = start_file(motion, sd_lines, transfer["name"], before_start=begin_monitoring)
                         result = {"name": name}
                 finally:
                     self.server.usb_lock.release()
                 self.respond(200, result)
                 return
-            elif self.path == "/api/sd-link":
+            elif self.path in {"/api/usb-connect", "/api/sd-link"}:
                 if data != b"confirm-idle":
                     raise ValueError("Confirme que la machine est à l’arrêt.")
                 if not self.server.usb_lock.acquire(blocking=False):
                     self.respond(409, {"error": "Le port USB est occupé."})
                     return
                 try:
-                    self.server.motion.connect()
+                    motion = self.server.motion
+                    already_connected = motion.device is not None
+                    motion.connect()
                     self.server.sd_monitor = True
+                    if not already_connected:
+                        self.server.sd_status_cache = {"state": "unknown"}
                     self.server.sd_checked = 0.
+                    result = {"connected": True, "port": getattr(motion.device, "port", None)}
                 except (ValueError, OSError):
                     self.server.motion.close()
                     raise
                 finally:
                     self.server.usb_lock.release()
+                self.respond(200, result)
+                return
             elif self.path == "/api/usb":
                 if data != b"confirm-idle":
                     raise ValueError("Confirme que la machine est à l’arrêt.")
@@ -369,7 +465,13 @@ class Handler(BaseHTTPRequestHandler):
                     if action == "home" and command.get("confirm") is True:
                         position = motion.home(command.get("homeX", 2400), command.get("homeY", 2400))
                     elif action == "disconnect":
+                        if motion.device is not None:
+                            try:
+                                motion.check_idle()
+                            except (ValueError, OSError) as error:
+                                raise MotionRejected(str(error)) from error
                         self.server.sd_monitor = False
+                        self.server.sd_status_cache = {"state": "offline"}
                         motion.close()
                         position = None
                     else:
@@ -387,7 +489,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise
                 finally:
                     self.server.usb_lock.release()
-                self.respond(200, {"xy": position})
+                self.respond(200, {"xy": position, "connected": action != "disconnect"})
                 return
             elif self.path == "/api/action":
                 command = json.loads(data)
@@ -423,6 +525,9 @@ if __name__ == "__main__":
         server.sd_trace = None
         server.sd_checked = 0.
         server.sd_polling = False
+        server.sd_stop_lock = threading.Lock()
+        server.sd_stopping = False
+        server.sd_stop_message = ""
         server.sd_poll_started = 0.
         server.sd_status_cache = {"state": "offline"}
         print(f"Papafly Laser Control sur http://{address}:{port}", flush=True)

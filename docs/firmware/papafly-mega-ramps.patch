@@ -1,0 +1,1083 @@
+diff --git a/Marlin/Configuration.h b/Marlin/Configuration.h
+index 19ecea2..040eec9 100644
+--- a/Marlin/Configuration.h
++++ b/Marlin/Configuration.h
+@@ -144,7 +144,7 @@
+ //#define BLUETOOTH
+ 
+ // Name displayed in the LCD "Ready" message and Info menu
+-//#define CUSTOM_MACHINE_NAME "3D Printer"
++#define CUSTOM_MACHINE_NAME "MarlinLaser"
+ //#define CONFIGURABLE_MACHINE_NAME // Add G-code M550 to set/report the machine name
+ 
+ // Printer's unique ID, used by some programs to differentiate between machines.
+@@ -170,7 +170,7 @@
+  */
+ #define X_DRIVER_TYPE  A4988
+ #define Y_DRIVER_TYPE  A4988
+-#define Z_DRIVER_TYPE  A4988
++//#define Z_DRIVER_TYPE
+ //#define X2_DRIVER_TYPE A4988
+ //#define Y2_DRIVER_TYPE A4988
+ //#define Z2_DRIVER_TYPE A4988
+@@ -237,7 +237,7 @@
+ 
+ // This defines the number of extruders
+ // :[0, 1, 2, 3, 4, 5, 6, 7, 8]
+-#define EXTRUDERS 1
++#define EXTRUDERS 0
+ 
+ // Drive the E axis with two synchronized steppers
+ //#define E_DUAL_STEPPER_DRIVERS
+@@ -604,7 +604,7 @@
+  *   998 : Dummy Table that ALWAYS reads 25°C or the temperature defined below.
+  *   999 : Dummy Table that ALWAYS reads 100°C or the temperature defined below.
+  */
+-#define TEMP_SENSOR_0 1
++#define TEMP_SENSOR_0 0
+ #define TEMP_SENSOR_1 0
+ #define TEMP_SENSOR_2 0
+ #define TEMP_SENSOR_3 0
+@@ -612,7 +612,7 @@
+ #define TEMP_SENSOR_5 0
+ #define TEMP_SENSOR_6 0
+ #define TEMP_SENSOR_7 0
+-#define TEMP_SENSOR_BED 1
++#define TEMP_SENSOR_BED 0
+ #define TEMP_SENSOR_PROBE 0
+ #define TEMP_SENSOR_CHAMBER 0
+ #define TEMP_SENSOR_COOLER 0
+@@ -730,7 +730,7 @@
+  * PIDTEMP : PID temperature control (~4.1K)
+  * MPCTEMP : Predictive Model temperature control. (~1.8K without auto-tune)
+  */
+-#define PIDTEMP           // See the PID Tuning Guide at https://reprap.org/wiki/PID_Tuning
++//#define PIDTEMP
+ //#define MPCTEMP         // See https://marlinfw.org/docs/features/model_predictive_control.html
+ 
+ #define PID_MAX  255      // Limit hotend current while PID is active (see PID_FUNCTIONAL_RANGE below); 255=full current
+@@ -1326,9 +1326,9 @@
+  * Endstop "Hit" State
+  * Set to the state (HIGH or LOW) that applies to each endstop.
+  */
+-#define X_MIN_ENDSTOP_HIT_STATE HIGH
++#define X_MIN_ENDSTOP_HIT_STATE LOW
+ #define X_MAX_ENDSTOP_HIT_STATE HIGH
+-#define Y_MIN_ENDSTOP_HIT_STATE HIGH
++#define Y_MIN_ENDSTOP_HIT_STATE LOW
+ #define Y_MAX_ENDSTOP_HIT_STATE HIGH
+ #define Z_MIN_ENDSTOP_HIT_STATE HIGH
+ #define Z_MAX_ENDSTOP_HIT_STATE HIGH
+@@ -1392,7 +1392,7 @@
+  * Override with M92 (when enabled below)
+  *                                      X, Y, Z [, I [, J [, K...]]], E0 [, E1[, E2...]]
+  */
+-#define DEFAULT_AXIS_STEPS_PER_UNIT   { 80, 80, 400, 500 }
++#define DEFAULT_AXIS_STEPS_PER_UNIT { 80, 80 }
+ 
+ /**
+  * Enable support for M92. Disable to save at least ~530 bytes of flash.
+@@ -1404,7 +1404,7 @@
+  * Override with M203
+  *                                      X, Y, Z [, I [, J [, K...]]], E0 [, E1[, E2...]]
+  */
+-#define DEFAULT_MAX_FEEDRATE          { 300, 300, 5, 25 }
++#define DEFAULT_MAX_FEEDRATE { 100, 100 }
+ 
+ //#define LIMITED_MAX_FR_EDITING        // Limit edit via M203 or LCD to DEFAULT_MAX_FEEDRATE * 2
+ #if ENABLED(LIMITED_MAX_FR_EDITING)
+@@ -1417,7 +1417,7 @@
+  * Override with M201
+  *                                      X, Y, Z [, I [, J [, K...]]], E0 [, E1[, E2...]]
+  */
+-#define DEFAULT_MAX_ACCELERATION      { 3000, 3000, 100, 10000 }
++#define DEFAULT_MAX_ACCELERATION { 500, 500 }
+ 
+ //#define LIMITED_MAX_ACCEL_EDITING     // Limit edit via M201 or LCD to DEFAULT_MAX_ACCELERATION * 2
+ #if ENABLED(LIMITED_MAX_ACCEL_EDITING)
+@@ -1432,9 +1432,9 @@
+  *   M204 R    Retract Acceleration
+  *   M204 T    Travel Acceleration
+  */
+-#define DEFAULT_ACCELERATION          3000    // X, Y, Z and E acceleration for printing moves
++#define DEFAULT_ACCELERATION 300
+ #define DEFAULT_RETRACT_ACCELERATION  3000    // E acceleration for retracts
+-#define DEFAULT_TRAVEL_ACCELERATION   3000    // X, Y, Z acceleration for travel (non printing) moves
++#define DEFAULT_TRAVEL_ACCELERATION 300
+ 
+ /**
+  * Default Jerk limits (mm/s)
+@@ -1935,7 +1935,7 @@
+ // @section stepper drivers
+ 
+ // Invert the stepper direction. Change (or reverse the motor connector) if an axis goes the wrong way.
+-#define INVERT_X_DIR false
++#define INVERT_X_DIR true
+ #define INVERT_Y_DIR true
+ #define INVERT_Z_DIR false
+ //#define INVERT_I_DIR false
+@@ -2006,8 +2006,8 @@
+ // @section geometry
+ 
+ // The size of the printable area
+-#define X_BED_SIZE 200
+-#define Y_BED_SIZE 200
++#define X_BED_SIZE 2500
++#define Y_BED_SIZE 1575
+ 
+ // Travel limits (linear=mm, rotational=°) after homing, corresponding to endstop positions.
+ #define X_MIN_POS 0
+@@ -2495,10 +2495,10 @@
+ //#define PRECISE_Z_HOMING
+ 
+ // Homing speeds (linear=mm/min, rotational=°/min)
+-#define HOMING_FEEDRATE_MM_M { (50*60), (50*60), (4*60) }
++#define HOMING_FEEDRATE_MM_M { 2400, 2400 }
+ 
+ // Edit homing feedrates with M210 and MarlinUI menu items
+-//#define EDITABLE_HOMING_FEEDRATE
++#define EDITABLE_HOMING_FEEDRATE
+ 
+ // Validate that endstops are triggered on homing moves
+ #define VALIDATE_HOMING_ENDSTOPS
+@@ -2576,7 +2576,7 @@
+  *   M501 - Read settings from EEPROM. (i.e., Throw away unsaved changes)
+  *   M502 - Revert settings to "factory" defaults. (Follow with M500 to init the EEPROM.)
+  */
+-//#define EEPROM_SETTINGS     // Persistent storage with M500 and M501
++#define EEPROM_SETTINGS
+ //#define DISABLE_M503        // Saves ~2700 bytes of flash. Disable for release!
+ #define EEPROM_CHITCHAT       // Give feedback on EEPROM commands. Disable to save flash.
+ #define EEPROM_BOOT_SILENT    // Keep M503 quiet and only give errors during first load
+@@ -2822,7 +2822,7 @@
+  * SD Card support is disabled by default. If your controller has an SD slot,
+  * you must uncomment the following option or it won't work.
+  */
+-//#define SDSUPPORT
++#define SDSUPPORT
+ 
+ /**
+  * SD CARD: ENABLE CRC
+@@ -2845,7 +2845,7 @@
+  *
+  * :{ 'en':'English', 'an':'Aragonese', 'bg':'Bulgarian', 'ca':'Catalan', 'cz':'Czech', 'da':'Danish', 'de':'German', 'el':'Greek (Greece)', 'el_CY':'Greek (Cyprus)', 'es':'Spanish', 'eu':'Basque-Euskera', 'fi':'Finnish', 'fr':'French', 'gl':'Galician', 'hg':'Hinglish (Hindi-Latin)', 'hr':'Croatian', 'hu':'Hungarian', 'id':'Indonesian', 'it':'Italian', 'jp_kana':'Japanese', 'ko_KR':'Korean (South Korea)', 'nl':'Dutch', 'pl':'Polish', 'pt':'Portuguese', 'pt_br':'Portuguese (Brazilian)', 'ro':'Romanian', 'ru':'Russian', 'sk':'Slovak', 'sv':'Swedish', 'tr':'Turkish', 'uk':'Ukrainian', 'vi':'Vietnamese', 'zh_CN':'Chinese (Simplified)', 'zh_TW':'Chinese (Traditional)' }
+  */
+-#define LCD_LANGUAGE en
++#define LCD_LANGUAGE fr
+ 
+ /**
+  * LCD Character Set
+@@ -3166,7 +3166,7 @@
+ // RepRapDiscount FULL GRAPHIC Smart Controller
+ // https://reprap.org/wiki/RepRapDiscount_Full_Graphic_Smart_Controller
+ //
+-//#define REPRAP_DISCOUNT_FULL_GRAPHIC_SMART_CONTROLLER
++#define REPRAP_DISCOUNT_FULL_GRAPHIC_SMART_CONTROLLER
+ 
+ //
+ // K.3D Full Graphic Smart Controller
+diff --git a/Marlin/Configuration_adv.h b/Marlin/Configuration_adv.h
+index ddde4ad..b578aea 100644
+--- a/Marlin/Configuration_adv.h
++++ b/Marlin/Configuration_adv.h
+@@ -959,8 +959,8 @@
+ 
+ //#define SENSORLESS_BACKOFF_MM  { 2, 2, 0 }  // (linear=mm, rotational=°) Backoff from endstops before sensorless homing
+ 
+-#define HOMING_BUMP_MM      { 5, 5, 2 }       // (linear=mm, rotational=°) Backoff from endstops after first bump
+-#define HOMING_BUMP_DIVISOR { 2, 2, 4 }       // Re-Bump Speed Divisor (Divides the Homing Feedrate)
++#define HOMING_BUMP_MM      { 5, 5 }       // (linear=mm, rotational=°) Backoff from endstops after first bump
++#define HOMING_BUMP_DIVISOR { 2, 2 }       // Re-Bump Speed Divisor (Divides the Homing Feedrate)
+ 
+ //#define HOMING_BACKOFF_POST_MM { 2, 2, 2 }  // (linear=mm, rotational=°) Backoff from endstops after homing
+ //#define XY_COUNTERPART_BACKOFF_MM 0         // (mm) Backoff X after homing Y, and vice-versa
+@@ -1332,7 +1332,7 @@
+ 
+ // @section motion
+ 
+-#define AXIS_RELATIVE_MODES { false, false, false, false }
++#define AXIS_RELATIVE_MODES { false, false }
+ 
+ // Add a Duplicate option for well-separated conjoined nozzles
+ //#define MULTI_NOZZLE_DUPLICATION
+@@ -1584,7 +1584,7 @@
+ //#define DISABLE_REDUCED_ACCURACY_WARNING
+ 
+ #if HAS_MANUAL_MOVE_MENU
+-  #define MANUAL_FEEDRATE { 50*60, 50*60, 4*60, 2*60 } // (mm/min) Feedrates for manual moves along X, Y, Z, E from panel
++  #define MANUAL_FEEDRATE { 50*60, 50*60 } // (mm/min) Feedrates for manual moves along X, Y, Z, E from panel
+   #define FINE_MANUAL_MOVE 0.025    // (mm) Smallest manual move (< 0.1mm) applying to Z on most machines
+   #if IS_ULTIPANEL
+     #define MANUAL_E_MOVES_RELATIVE // Display extruder move distance rather than "position"
+@@ -1724,7 +1724,7 @@
+       //#define BOOT_MARLIN_LOGO_ANIMATED // Animated Marlin logo. Costs ~3260 (or ~940) bytes of flash.
+     #endif
+     #if ANY(HAS_MARLINUI_U8GLIB, TOUCH_UI_FTDI_EVE, HAS_MARLINUI_HD44780, HAS_GRAPHICAL_TFT)
+-      //#define SHOW_CUSTOM_BOOTSCREEN    // Show the bitmap in Marlin/_Bootscreen.h on startup.
++      #define SHOW_CUSTOM_BOOTSCREEN      // Show the bitmap in Marlin/_Bootscreen.h on startup.
+     #endif
+   #endif
+ 
+@@ -1863,7 +1863,7 @@
+   #define SD_PROCEDURE_DEPTH 1              // Increase if you need more nested M32 calls
+ 
+   #define SD_FINISHED_STEPPERRELEASE true   // Disable steppers when SD Print is finished
+-  #define SD_FINISHED_RELEASECOMMAND "M84"  // Use "M84XYE" to keep Z enabled so your bed stays in place
++  #define SD_FINISHED_RELEASECOMMAND "M5 I\nM84" // Shut off the cutter before releasing XY
+ 
+   // Reverse SD sort to show "more recent" files first, according to the card's FAT.
+   // Since the FAT gets out of order with usage, SDCARD_SORT_ALPHA is recommended.
+@@ -1871,7 +1871,7 @@
+ 
+   #define SD_MENU_CONFIRM_START             // Confirm the selected SD file before printing
+ 
+-  //#define NO_SD_AUTOSTART                 // Remove auto#.g file support completely to save some Flash, SRAM
++  #define NO_SD_AUTOSTART                 // Remove auto#.g file support completely to save some Flash, SRAM
+   //#define MENU_ADDAUTOSTART               // Add a menu option to run auto#.g files
+ 
+   //#define ONE_CLICK_PRINT                 // Prompt to print the newest file on inserted media
+@@ -2088,7 +2088,7 @@
+    *
+    * :[ 'LCD', 'ONBOARD', 'CUSTOM_CABLE' ]
+    */
+-  //#define SDCARD_CONNECTION LCD
++  #define SDCARD_CONNECTION LCD
+ 
+   // Enable if SD detect is rendered useless (e.g., by using an SD extender)
+   //#define NO_SD_DETECT
+@@ -3855,8 +3855,13 @@
+  * See https://marlinfw.org/docs/configuration/2.0.9/laser_spindle.html for more config details.
+  */
+ //#define SPINDLE_FEATURE
+-//#define LASER_FEATURE
++#define LASER_FEATURE
++#define NUM_M106_FANS 0
++#define LASER_TABLE_SIZE_MENU // Editable XY travel limits for the Papafly cutter
++#define LASER_SD_FINISH_CUT   // Optional post-cut trim for a completed SD file
+ #if ANY(SPINDLE_FEATURE, LASER_FEATURE)
++  #define SPINDLE_DIR_PIN -1                // No direction signal
++  #define SPINDLE_LASER_PWM_PIN 5             // RAMPS 1.4 servo header D5
+   #define SPINDLE_LASER_ACTIVE_STATE    LOW    // Set to "HIGH" if SPINDLE_LASER_ENA_PIN is active HIGH
+ 
+   #define SPINDLE_LASER_USE_PWM                // Enable if your controller supports setting the speed/power
+@@ -3937,7 +3942,7 @@
+       #define SPEED_POWER_INTERCEPT       0    // (%) 0-100 i.e., Minimum power percentage
+       #define SPEED_POWER_MIN             0    // (%) 0-100
+       #define SPEED_POWER_MAX           100    // (%) 0-100
+-      #define SPEED_POWER_STARTUP        80    // (%) M3/M4 speed/power default (with no arguments)
++      #define SPEED_POWER_STARTUP         0    // (%) M3/M4 speed/power default (with no arguments)
+     #endif
+ 
+     // Define the minimum and maximum test pulse time values for a laser test fire function
+diff --git a/Marlin/src/MarlinCore.cpp b/Marlin/src/MarlinCore.cpp
+index 8ef10bc..543f3b1 100644
+--- a/Marlin/src/MarlinCore.cpp
++++ b/Marlin/src/MarlinCore.cpp
+@@ -29,6 +29,9 @@
+  */
+ 
+ #include "MarlinCore.h"
++#if ENABLED(LASER_SD_FINISH_CUT)
++  #include "feature/laser_sd_finish.h"
++#endif
+ 
+ #include "HAL/shared/Delay.h"
+ #include "HAL/shared/esp_wifi.h"
+@@ -433,6 +436,16 @@ void Marlin::startOrResumeJob() {
+   }
+ 
+   inline void finishSDPrinting() {
++    #if ENABLED(LASER_SD_FINISH_CUT)
++      if (laser_sd_finish.pending()) {
++        if (queue.has_commands_queued()) return; // Finish processing the entire file first.
++        laser_sd_finish.finish();
++        if (card.flag.abort_sd_printing) {
++          marlin.setState(MF_RUNNING);
++          return;
++        }
++      }
++    #endif
+     if (queue.enqueue_one(F("M1001"))) {  // Keep trying until it gets queued
+       marlin.setState(MF_RUNNING);        // Signal to stop trying
+       TERN_(PASSWORD_AFTER_SD_PRINT_END, password.lock_machine());
+diff --git a/Marlin/src/feature/spindle_laser.cpp b/Marlin/src/feature/spindle_laser.cpp
+index 4ac3069..0c9ba25 100644
+--- a/Marlin/src/feature/spindle_laser.cpp
++++ b/Marlin/src/feature/spindle_laser.cpp
+@@ -30,6 +30,22 @@
+ 
+ #include "spindle_laser.h"
+ 
++#if ALL(HAS_MARLINUI_MENU, LASER_FEATURE)
++  #include "../gcode/gcode.h"
++
++  void SpindleLaser::test_fire_pulse() {
++    BUZZ(30, 3000);
++    cutter_mode = CUTTER_MODE_STANDARD;
++    #if LASER_SAFETY_TIMEOUT_MS > 0
++      // An explicit LCD test pulse starts its own inactivity window.
++      gcode.reset_stepper_timeout();
++    #endif
++    menu_set_enabled(true);
++    delay(testPulse);
++    menu_set_enabled(false);
++  }
++#endif
++
+ #if ENABLED(SPINDLE_SERVO)
+   #include "../module/servo.h"
+ #endif
+diff --git a/Marlin/src/feature/spindle_laser.h b/Marlin/src/feature/spindle_laser.h
+index 8305c1f..b1b3c7d 100644
+--- a/Marlin/src/feature/spindle_laser.h
++++ b/Marlin/src/feature/spindle_laser.h
+@@ -291,18 +291,7 @@ public:
+           apply_power(0);
+       }
+ 
+-      /**
+-       * Test fire the laser using the testPulse ms duration
+-       * Also fires with any PWM power that was previous set
+-       * If not set defaults to 80% power
+-       */
+-      static void test_fire_pulse() {
+-        BUZZ(30, 3000);
+-        cutter_mode = CUTTER_MODE_STANDARD; // Menu needs standard mode.
+-        menu_set_enabled(true);             // Laser On
+-        delay(testPulse);                   // Delay for time set by user in pulse ms menu screen.
+-        menu_set_enabled(false);            // Laser Off
+-      }
++      static void test_fire_pulse();
+     #endif // LASER_FEATURE
+ 
+   #endif // HAS_MARLINUI_MENU
+diff --git a/Marlin/src/gcode/control/M3-M5.cpp b/Marlin/src/gcode/control/M3-M5.cpp
+index 20062b4..9393076 100644
+--- a/Marlin/src/gcode/control/M3-M5.cpp
++++ b/Marlin/src/gcode/control/M3-M5.cpp
+@@ -89,7 +89,7 @@ void GcodeSuite::M3_M4(const bool is_M4) {
+     }
+   #endif
+ 
+-  auto get_s_power = [] {
++  auto get_s_power = [is_M4] {
+     if (parser.seenval('S')) {
+       const float v = parser.value_float();
+       cutter.menuPower = cutter.unitPower = TERN(LASER_POWER_TRAP, constrain( v, 0, CUTTER_POWER_MAX), cutter.power_to_range(v));
+@@ -98,8 +98,12 @@ void GcodeSuite::M3_M4(const bool is_M4) {
+       const float v = parser.value_float();
+       cutter.menuPower = cutter.unitPower = CUTTER_PWM_TO_SPWR(constrain(v, 0, 255));
+     }
+-    else if (cutter.cutter_mode == CUTTER_MODE_STANDARD)
+-      cutter.menuPower = cutter.unitPower = cutter.cpwr_to_upwr(SPEED_POWER_STARTUP);
++    else if (cutter.cutter_mode == CUTTER_MODE_STANDARD) {
++      // MarlinLaser files use bare M3 for full power in standard mode.
++      cutter.menuPower = cutter.unitPower = ENABLED(LASER_FEATURE) && !is_M4
++        ? cutter.mpower_max()
++        : cutter.cpwr_to_upwr(SPEED_POWER_STARTUP);
++    }
+ 
+     // PWM not implied, power converted to OCR from unit definition and on/off if not PWM.
+     cutter.power = TERN(SPINDLE_LASER_USE_PWM, cutter.upower_to_ocr(cutter.unitPower), cutter.unitPower > 0 ? 255 : 0);
+diff --git a/Marlin/src/gcode/gcode.cpp b/Marlin/src/gcode/gcode.cpp
+index 26b3ef4..f07cd50 100644
+--- a/Marlin/src/gcode/gcode.cpp
++++ b/Marlin/src/gcode/gcode.cpp
+@@ -34,6 +34,9 @@ GcodeSuite gcode;
+ 
+ #include "parser.h"
+ #include "queue.h"
++#if ENABLED(LASER_SD_FINISH_CUT)
++  #include "../feature/laser_sd_finish.h"
++#endif
+ #include "../module/motion.h"
+ 
+ #if ENABLED(PRINTCOUNTER)
+@@ -1253,7 +1256,11 @@ void GcodeSuite::process_next_command() {
+ 
+   // Parse the next command in the queue
+   parser.parse(command.buffer);
++  #if ENABLED(LASER_SD_FINISH_CUT)
++    laser_sd_finish.capture = command.from_sd && parser.command_letter == 'G' && parser.codenum <= 3;
++  #endif
+   process_parsed_command();
++  TERN_(LASER_SD_FINISH_CUT, laser_sd_finish.capture = false);
+ }
+ 
+ #pragma GCC diagnostic push
+diff --git a/Marlin/src/gcode/queue.cpp b/Marlin/src/gcode/queue.cpp
+index 7d3c763..3b5b0a5 100644
+--- a/Marlin/src/gcode/queue.cpp
++++ b/Marlin/src/gcode/queue.cpp
+@@ -105,7 +105,9 @@ char GCodeQueue::injected_commands[64]; // = { 0 }
+  */
+ void GCodeQueue::RingBuffer::commit_command(const bool skip_ok
+   OPTARG(HAS_MULTI_SERIAL, serial_index_t serial_ind/*=-1*/)
++  OPTARG(LASER_SD_FINISH_CUT, bool from_sd)
+ ) {
++  TERN_(LASER_SD_FINISH_CUT, commands[index_w].from_sd = from_sd);
+   commands[index_w].skip_ok = skip_ok;
+   TERN_(HAS_MULTI_SERIAL, commands[index_w].port = serial_ind);
+   TERN_(POWER_LOSS_RECOVERY, recovery.commit_sdpos(index_w));
+@@ -643,11 +645,12 @@ void GCodeQueue::get_serial_commands() {
+ 
+       CommandLine &command = ring_buffer.commands[ring_buffer.index_w];
+       const char sd_char = (char)n;
+-      const bool is_eol = ISEOL(sd_char);
+-      if (is_eol || card_eof) {
++      const bool is_eol = n >= 0 && ISEOL(sd_char);
++      if (n >= 0 && !is_eol)
++        process_stream_char(sd_char, sd_input_state, command.buffer, sd_count);
+ 
+-        // Reset stream state, terminate the buffer, and commit a non-empty command
+-        if (!is_eol && sd_count) ++sd_count;          // End of file with no newline
++      if (is_eol || card_eof) {
++        // Commit the final command also when EOF follows a non-newline character.
+         if (!process_line_done(sd_input_state, command.buffer, sd_count)) {
+ 
+           // M808 L saves the sdpos of the next line. M808 loops to a new sdpos.
+@@ -661,7 +664,9 @@ void GCodeQueue::get_serial_commands() {
+           #endif
+ 
+           // Put the new command into the buffer (no "ok" sent)
+-          ring_buffer.commit_command(true);
++          ring_buffer.commit_command(true
++            OPTARG(HAS_MULTI_SERIAL, serial_index_t())
++            OPTARG(LASER_SD_FINISH_CUT, true));
+ 
+           // Prime Power-Loss Recovery for the NEXT commit_command
+           TERN_(POWER_LOSS_RECOVERY, recovery.cmd_sdpos = card.getIndex());
+@@ -673,9 +678,6 @@ void GCodeQueue::get_serial_commands() {
+           TERN_(CREALITY_RTS, RTS_FileHasFinished());
+         }
+       }
+-      else {
+-        process_stream_char(sd_char, sd_input_state, command.buffer, sd_count);
+-      }
+     }
+   }
+ 
+diff --git a/Marlin/src/gcode/queue.h b/Marlin/src/gcode/queue.h
+index 3779cfc..f4ea66d 100644
+--- a/Marlin/src/gcode/queue.h
++++ b/Marlin/src/gcode/queue.h
+@@ -58,6 +58,7 @@ public:
+    */
+   struct CommandLine {
+     char buffer[MAX_CMD_SIZE];      //!< The command buffer
++    TERN_(LASER_SD_FINISH_CUT, bool from_sd;)
+     bool skip_ok;                   //!< Skip sending ok when command is processed?
+     #if HAS_MULTI_SERIAL
+       serial_index_t port;          //!< Serial port the command was received on
+@@ -83,6 +84,7 @@ public:
+ 
+     void commit_command(const bool skip_ok
+       OPTARG(HAS_MULTI_SERIAL, serial_index_t serial_ind=serial_index_t())
++      OPTARG(LASER_SD_FINISH_CUT, bool from_sd=false)
+     );
+ 
+     bool enqueue(const char *cmd, const bool skip_ok=true
+diff --git a/Marlin/src/lcd/dogm/marlinui_DOGM.cpp b/Marlin/src/lcd/dogm/marlinui_DOGM.cpp
+index 60a4771..8efe5c7 100644
+--- a/Marlin/src/lcd/dogm/marlinui_DOGM.cpp
++++ b/Marlin/src/lcd/dogm/marlinui_DOGM.cpp
+@@ -282,8 +282,7 @@ bool MarlinUI::detected() { return true; }
+   }
+ 
+   void MarlinUI::show_bootscreen() {
+-    TERN_(SHOW_CUSTOM_BOOTSCREEN, show_custom_bootscreen());
+-    show_marlin_bootscreen();
++    TERN(SHOW_CUSTOM_BOOTSCREEN, show_custom_bootscreen(), show_marlin_bootscreen());
+   }
+ 
+   void MarlinUI::bootscreen_completion(const millis_t sofar) {
+diff --git a/Marlin/src/lcd/menu/menu_configuration.cpp b/Marlin/src/lcd/menu/menu_configuration.cpp
+index 263550e..a61cf08 100644
+--- a/Marlin/src/lcd/menu/menu_configuration.cpp
++++ b/Marlin/src/lcd/menu/menu_configuration.cpp
+@@ -29,6 +29,9 @@
+ #if HAS_MARLINUI_MENU
+ 
+ #include "menu_item.h"
++#if ENABLED(LASER_SD_FINISH_CUT)
++  #include "../../feature/laser_sd_finish.h"
++#endif
+ 
+ #include "../../MarlinCore.h"
+ #include "../../module/temperature.h"
+@@ -639,6 +642,31 @@ void menu_advanced_settings();
+ 
+ #endif // CUSTOM_MENU_CONFIG
+ 
++#if ENABLED(LASER_TABLE_SIZE_MENU)
++  static void menu_laser_table() {
++    START_MENU();
++    BACK_ITEM(MSG_CONFIGURATION);
++    EDIT_ITEM_FAST_F(uint16_4, F("Taille X (mm)"), &motion.laser_table_x_mm, 1, X_BED_SIZE, motion.refresh_laser_table_limits);
++    EDIT_ITEM_FAST_F(uint16_4, F("Taille Y (mm)"), &motion.laser_table_y_mm, 1, Y_BED_SIZE, motion.refresh_laser_table_limits);
++    EDIT_ITEM(bool, MSG_LCD_SOFT_ENDSTOPS, &motion.soft_endstop._enabled);
++    ACTION_ITEM(MSG_STORE_EEPROM, ui.store_settings);
++    END_MENU();
++  }
++#endif
++
++#if ENABLED(LASER_SD_FINISH_CUT)
++  static void menu_laser_sd_finish() {
++    START_MENU();
++    BACK_ITEM(MSG_CONFIGURATION);
++    STATIC_ITEM_F(laser_sd_finish.mode_label());
++    ACTION_ITEM_F(F("Desactiver"), []{ laser_sd_finish.selected = LaserSDFinish::OFF; ui.refresh(); });
++    ACTION_ITEM_F(F("Coupe rouleau"), []{ laser_sd_finish.selected = LaserSDFinish::ROLL; ui.refresh(); });
++    ACTION_ITEM_F(F("Encadrement"), []{ laser_sd_finish.selected = LaserSDFinish::FRAME; ui.refresh(); });
++    EDIT_ITEM_FAST_F(uint16_4, F("Marge (mm)"), &laser_sd_finish.margin_mm, 1, 999);
++    END_MENU();
++  }
++#endif
++
+ void menu_configuration() {
+   const bool busy = marlin.printer_busy();
+ 
+@@ -655,6 +683,14 @@ void menu_configuration() {
+     }
+   #endif
+ 
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    if (!busy) SUBMENU_F(F("Taille de la table"), menu_laser_table);
++  #endif
++
++  #if ENABLED(LASER_SD_FINISH_CUT)
++    if (!busy) SUBMENU_F(F("Fin de coupe"), menu_laser_sd_finish);
++  #endif
++
+   SUBMENU(MSG_ADVANCED_SETTINGS, menu_advanced_settings);
+ 
+   #if IS_KINEMATIC
+diff --git a/Marlin/src/module/motion.cpp b/Marlin/src/module/motion.cpp
+index 55658a1..0c70cda 100644
+--- a/Marlin/src/module/motion.cpp
++++ b/Marlin/src/module/motion.cpp
+@@ -1334,11 +1334,23 @@ void Motion::restore_feedrate_and_scaling() {
+   #define _AMIN(A) A##_MIN_POS
+   #define _AMAX(A) A##_MAX_POS
+   Motion::soft_endstops_t Motion::soft_endstop = {
+-    true, false,
++    DISABLED(LASER_TABLE_SIZE_MENU), false,
+     { MAPLIST(_AMIN, MAIN_AXIS_NAMES) },
+     { MAPLIST(_AMAX, MAIN_AXIS_NAMES) },
+   };
+ 
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    uint16_t Motion::laser_table_x_mm = X_BED_SIZE,
++             Motion::laser_table_y_mm = Y_BED_SIZE;
++
++    void Motion::refresh_laser_table_limits() {
++      LIMIT(laser_table_x_mm, 1, X_BED_SIZE);
++      LIMIT(laser_table_y_mm, 1, Y_BED_SIZE);
++      update_software_endstops(X_AXIS);
++      update_software_endstops(Y_AXIS);
++    }
++  #endif
++
+   /**
+    * Software endstops can be used to monitor the open end of
+    * an axis that has a hardware endstop on the other end. Or
+@@ -1419,6 +1431,11 @@ void Motion::restore_feedrate_and_scaling() {
+ 
+     #endif
+ 
++    #if ENABLED(LASER_TABLE_SIZE_MENU)
++      if (axis == X_AXIS) soft_endstop.max.x = soft_endstop.min.x + laser_table_x_mm;
++      if (axis == Y_AXIS) soft_endstop.max.y = soft_endstop.min.y + laser_table_y_mm;
++    #endif
++
+     if (DEBUGGING(LEVELING))
+       SERIAL_ECHOLNPGM("Axis ", C(AXIS_CHAR(axis)), " min:", soft_endstop.min[axis], " max:", soft_endstop.max[axis]);
+   }
+diff --git a/Marlin/src/module/motion.h b/Marlin/src/module/motion.h
+index 8a1467b..d3e269d 100644
+--- a/Marlin/src/module/motion.h
++++ b/Marlin/src/module/motion.h
+@@ -483,6 +483,11 @@ public:
+ 
+   static soft_endstops_t soft_endstop;
+ 
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    static uint16_t laser_table_x_mm, laser_table_y_mm;
++    static void refresh_laser_table_limits();
++  #endif
++
+   #if HAS_SOFTWARE_ENDSTOPS
+     static void apply_limits(xyz_pos_t &target);
+     static void update_software_endstops(const AxisEnum axis
+diff --git a/Marlin/src/module/planner.cpp b/Marlin/src/module/planner.cpp
+index 289c8d7..c16ef83 100644
+--- a/Marlin/src/module/planner.cpp
++++ b/Marlin/src/module/planner.cpp
+@@ -74,6 +74,9 @@
+ #endif
+ #include "../lcd/marlinui.h"
+ #include "../gcode/parser.h"
++#if ENABLED(LASER_SD_FINISH_CUT)
++  #include "../feature/laser_sd_finish.h"
++#endif
+ 
+ #include "../MarlinCore.h"
+ 
+@@ -2951,6 +2954,13 @@ bool Planner::buffer_segment(const abce_pos_t &abce
+     #endif
+   //*/
+ 
++  #if ENABLED(LASER_SD_FINISH_CUT)
++    const bool track_cut = laser_sd_finish.capture && laser_sd_finish.pending();
++    xy_pos_t cut_start;
++    if (track_cut)
++      cut_start.set(position.x * mm_per_step[X_AXIS], position.y * mm_per_step[Y_AXIS]);
++  #endif
++
+   // Queue the movement. Return 'false' if the move was not queued.
+   if (!_buffer_steps(target
+       OPTARG(HAS_POSITION_FLOAT, target_float)
+@@ -2958,6 +2968,12 @@ bool Planner::buffer_segment(const abce_pos_t &abce
+       , fr_mm_s, extruder, hints
+   )) return false;
+ 
++  #if ENABLED(LASER_SD_FINISH_CUT)
++    if (track_cut) {
++      const xy_pos_t cut_end = { position.x * mm_per_step[X_AXIS], position.y * mm_per_step[Y_AXIS] };
++      laser_sd_finish.record(cut_start, cut_end, fr_mm_s);
++    }
++  #endif
+   stepper.wake_up();
+   return true;
+ } // buffer_segment()
+diff --git a/Marlin/src/module/settings.cpp b/Marlin/src/module/settings.cpp
+index 81db8e4..fb75336 100644
+--- a/Marlin/src/module/settings.cpp
++++ b/Marlin/src/module/settings.cpp
+@@ -35,8 +35,14 @@
+  *       either sets a Sane Default, or results in No Change to the existing value.
+  */
+ 
++#include "settings.h"
++
+ // Change EEPROM version if the structure changes
+-#define EEPROM_VERSION "V91"
++#if ENABLED(LASER_TABLE_SIZE_MENU)
++  #define EEPROM_VERSION "P02"
++#else
++  #define EEPROM_VERSION "V91"
++#endif
+ #define EEPROM_OFFSET 100
+ 
+ // Check the integrity of data offsets.
+@@ -44,8 +50,6 @@
+ //#define DEBUG_EEPROM_READWRITE
+ //#define DEBUG_EEPROM_OBSERVE
+ 
+-#include "settings.h"
+-
+ #if ENABLED(NOVIN3DP_GALAXY_UI)
+   #include "../lcd/tft/galaxy/gx_core.h"
+ #endif
+@@ -257,6 +261,11 @@ typedef struct SettingsDataStruct {
+     xyz_pos_t home_offset;                              // M206 XYZ / M665 TPZ
+   #endif
+ 
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    uint16_t laser_table_x_mm, laser_table_y_mm;
++    bool laser_table_limits_enabled;
++  #endif
++
+   //
+   // Hotend Offset
+   //
+@@ -814,7 +823,11 @@ void MarlinSettings::postprocess() {
+   #endif
+ 
+   // Software endstops depend on home_offset
+-  LOOP_NUM_AXES(i) motion.update_software_endstops((AxisEnum)i);
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    motion.refresh_laser_table_limits();
++  #else
++    LOOP_NUM_AXES(i) motion.update_software_endstops((AxisEnum)i);
++  #endif
+ 
+   TERN_(ENABLE_LEVELING_FADE_HEIGHT, set_z_fade_height(new_z_fade_height, false)); // false = no report
+ 
+@@ -1022,6 +1035,13 @@ void MarlinSettings::postprocess() {
+     }
+     #endif // NUM_AXES
+ 
++    #if ENABLED(LASER_TABLE_SIZE_MENU)
++      _FIELD_TEST(laser_table_x_mm);
++      EEPROM_WRITE(motion.laser_table_x_mm);
++      EEPROM_WRITE(motion.laser_table_y_mm);
++      EEPROM_WRITE(motion.soft_endstop._enabled);
++    #endif
++
+     //
+     // Hotend Offsets
+     //
+@@ -2136,6 +2156,13 @@ void MarlinSettings::postprocess() {
+       }
+       #endif // NUM_AXES
+ 
++      #if ENABLED(LASER_TABLE_SIZE_MENU)
++        _FIELD_TEST(laser_table_x_mm);
++        EEPROM_READ(motion.laser_table_x_mm);
++        EEPROM_READ(motion.laser_table_y_mm);
++        EEPROM_READ(motion.soft_endstop._enabled);
++      #endif
++
+       //
+       // Hotend Offsets
+       //
+@@ -3602,6 +3629,12 @@ void MarlinSettings::reset() {
+   //
+   TERN_(HAS_HOTEND_OFFSET, motion.reset_hotend_offsets());
+ 
++  #if ENABLED(LASER_TABLE_SIZE_MENU)
++    motion.laser_table_x_mm = X_BED_SIZE;
++    motion.laser_table_y_mm = Y_BED_SIZE;
++    motion.soft_endstop._enabled = false;
++  #endif
++
+   //
+   // Spindle Acceleration
+   //
+diff --git a/Marlin/src/pins/ramps/pins_RAMPS.h b/Marlin/src/pins/ramps/pins_RAMPS.h
+index 9169dff..c29743c 100644
+--- a/Marlin/src/pins/ramps/pins_RAMPS.h
++++ b/Marlin/src/pins/ramps/pins_RAMPS.h
+@@ -321,7 +321,9 @@
+       #define SPINDLE_LASER_PWM_PIN            6  // Hardware PWM
+     #endif
+     #define SPINDLE_LASER_ENA_PIN              4  // Pullup or pulldown!
+-    #define SPINDLE_DIR_PIN                    5
++    #ifndef SPINDLE_DIR_PIN
++      #define SPINDLE_DIR_PIN                  5
++    #endif
+   #elif HAS_FREE_AUX2_PINS
+     #define SPINDLE_LASER_PWM_PIN        AUX2_07  // Hardware PWM
+     #define SPINDLE_LASER_ENA_PIN        AUX2_06  // Pullup or pulldown!
+diff --git a/Marlin/src/sd/cardreader.cpp b/Marlin/src/sd/cardreader.cpp
+index 55c7413..3d6cc0c 100644
+--- a/Marlin/src/sd/cardreader.cpp
++++ b/Marlin/src/sd/cardreader.cpp
+@@ -31,6 +31,9 @@
+ //#define DEBUG_CARDREADER
+ 
+ #include "cardreader.h"
++#if ENABLED(LASER_SD_FINISH_CUT)
++  #include "../feature/laser_sd_finish.h"
++#endif
+ 
+ #include "../libs/hex_print.h"
+ #include "../lcd/marlinui.h"
+@@ -877,6 +880,7 @@ void CardReader::endFilePrintNow(TERN_(SD_RESORT, const bool re_sort/*=false*/))
+ }
+ 
+ void CardReader::abortFilePrintNow(TERN_(SD_RESORT, const bool re_sort/*=false*/)) {
++  TERN_(LASER_SD_FINISH_CUT, laser_sd_finish.cancel());
+   flag.sdprinting = flag.sdprintdone = false;
+   endFilePrintNow(TERN_(SD_RESORT, re_sort));
+ }
+@@ -985,6 +989,7 @@ void CardReader::openFileRead(const char * const path, const uint8_t subcall_typ
+   if (!fname) return openFailed(path);
+ 
+   if (myfile.open(diveDirPtr, fname, O_READ)) {
++    TERN_(LASER_SD_FINISH_CUT, if (!subcall_type) laser_sd_finish.begin());
+     filesize = myfile.fileSize();
+     sdpos = 0;
+ 
+diff --git a/Marlin/src/sd/cardreader.h b/Marlin/src/sd/cardreader.h
+index 6fec9d6..72bb677 100644
+--- a/Marlin/src/sd/cardreader.h
++++ b/Marlin/src/sd/cardreader.h
+@@ -250,7 +250,10 @@ public:
+   static void endFilePrintNow(TERN_(SD_RESORT, const bool re_sort=false));
+   static void abortFilePrintNow(TERN_(SD_RESORT, const bool re_sort=false));
+   static void fileHasFinished();
+-  static void abortFilePrintSoon() { flag.abort_sd_printing = isFileOpen(); }
++  static void abortFilePrintSoon() {
++    // At EOF the file is closed, but an SD finishing move may still be running.
++    flag.abort_sd_printing = isFileOpen() || TERN0(LASER_SD_FINISH_CUT, flag.sdprinting && flag.sdprintdone);
++  }
+   static void pauseSDPrint()       { flag.sdprinting = false; }
+   static bool isPrinting()         { return flag.sdprinting; }
+   static bool isStillPrinting()    { return flag.sdprinting && !flag.abort_sd_printing; }
+diff --git a/Marlin/_Bootscreen.h b/Marlin/_Bootscreen.h
+new file mode 100644
+index 0000000..8e38d66
+--- /dev/null
++++ b/Marlin/_Bootscreen.h
+@@ -0,0 +1,72 @@
++#pragma once
++
++// Logo Papafly fourni par le proprietaire, bitmap monochrome pour le ST7920.
++#define CUSTOM_BOOTSCREEN_BMPWIDTH 64
++#define CUSTOM_BOOTSCREEN_TIMEOUT 1800
++
++const unsigned char custom_start_bmp[] PROGMEM = {
++  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x00, 0xFF, 0xC0, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x07, 0xFF, 0xF8, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x1F, 0xFF, 0xFE, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x7F, 0xFF, 0xFF, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x80, 0x00,
++  0x00, 0x00, 0x01, 0xFF, 0xFF, 0xFF, 0xC0, 0x00,
++  0x00, 0x00, 0x03, 0xFF, 0xFF, 0xFF, 0xE0, 0x00,
++  0x00, 0x00, 0x07, 0xFF, 0xFF, 0xFF, 0xE0, 0x00,
++  0x00, 0x00, 0x0F, 0xFF, 0xFF, 0xFF, 0xF0, 0x00,
++  0x00, 0x00, 0x1F, 0xFF, 0xFF, 0xFF, 0xF0, 0x00,
++  0x00, 0x00, 0x1F, 0xE0, 0x00, 0xFF, 0xF0, 0x00,
++  0x00, 0x00, 0x3E, 0x0F, 0x00, 0x1F, 0xF8, 0x00,
++  0x00, 0x00, 0x38, 0xFE, 0x00, 0x07, 0xF8, 0x00,
++  0x00, 0x00, 0x23, 0xFC, 0x00, 0x03, 0xF8, 0x00,
++  0x00, 0x00, 0x1F, 0xF8, 0x00, 0x01, 0xF8, 0x00,
++  0x00, 0x00, 0x3F, 0xF8, 0x00, 0x00, 0xF8, 0x00,
++  0x00, 0x00, 0x7F, 0xF0, 0x00, 0x06, 0xF0, 0x00,
++  0x00, 0x00, 0x7F, 0xF0, 0x00, 0x07, 0x70, 0x00,
++  0x00, 0x00, 0x7F, 0xE0, 0x00, 0x0F, 0x70, 0x00,
++  0x00, 0x00, 0x7F, 0xE0, 0x00, 0x1F, 0x60, 0x00,
++  0x00, 0x00, 0xFF, 0xE0, 0x00, 0x3F, 0x60, 0x00,
++  0x00, 0x00, 0xFF, 0xC0, 0x00, 0x7F, 0x40, 0x00,
++  0x00, 0x00, 0xFF, 0xC0, 0x00, 0x7F, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0xE0, 0x00, 0xFE, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0xE0, 0x01, 0xFE, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0xD0, 0x03, 0xFC, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0x99, 0x87, 0xF0, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0x8B, 0xCF, 0xC0, 0x00, 0x00,
++  0x00, 0x00, 0xFF, 0x8F, 0xD8, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x87, 0xB0, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x87, 0xE0, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x03, 0xC0, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x03, 0xE0, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x03, 0xF8, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x01, 0xD8, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x00, 0x40, 0x00, 0x00, 0x00,
++  0x00, 0x01, 0xFF, 0x00, 0x60, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xFE, 0x00, 0x60, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xFC, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x03, 0xF8, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x07, 0xE0, 0x00, 0x00, 0x00, 0x01, 0x98, 0x00,
++  0x0F, 0xF0, 0x00, 0x00, 0x00, 0x07, 0xDC, 0x00,
++  0x0F, 0xF8, 0x00, 0x00, 0x00, 0x07, 0xF8, 0x00,
++  0x0E, 0x38, 0x00, 0x00, 0x00, 0x0E, 0x38, 0x00,
++  0x1E, 0x38, 0xEC, 0xDC, 0x1E, 0x9F, 0x39, 0x8C,
++  0x1E, 0x3B, 0xFC, 0xFE, 0x3F, 0xFF, 0xBB, 0x9C,
++  0x1C, 0x7B, 0xFD, 0xFF, 0x7F, 0xDF, 0xFB, 0x9C,
++  0x1F, 0xF7, 0x1D, 0xC7, 0x73, 0x9C, 0x73, 0x9C,
++  0x1F, 0xE7, 0x1D, 0xC7, 0xF3, 0x9C, 0x77, 0x3C,
++  0x3F, 0x87, 0x39, 0xCF, 0xE3, 0x9C, 0x77, 0x38,
++  0x38, 0x07, 0xFB, 0xFE, 0xF7, 0x9C, 0x77, 0xF8,
++  0x38, 0x07, 0xFB, 0xFC, 0x7F, 0xBC, 0x73, 0xF8,
++  0x38, 0x03, 0xFB, 0xF8, 0x3F, 0x18, 0x71, 0xF8,
++  0x00, 0x00, 0x03, 0x80, 0x00, 0x00, 0x06, 0x70,
++  0x00, 0x00, 0x03, 0x80, 0x00, 0x00, 0x07, 0xF0,
++  0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0xC0,
++  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
++};
+diff --git a/Marlin/src/feature/laser_sd_finish.cpp b/Marlin/src/feature/laser_sd_finish.cpp
+new file mode 100644
+index 0000000..e6a5322
+--- /dev/null
++++ b/Marlin/src/feature/laser_sd_finish.cpp
+@@ -0,0 +1,150 @@
++#include "laser_sd_finish.h"
++
++#if ENABLED(LASER_SD_FINISH_CUT)
++
++#include "spindle_laser.h"
++#include "../MarlinCore.h"
++#include "../gcode/gcode.h"
++#include "../lcd/marlinui.h"
++#include "../module/motion.h"
++#include "../module/planner.h"
++#include "../sd/cardreader.h"
++
++LaserSDFinish laser_sd_finish;
++
++FSTR_P LaserSDFinish::mode_label() const {
++  switch (selected) {
++    case ROLL: return F("Actif: rouleau");
++    case FRAME: return F("Actif: cadre");
++    default: return F("Desactive");
++  }
++}
++
++void LaserSDFinish::begin() {
++  active_mode = selected;
++  active_margin_mm = margin_mm;
++  selected = OFF; // Explicitly arm each new SD job.
++  has_cut = false;
++  capture_error = nullptr;
++}
++
++void LaserSDFinish::cancel() {
++  active_mode = OFF;
++  capture = false;
++}
++
++void LaserSDFinish::record(const xy_pos_t &start, const xy_pos_t &end, const feedRate_t feedrate) {
++  if (!pending() || !capture || capture_error || (start.x == end.x && start.y == end.y)) return;
++
++  // A file must use ordinary M3/M5. Inline power cannot be inferred from cutter.power.
++  if (cutter.cutter_mode != CUTTER_MODE_STANDARD) {
++    capture_error = F("Mode laser inline");
++    return;
++  }
++  if (!cutter.enabled() || !cutter.power) return;
++  if (!motion.all_axes_trusted()) {
++    capture_error = F("Origine XY requise");
++    return;
++  }
++  if (!isfinite(feedrate) || feedrate <= 0) {
++    capture_error = F("Vitesse invalide");
++    return;
++  }
++
++  if (!has_cut) {
++    minimum = maximum = start;
++    has_cut = true;
++  }
++  minimum.x = _MIN(minimum.x, start.x, end.x);
++  minimum.y = _MIN(minimum.y, start.y, end.y);
++  maximum.x = _MAX(maximum.x, start.x, end.x);
++  maximum.y = _MAX(maximum.y, start.y, end.y);
++  cut_feedrate = feedrate;
++  cut_power = cutter.power;
++}
++
++static bool finish_can_move() {
++  return marlin.isRunning() && card.isStillPrinting() && card.flag.sdprintdone && card.isInserted()
++      && motion.all_axes_trusted() && cutter.cutter_mode != CUTTER_MODE_ERROR;
++}
++
++static void finish_laser_off() {
++  cutter.power = cutter.unitPower = 0;
++  cutter.kill();
++}
++
++static bool wait_for_finish_moves() {
++  while (planner.busy() && finish_can_move()) marlin.idle();
++  if (finish_can_move()) return true;
++
++  finish_laser_off();
++  card.flag.abort_sd_printing = true;
++  motion.quickstop_stepper();
++  return false;
++}
++
++static bool queue_finish_move(const float x, const float y, const feedRate_t feedrate) {
++  if (!finish_can_move()) return false;
++  xyze_pos_t target = motion.position;
++  target.x = x;
++  target.y = y;
++  if (!planner.buffer_line(target, feedrate)) return false;
++  motion.position = target;
++  return true;
++}
++
++void LaserSDFinish::finish() {
++  const Mode mode = active_mode;
++  cancel();
++
++  const float table_x = motion.laser_table_x_mm, table_y = motion.laser_table_y_mm;
++  const float cut_x = maximum.x + active_margin_mm;
++  const float cut_y = mode == ROLL ? table_y : maximum.y + active_margin_mm;
++
++  FSTR_P reason = capture_error;
++  if (!reason) {
++    if (!motion.all_axes_trusted())
++      reason = F("Origine XY perdue");
++    else if (!has_cut)
++      reason = F("Aucune coupe");
++    else if (!finish_can_move())
++      reason = F("SD ou laser arrete");
++    else if (minimum.x < 0 || minimum.y < 0 || maximum.y > table_y
++             || cut_x <= 0 || cut_y <= 0 || cut_x > table_x || cut_y > table_y
++             || motion.position.x < 0 || motion.position.y < 0
++             || motion.position.x > table_x || motion.position.y > table_y) {
++      reason = F("Finition hors table");
++      SERIAL_ECHO_MSG("Finition XY: limite ", cut_x, ", ", cut_y, " ; table ", table_x, ", ", table_y);
++    }
++  }
++  if (reason) {
++    SERIAL_ECHO_MSG("Finition ignoree: ", reason);
++    ui.set_status(reason);
++    return;
++  }
++
++  // Wait for the last file moves before switching off and positioning.
++  if (!wait_for_finish_moves()) return;
++  gcode.process_subcommands_now(F("M5 I"));
++  LCD_MESSAGE_F("Fin de coupe...");
++  if (!queue_finish_move(cut_x, 0, cut_feedrate) || !wait_for_finish_moves()) return;
++
++  gcode.reset_stepper_timeout();
++  cutter.set_enabled(true); // Current power is still zero.
++  cutter.power = cut_power; // Applied by the stepper ISR when the powered block starts.
++  const bool queued = queue_finish_move(cut_x, cut_y, cut_feedrate)
++                   && (mode == ROLL || queue_finish_move(0, cut_y, cut_feedrate));
++  if (!queued) {
++    finish_laser_off();
++    card.flag.abort_sd_printing = true;
++    motion.quickstop_stepper();
++    return;
++  }
++
++  const bool completed = wait_for_finish_moves();
++  finish_laser_off();
++  if (completed && queue_finish_move(0, 0, cut_feedrate))
++    wait_for_finish_moves();
++}
++
++#endif
+diff --git a/Marlin/src/feature/laser_sd_finish.h b/Marlin/src/feature/laser_sd_finish.h
+new file mode 100644
+index 0000000..ffb4826
+--- /dev/null
++++ b/Marlin/src/feature/laser_sd_finish.h
+@@ -0,0 +1,35 @@
++#pragma once
++
++// Optional end-of-file trim for MarlinLaser's Cartesian XY cutter.
++#include "../inc/MarlinConfig.h"
++
++#if ENABLED(LASER_SD_FINISH_CUT)
++
++class LaserSDFinish {
++public:
++  enum Mode : uint8_t { OFF, ROLL, FRAME };
++
++  Mode selected = OFF;
++  uint16_t margin_mm = 10;
++  bool capture = false;
++
++  FSTR_P mode_label() const;
++  void begin();
++  void cancel();
++  bool pending() const { return active_mode != OFF; }
++  void record(const xy_pos_t &start, const xy_pos_t &end, feedRate_t feedrate);
++  void finish();
++
++private:
++  Mode active_mode = OFF;
++  uint16_t active_margin_mm = 0;
++  FSTR_P capture_error = nullptr;
++  bool has_cut = false;
++  xy_pos_t minimum, maximum;
++  feedRate_t cut_feedrate;
++  uint8_t cut_power;
++};
++
++extern LaserSDFinish laser_sd_finish;
++
++#endif

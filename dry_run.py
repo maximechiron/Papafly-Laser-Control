@@ -7,7 +7,8 @@ import time
 from dataclasses import dataclass
 
 from jobs import MOVES, dwell_milliseconds, read_commands
-from sd_job import prepared_file
+from sd_job import export_name, prepared_file
+from workspace import bounded, positive
 
 
 @dataclass
@@ -23,6 +24,10 @@ class Plan:
     cut_speed: int
     travel_speed: int
     nominal_seconds: float
+    power_cap: int
+    source_power: int
+    effective_power: int
+    calibration: dict = None
 
 
 def arc_geometry(start, target, center, clockwise):
@@ -52,15 +57,19 @@ def numeric(value):
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
+def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_cap=None):
     if not (1 <= width <= 2500 and 1 <= height <= 1700):
         raise ValueError("Dimensions de table hors plage. Saisis X de 1 à 2500 mm et Y de 1 à 1700 mm.")
     if not 60 <= speed <= 2400:
         raise ValueError("Vitesse d’essai hors plage.")
-    if cut_speed is not None and not 60 <= cut_speed <= 6000:
-        raise ValueError("Avance de coupe hors plage (60 à 6000 mm/min).")
-    if travel_speed is not None and not 60 <= travel_speed <= 6000:
-        raise ValueError("Avance à vide hors plage (60 à 6000 mm/min).")
+    if cut_speed is not None:
+        positive(cut_speed, "Avance de coupe")
+    if travel_speed is not None:
+        positive(travel_speed, "Avance à vide")
+    if power_cap is not None:
+        bounded(power_cap, 1, 100, "Plafond laser (%)")
+    max_pwm = 255 if power_cap is None else power_cap * 255 // 100
+    source_power = effective_power = 0
     position = [0., 0.]
     relative = False
     feed = speed
@@ -87,8 +96,11 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
                 power = args.get("S", 255)
                 if not 0 <= power <= 255 or power != int(power):
                     raise ValueError(f"Ligne {line} : puissance S hors plage ou non entière.")
+                source_power = max(source_power, int(power))
+                power = min(int(power), max_pwm)
+                effective_power = max(effective_power, power)
                 powered = power > 0
-                sd_lines.append(f"M3 S{int(power)}" if "S" in args else "M3")
+                sd_lines.append(f"M3 S{power}" if "S" in args or max_pwm < 255 else "M3")
             elif code == "M5":
                 powered = False
                 sd_lines.append("M5")
@@ -98,8 +110,8 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
         if code not in MOVES or set(args) - set(MOVES[code] + "Z"):
             raise ValueError(f"Ligne {line} : {code} ou ses paramètres ne sont pas pris en charge.")
         if "F" in args:
-            if args["F"] < 60:
-                raise ValueError(f"Ligne {line} : avance inférieure à 60 mm/min.")
+            if args["F"] <= 0 or numeric(args["F"]) == "0":
+                raise ValueError(f"Ligne {line} : avance non positive ou trop petite pour être exportée.")
             original_feed = args["F"]
             feed = min(speed, original_feed)
         if not (set(args) & {"X", "Y", "I", "J", "R"}):
@@ -154,7 +166,7 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
                 sd_valid = False
         sd_lines.append(path_command + (f" F{numeric(sd_feed)}" if sd_feed is not None else ""))
         if sd_feed:
-            nominal_seconds += distance * 60 / min(sd_feed, 6000)
+            nominal_seconds += distance * 60 / sd_feed
         sd_move_lines.append(len(sd_lines) - 1)
         position = target
     if not commands:
@@ -163,7 +175,8 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None):
     exportable = sd_valid and power_seen and not powered
     name = prepared_file(sd_lines)[0] if exportable else None
     return Plan(commands, position, (width, height), tuple(peak), preview,
-                sd_lines if exportable else None, name, sd_move_lines, cut_speed, travel_speed, nominal_seconds)
+                sd_lines if exportable else None, name, sd_move_lines, cut_speed, travel_speed, nominal_seconds,
+                power_cap, source_power, effective_power)
 
 
 class DryRun:
@@ -201,9 +214,13 @@ class DryRun:
                         can_download=self.state in {"ready", "done"} and self.plan.sd_lines is not None,
                         limits=self.plan.limits if self.plan else None,
                         preview_available=bool(self.plan),
-                        sd_name=self.plan.sd_name if self.plan else None,
+                        download_name=export_name(self.filename, self.plan.cut_speed, self.plan.travel_speed, self.plan.power_cap) if self.plan else None,
                         cut_speed=self.plan.cut_speed if self.plan else None,
                         travel_speed=self.plan.travel_speed if self.plan else None,
+                        calibration=self.plan.calibration if self.plan else None,
+                        power_cap=self.plan.power_cap if self.plan else None,
+                        source_power=self.plan.source_power if self.plan else None,
+                        effective_power=self.plan.effective_power if self.plan else None,
                         nominal_seconds=round(self.plan.nominal_seconds) if self.plan else None)
 
     def preview(self):
@@ -211,10 +228,14 @@ class DryRun:
             return dict(revision=self.revision, segments=self.plan.preview if self.plan else [])
 
     def download(self):
+        return self.download_with_name()[1]
+
+    def download_with_name(self):
         with self.guard:
             if self.state not in {"ready", "done"} or not self.plan or self.plan.sd_lines is None:
                 raise ValueError("Charge un fichier de découpe compatible avant l’export SD.")
-            return ("\n".join(self.plan.sd_lines) + "\n").encode("ascii")
+            name = export_name(self.filename, self.plan.cut_speed, self.plan.travel_speed, self.plan.power_cap)
+            return name, ("\n".join(self.plan.sd_lines) + "\n").encode("ascii")
 
     def change_pause(self, paused):
         with self.gate:
