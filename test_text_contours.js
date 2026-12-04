@@ -58,3 +58,24 @@ for (let i=0;i<fredoka.length;i++) {
   if(i)assert.notDeepEqual(glyphs.A,fredoka[i-1].glyphs.A);
 }
 console.log('Fredoka: five distinct native weights, kerning, accents and counters verified.');
+
+const fuse = vm.runInContext('mergeTextOutlines', context);
+const box = (x1,y1,x2,y2) => [[x1,y1],[x2,y1],[x2,y2],[x1,y2]];
+const area = ring => ring.reduce((sum,[x,y],i) => {
+  const [nextX,nextY] = ring[(i+1)%ring.length];
+  return sum+(x*nextY-y*nextX)/2;
+},0);
+const blended = fuse([box(0,0,10,10),box(5,-3,8,13),box(1,1,3,3).reverse()]);
+assert.equal(blended.length,2);
+assert.deepEqual(Array.from(blended,area).sort((a,b)=>a-b),[-4,118]);
+assert.equal(fuse([box(0,0,10,10),box(10,0,20,10)]).length,1);
+assert.equal(fuse([box(0,0,10,10),box(10,10,20,20)]).length,2);
+for (const {glyphs,kerning} of fredoka) {
+  const raw = trace('Papafly',glyphs,35,kerning);
+  assert.equal(raw.length,14);
+  const merged = fuse(raw.map(ring=>ring.map(([x,y])=>[x/200,y/200])));
+  assert.equal(merged.length,11, 'only 7 exteriors and 4 counters should be cut');
+  assert.equal(merged.filter(ring=>area(ring)>0).length,7);
+  assert.equal(merged.filter(ring=>area(ring)<0).length,4);
+}
+console.log('Overlapping outlines fused in all five Fredoka styles; holes retained.');

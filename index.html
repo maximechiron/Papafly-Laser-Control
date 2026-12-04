@@ -1870,6 +1870,103 @@ function vectorTextContours(text,glyphs,height,kerning={}){
   }
   return contours;
 }
+// A glyph may contain overlapping solid shapes. Divide the outlines at
+// intersections and keep only edges that separate ink from empty space.
+function mergeTextOutlines(paths){
+  const precision=1e-6, parameterTolerance=1e-9;
+  const cross=(x,y,u,v)=>x*v-y*u;
+  const edges=[];
+  for(const path of paths)for(let i=0;i<path.length;i++){
+    const [x,y]=path[i], [u,v]=path[(i+1)%path.length];
+    const dx=u-x, dy=v-y, length=Math.hypot(dx,dy);
+    if(length<=precision)continue;
+    edges.push({x,y,dx,dy,length,minX:Math.min(x,u),maxX:Math.max(x,u),
+      minY:Math.min(y,v),maxY:Math.max(y,v),stops:[0,1]});
+  }
+  edges.sort((a,b)=>a.minX-b.minX);
+  function split(a,b){
+    const x=b.x-a.x, y=b.y-a.y, divisor=cross(a.dx,a.dy,b.dx,b.dy);
+    const inRange=t=>t>=-parameterTolerance&&t<=1+parameterTolerance;
+    const add=(edge,t)=>{if(t>parameterTolerance&&t<1-parameterTolerance)edge.stops.push(t);};
+    if(Math.abs(divisor)>parameterTolerance*a.length*b.length){
+      const t=cross(x,y,b.dx,b.dy)/divisor, u=cross(x,y,a.dx,a.dy)/divisor;
+      if(inRange(t)&&inRange(u)){add(a,t);add(b,u);}
+    }else if(Math.abs(cross(x,y,a.dx,a.dy))<=precision*a.length){
+      const project=(edge,px,py)=>((px-edge.x)*edge.dx+(py-edge.y)*edge.dy)/edge.length**2;
+      add(a,project(a,b.x,b.y));add(a,project(a,b.x+b.dx,b.y+b.dy));
+      add(b,project(b,a.x,a.y));add(b,project(b,a.x+a.dx,a.y+a.dy));
+    }
+  }
+  for(let i=0;i<edges.length;i++){
+    const a=edges[i];
+    for(let j=i+1;j<edges.length&&edges[j].minX<=a.maxX+precision;j++){
+      const b=edges[j];
+      if(b.minY<=a.maxY+precision&&a.minY<=b.maxY+precision)split(a,b);
+    }
+  }
+  if(!edges.length)return [];
+  let minY=Infinity,maxY=-Infinity;
+  for(const edge of edges){minY=Math.min(minY,edge.minY);maxY=Math.max(maxY,edge.maxY);}
+  const bands=Array.from({length:64},()=>[]);
+  const band=y=>Math.max(0,Math.min(63,Math.floor((y-minY)/(maxY-minY||1)*64)));
+  for(const edge of edges){
+    if(edge.dy===0)continue;
+    for(let row=band(edge.minY);row<=band(edge.maxY);row++)bands[row].push(edge);
+  }
+  function filled(x,y){
+    let winding=0;
+    for(const edge of bands[band(y)]){
+      if(y<edge.minY||y>=edge.maxY||edge.maxX<=x)continue;
+      if(edge.x+(y-edge.y)*edge.dx/edge.dy>x)winding+=Math.sign(edge.dy);
+    }
+    return winding!==0;
+  }
+  const vertices=new Map(), outgoing=new Map(), arcs=new Map();
+  function vertex(x,y){
+    const column=Math.round(x/precision), row=Math.round(y/precision);
+    const key=column+','+row;
+    if(vertices.has(key))return key;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const neighbor=(column+dx)+','+(row+dy), point=vertices.get(neighbor);
+      if(point&&Math.hypot(x-point[0],y-point[1])<=precision)return neighbor;
+    }
+    vertices.set(key,[x,y]);
+    return key;
+  }
+  for(const edge of edges){
+    edge.stops.sort((a,b)=>a-b);
+    for(let i=1;i<edge.stops.length;i++){
+      const lo=edge.stops[i-1],hi=edge.stops[i],mid=(lo+hi)/2;
+      if((hi-lo)*edge.length<=precision)continue;
+      const x=edge.x+mid*edge.dx,y=edge.y+mid*edge.dy;
+      const offset=precision*2/edge.length, nx=-edge.dy*offset,ny=edge.dx*offset;
+      const left=filled(x+nx,y+ny),right=filled(x-nx,y-ny);
+      if(left===right)continue;
+      let a=vertex(edge.x+lo*edge.dx,edge.y+lo*edge.dy), b=vertex(edge.x+hi*edge.dx,edge.y+hi*edge.dy);
+      if(!left)[a,b]=[b,a];
+      if(a===b||arcs.has(a+'>'+b))continue;
+      const arc={a,b,angle:Math.atan2(left?edge.dy:-edge.dy,left?edge.dx:-edge.dx)};
+      arcs.set(a+'>'+b,arc);
+      if(!outgoing.has(a))outgoing.set(a,[]);
+      outgoing.get(a).push(arc);
+    }
+  }
+  const result=[], used=new Set(), fullTurn=2*Math.PI;
+  for(const start of arcs.values()){
+    if(used.has(start))continue;
+    const path=[];
+    let arc=start;
+    do{
+      if(!arc||used.has(arc))throw Error('Le tracé contient une jonction impossible à fermer.');
+      used.add(arc);path.push(vertices.get(arc.a));
+      const candidates=outgoing.get(arc.b)??[];
+      const clockwise=next=>(arc.angle+Math.PI-next.angle+fullTurn)%fullTurn;
+      arc=candidates.reduce((best,next)=>!best||clockwise(next)<clockwise(best)?next:best,null);
+    }while(arc!==start);
+    if(path.length>=3)result.push(path);
+  }
+  return result;
+}
 async function textGeometry(values){
   const text=String(values.get('text')).trim(), height=Number(values.get('height'));
   const font=await loadVectorFonts(values.get('font'),values.get('weight'));
@@ -1888,7 +1985,10 @@ async function textGeometry(values){
   for(const [x,y] of rotated.flat()){
     minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
   }
-  return {paths:rotated.map(path=>path.map(([x,y])=>[x-minX,y-minY])),width:maxX-minX,height:maxY-minY};
+  const paths=mergeTextOutlines(rotated.map(path=>path.map(([x,y])=>[x-minX,y-minY])));
+  if(!paths.length)throw Error('Aucun contour de découpe ne subsiste.');
+  if(paths.reduce((count,path)=>count+path.length,0)>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
+  return {paths,width:maxX-minX,height:maxY-minY};
 }
 let previewTimer, previewVersion=0;
 function scheduleTextPreview(){
