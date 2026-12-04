@@ -95,6 +95,16 @@ class ApplicationHTTPTests(unittest.TestCase):
         status, _, result = self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)
         self.assertEqual(status, 200)
         self.assertTrue(json.loads(result)["can_download"])
+        payload["finish"] = "roll"
+        status, _, result = self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertIn(b"PAPAFLY_FINISH", result)
+        status, _, result = self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(result)["peak"], [20, 100])
+        payload["length"] = 1700
+        self.assertEqual(self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)[0], 400)
+        payload["length"] = 100
         payload["placements"].append(dict(payload["placements"][0]))
         self.assertEqual(self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)[0], 400)
 
@@ -127,3 +137,27 @@ class ApplicationHTTPTests(unittest.TestCase):
 
         payload["material"] = "Profil supprimé"
         self.assertEqual(self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)[0], 400)
+
+
+    def test_project_uses_saved_profile_and_freezes_generated_programs(self):
+        points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
+        drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points)
+        settings = self.server.workspace.settings()
+        settings["materials"] = [dict(name="Voile", feed=650, travel=2400, mark_duration=2)]
+        self.server.workspace.save_settings(settings)
+        board = dict(material="Voile", sheet=1, copies=2, width=100, length=100, gap=5,
+                     margin=5, layers=[], power=30, finish="roll",
+                     placements=[dict(id="p1", x=5, y=5, angle=0)])
+        data = dict(name="Voile A", sheets=[board], source=base64.b64encode(drawing).decode())
+        headers = {"X-Papafly-Request": "1"}
+        status, _, reply = self.request("POST", "/api/nesting-project", json.dumps(data).encode(), headers)
+        self.assertEqual(status, 200, reply)
+        project = json.loads(self.request("GET", "/api/projects")[2])["projects"][0]
+        self.assertEqual(project["sheets"][0]["used"], 20)
+        identifier = project["sheets"][0]["id"]
+        program = self.request("GET", "/api/library-file/" + identifier)[2]
+        self.assertEqual(program.count(b"G4 P2\n"), 2)
+        self.assertIn(b"F650", program)
+        self.assertIn(b"F2400", program)
+        self.assertEqual(self.request("POST", "/api/project",
+                                      json.dumps(dict(id=project["id"], step=1)).encode(), headers)[0], 200)

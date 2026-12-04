@@ -88,6 +88,7 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
             duration = dwell_milliseconds(line, args)
             sd_lines.append(f"G4 P{duration}")
             nominal_seconds += duration / 1000
+            power_seen |= powered and duration > 0
             continue
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):

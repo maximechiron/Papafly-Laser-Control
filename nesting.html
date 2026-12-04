@@ -37,6 +37,10 @@ button[aria-pressed="true"]{border-color:var(--green);color:var(--green)}
 .material-menu p{padding:4px}.material-menu label{display:grid;gap:4px;padding:4px;font-size:.8rem}.plot-foot{border-top:1px solid var(--line)}
 #metrics{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--green)}
 .section-note{margin-top:7px}.filename{overflow-wrap:anywhere}
+.panel-grip{cursor:grab;margin-bottom:8px;padding:2px 6px;color:var(--muted)}
+.plot>.panel-grip{margin:8px 0 0 12px}
+.panel-zone{min-height:44px}
+.drag-target{outline:2px solid var(--green)}
 @media(max-width:780px){.shell{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script type="module" src="/nesting.js"></script>
@@ -52,8 +56,8 @@ window.addEventListener('load',()=>{
 <body>
 <main class="shell">
   <header><h1>Nesting textile</h1><a class="button" href="/">Console de découpe</a></header>
-  <div class="stack">
-    <section class="panel">
+  <div class="stack panel-zone" id="nesting-panels">
+    <section class="panel" id="source-panel">
       <h2>Patron DXF</h2>
       <input id="source-file" type="file" disabled accept=".dxf" aria-label="Importer un patron DXF">
       <p class="compact status filename" id="source-status" role="status">Chargement de l’outil Nesting…</p>
@@ -78,7 +82,7 @@ window.addEventListener('load',()=>{
       <div id="layers" class="list"></div>
       <p class="compact section-note" id="layer-note"></p>
     </section>
-    <section class="panel">
+    <section class="panel" id="roll-panel">
       <h2>Rouleau et placement</h2>
       <div class="fields">
         <label>Longueur X par planche (mm)<input type="number" id="width" min="1" value="1930" required></label>
@@ -110,7 +114,7 @@ window.addEventListener('load',()=>{
       <p class="compact" id="search-details"></p>
       <p class="compact" id="material-usage"></p>
     </section>
-    <section class="panel">
+    <section class="panel" id="export-panel">
       <h2>Exporter la planche affichée</h2>
       <p class="compact status" id="sheet-material"></p>
       <p class="compact status" id="finish-status"></p>
@@ -122,6 +126,7 @@ window.addEventListener('load',()=>{
           <label>Coupe (%)<input type="number" id="cut-power" min="1" max="100" placeholder="Puissance" required></label>
           <label>À vide (mm/min)<input type="number" id="travel" min="1" value="3000" required></label>
           <label>Marquage (mm/min)<input type="number" id="mark-feed" min="1" placeholder="Si applicable"></label>
+          <label>Impulsion matière (ms)<input type="number" id="mark-duration" min="1" max="1000" placeholder="Profil"></label>
           <label>Marquage (%)<input type="number" id="mark-power" min="1" max="100" placeholder="Si applicable"></label>
         </div>
         <button id="prepare" type="button" disabled>Préparer dans Papafly</button>
@@ -129,8 +134,17 @@ window.addEventListener('load',()=>{
       <p class="compact status" id="export-status" role="status"></p>
       <a class="button" id="open-prepared" href="/" target="_blank" rel="noopener" hidden>Ouvrir la console de découpe</a>
     </section>
+    <section class="panel" id="project-panel">
+      <h2>Projet de découpe</h2>
+      <label>Nom du projet <input id="project-name" maxlength="100"></label>
+      <div id="project-copies" class="fields"></div>
+      <div class="actions"><button id="project-save" type="button">Enregistrer toutes les planches</button>
+        <a class="button" href="/#production-projects">Ouvrir les projets</a></div>
+      <p id="project-status" class="compact status" role="status"></p>
+    </section>
   </div>
-  <section class="panel plot">
+  <div class="stack panel-zone" id="nesting-preview-panels">
+  <section class="panel plot" id="nesting-plot">
     <div class="plot-head"><h2 id="plot-title">Patron complet</h2><div class="actions">
       <button id="overview" type="button" disabled>Patron complet</button>
       <button id="all-sheets" type="button" disabled>Toutes les planches</button>
@@ -148,6 +162,7 @@ window.addEventListener('load',()=>{
       <p class="compact" id="remaining-list"></p>
     </div>
   </section>
+  </div>
 </main>
 <div id="material-menu" class="material-menu" role="menu" aria-label="Attribuer une matière" hidden></div>
 </body>

@@ -231,6 +231,26 @@ details[open] summary{margin-bottom:8px}
         <p id="calibration-message" class="compact status" role="status"></p>
       </form>
     </details>
+    <details>
+      <summary>Étalonnage des points de marquage</summary>
+      <form id="point-calibration-form">
+        <div class="fields">
+          <label>Minimum (ms)<input name="minimum" type="number" min="1" max="1000" value="1" required></label>
+          <label>Maximum (ms)<input name="maximum" type="number" min="1" max="1000" value="12" required></label>
+          <label>Pas (ms)<input name="increment" type="number" min="1" max="1000" value="1" required></label>
+          <label>Espacement (mm)<input name="gap" type="number" min="1" value="10" required></label>
+          <label>Axe<select name="axis"><option>Y</option><option>X</option></select></label>
+          <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
+        </div>
+        <button id="point-calibration-prepare">Préparer la série</button>
+      </form>
+      <div id="point-calibration-result" class="fields" hidden>
+        <label>Durée retenue<select id="point-calibration-choice"></select></label>
+        <label>Profil matière<select id="point-material"></select></label>
+        <button id="point-calibration-save" type="button">Enregistrer la durée et la puissance</button>
+      </div>
+      <p id="point-calibration-message" class="compact status" role="status"></p>
+    </details>
   </section>
   <section class="panel" id="materials-panel" aria-label="Profils matière">
     <details>
@@ -241,6 +261,9 @@ details[open] summary{margin-bottom:8px}
         <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
         <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
         <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
+        <label>Marquage (mm/min)<input id="material-mark_feed" type="number" min="1"></label>
+        <label>Marquage (%)<input id="material-mark_power" type="number" min="1" max="100"></label>
+        <label>Impulsion à l’allumage (ms)<input id="material-mark_duration" type="number" min="1" max="1000"></label>
       </div>
       <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
       <p class="error" id="material-message" role="status"></p>
@@ -374,6 +397,36 @@ details[open] summary{margin-bottom:8px}
   </section>
 </aside>
 <div class="storage-grid" data-layout-zone="files">
+  <section class="panel" id="cut-text-panel">
+    <h2>Découper du texte</h2>
+    <form id="cut-text-form">
+      <div class="fields">
+        <label>Texte<input name="text" maxlength="40" required></label>
+        <label>Police<select name="font"><option value="sans-serif">Sans sérif</option><option value="serif">Avec sérifs</option><option value="monospace">Monospace</option></select></label>
+        <label>Hauteur (mm)<input name="height" type="number" min="1" value="20" required></label>
+        <label>Orientation (°)<input name="angle" type="number" step="any" value="0" required></label>
+        <label>Coupe (mm/min)<input name="feed" type="number" min="1" required></label>
+        <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
+      </div>
+      <button>Préparer le texte</button>
+    </form>
+    <p id="cut-text-message" class="compact status" role="status"></p>
+  </section>
+  <section class="panel" id="production-projects">
+    <h2>Projets de découpe</h2>
+    <div class="fields"><label>Projet<select id="projects"></select></label></div>
+    <details><summary>Fichiers des planches</summary><div id="project-files" class="actions"></div></details>
+    <p id="project-instructions" class="compact" role="status"></p>
+    <div class="actions">
+      <button id="project-open">Préparer et envoyer sur la SD</button>
+      <button id="project-home">Refaire l’origine</button>
+      <button id="project-next">Confirmer la planche terminée</button>
+      <button id="project-reset">Repartir du début</button>
+      <button id="project-delete" class="danger">Supprimer le projet</button>
+    </div>
+    <p id="project-message" class="compact status" role="status"></p>
+  </section>
+
   <section class="panel" id="library">
     <div class="panel-header"><h2>Bibliothèque du Pi</h2><span id="library-count" class="chip">0 fichier</span></div>
     <input class="search" type="search" id="library-search" placeholder="Rechercher un fichier" aria-label="Rechercher dans la bibliothèque">
@@ -649,6 +702,15 @@ function draw() {
     }
     ctx.setLineDash([]);ctx.strokeRect(x1-4,y1-4,8,8);
   }
+  const figure=dryState.calibration;
+  if(cut&&calibration&&figure.mode==='points'){
+    ctx.fillStyle=colors.cut;ctx.font='12px system-ui';
+    for(const {x,y,duration} of figure.samples){
+      const [screenX,screenY]=world([x,y]);
+      ctx.beginPath();ctx.arc(screenX,screenY,3,0,Math.PI*2);ctx.fill();
+      if(figure.gap*view.scale>27)ctx.fillText(duration+' ms',screenX+6,screenY-6);
+    }
+  }
   drawHead();
 }
 function drawHead(){
@@ -860,9 +922,14 @@ async function showDry(state, forceFit=false) {
   $('laser-power-summary').textContent=state.filename
     ?'Maximum du fichier '+powerText(state.source_power)+' · Préparé '+powerText(state.effective_power)
     :'';
-  const figure=state.calibration;
+  const figure=state.calibration, pointSeries=figure?.mode==='points';
+  $('point-calibration-result').hidden=!pointSeries;
+  if(pointSeries&&previous.revision!==state.revision){
+    $('point-calibration-choice').replaceChildren(new Option('Choisir après la découpe',''),
+      ...figure.samples.map(sample=>new Option(sample.duration+' ms',String(sample.duration))));
+  }
   $('job-recipe').textContent=figure
-    ?figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min'
+    ?pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min'
     :state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
@@ -877,11 +944,13 @@ function atOrigin(){
   return usbPosition?.[0]===0 && usbPosition?.[1]===0;
 }
 function updateLaunch(){
-  const ready=!webOffline&&!pulsing&&!pendingVerification&&!connecting&&verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
+  const ready=!projectWorking&&!webOffline&&!pulsing&&!pendingVerification&&!connecting&&verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
   $('sd-upload').disabled=!ready;
   const uploaded=uploadedRevision===dryState.revision;
   const fitsMachine=!dryState.peak||(dryState.peak[0]<=savedTable.x&&dryState.peak[1]<=savedTable.y);
-  $('dry-start').disabled=!ready||!usbConnected||!atOrigin()||!uploaded||!fitsMachine;
+  const needsProjectHome=projectRevision===dryState.revision&&!projectHomed;
+  $('dry-start').disabled=!ready||!usbConnected||!atOrigin()||!uploaded||!fitsMachine||needsProjectHome;
+  updateProjects();
   let reason='';
   if(webOffline)reason='Connexion au Pi interrompue.';
   else if(transferring)reason='Transfert vers la carte SD en cours.';
@@ -894,11 +963,11 @@ function updateLaunch(){
   else if(!uploaded)reason='Envoie le fichier vers la carte SD.';
   else if(dryState.peak&&(dryState.peak[0]>savedTable.x||dryState.peak[1]>savedTable.y))reason='Le parcours dépasse les dimensions enregistrées de la table.';
   else if(!usbConnected)reason='Connecte l’Arduino dans Positionnement.';
-  else if(!atOrigin())reason='Lance Home auto pour autoriser le départ.';
+  else if(!atOrigin()||needsProjectHome)reason='Lance Home auto pour autoriser le départ.';
   else reason='Fichier sur la carte SD. Home auto confirmé.';
   $('launch-reason').textContent=reason;
   for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed','job-power-cap','dxf-power'])$(id).disabled=activeDry()||sdBusy();
-  $('calibration-prepare').disabled=activeDry()||sdBusy();
+  $('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
   $('job-cut-feed').disabled=Boolean(calibrationSource)||activeDry()||sdBusy();
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.download_name)$('sd-download').textContent='Télécharger '+dryState.download_name;
@@ -916,7 +985,8 @@ async function verifySelected(){
       const file=$('dry-file').files[0], saved=librarySource, figure=calibrationSource;
       if(!file&&!saved&&!figure)break;
       $('dry-error').textContent='';
-      $('calibration-message').textContent=figure?'Vérification de la figure…':'';
+      const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':'calibration-message');
+      calibrationMessage.textContent=figure?'Vérification de la figure…':'';
       $('dry-status').textContent='Vérification en cours…';
       const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
       if(file)headers['X-Filename']=encodeURIComponent(file.name);
@@ -930,7 +1000,7 @@ async function verifySelected(){
         if(handled===changeNumber){
           verified=true;stopSDHead();sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
           librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;await showDry(state);
-          if(figure)$('calibration-message').textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
+          if(figure)calibrationMessage.textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
           else loadLibrary();
         }
       } catch(error) {
@@ -938,7 +1008,7 @@ async function verifySelected(){
           plan=[];seen=-1;stopSDHead();sdView=null;sdRead=0;
           await showDry({revision:-1},true);
           $('dry-error').textContent=error.message;$('dry-status').textContent='Vérification refusée';
-          if(figure)$('calibration-message').textContent=error.message;
+          if(figure)calibrationMessage.textContent=error.message;
         }
       }
     } while(handled!==changeNumber);
@@ -950,19 +1020,26 @@ $('dry-file').addEventListener('change',()=>{
   $('dxf-power').value='';
   verifySelected();
 });
-$('calibration-form').onsubmit=event=>{
+function submitCalibration(event, mode){
   event.preventDefault();
   if(activeDry()||sdBusy())return;
   calibrationSource=Object.fromEntries([...new FormData(event.currentTarget)].map(([key,value])=>[key,key==='axis'?value:Number(value)]));
+  if(mode)calibrationSource.mode=mode;
   librarySource=null;
   $('dry-file').value='';$('dxf-options').hidden=true;
   verifySelected();
-};
+}
+$('calibration-form').onsubmit=event=>submitCalibration(event);
+$('point-calibration-form').onsubmit=event=>submitCalibration(event,'points');
 for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed','job-power-cap','dxf-power']){
   $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource&&!calibrationSource)fit();verifySelected();});
 }
 let editing=null;
+const markSettings=['mark_feed','mark_power','mark_duration'];
 function refreshMaterials(selected=''){
+  const target=$('point-material'), name=target.value||selected;
+  target.replaceChildren(new Option('Choisir une matière',''),...materials.map(entry=>new Option(entry.name,entry.name)));
+  target.value=materials.some(entry=>entry.name===name)?name:'';
   $('material').replaceChildren(new Option('Sans profil matière',''));
   for(const entry of materials)$('material').add(new Option(entry.name,entry.name));
   $('material').value=selected;
@@ -975,6 +1052,7 @@ function editMaterial(name){
   $('material-power-cap').value=entry?.power_cap??'';
   $('material-feed').value=entry?.feed??'';
   $('material-travel').value=entry?.travel??'';
+  for(const key of markSettings)$('material-'+key).value=entry?.[key]??'';
   $('material-delete').disabled=!entry;
 }
 function applyProfile(name){
@@ -1160,10 +1238,30 @@ $('material-save').onclick=async()=>{
     $('material-message').textContent='Saisis un nom et, si nécessaire, des avances entières positives.';return;
   }
   if(materials.some(p=>p.name===name&&p.name!==editing)){$('material-message').textContent='Ce nom de profil existe déjà.';return;}
+  const marking={};
+  for(const key of markSettings){
+    const field=$('material-'+key);
+    if(!field.reportValidity())return;
+    if(field.value)marking[key]=field.valueAsNumber;
+  }
   const previous=materials, selected=$('material').value;
-  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel,power_cap,color:$('material-color').value}];refreshMaterials(name);editMaterial(name);
+  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel,power_cap,color:$('material-color').value,...marking}];refreshMaterials(name);editMaterial(name);
   if(await saveSettings('material-message')){if(applyProfile(name))verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
+};
+$('point-calibration-save').onclick=async()=>{
+  if(savingSettings||dryState.calibration?.mode!=='points')return;
+  const name=$('point-material').value, duration=Number($('point-calibration-choice').value);
+  const message=$('point-calibration-message'), profile=materials.find(entry=>entry.name===name);
+  if(!duration||!profile){message.textContent='Choisis la durée retenue et le profil matière.';return;}
+  const power=Math.min(dryState.calibration.power,dryState.power_cap??100);
+  if(power>(profile.power_cap??100)){message.textContent='Cette puissance dépasse le plafond du profil. Prépare une série à une puissance compatible.';return;}
+  const previous=materials;
+  materials=materials.map(entry=>entry===profile?{...entry,mark_power:power,mark_duration:duration}:entry);
+  if(await saveSettings('point-calibration-message')){
+    if(editing===name)editMaterial(name);
+    message.textContent=duration+' ms à '+power+' % enregistrés dans '+name+'.';
+  }else materials=previous;
 };
 $('material-delete').onclick=async()=>{
   if(savingSettings||!editing||!confirm('Supprimer ce profil matière ?'))return;
@@ -1172,7 +1270,7 @@ $('material-delete').onclick=async()=>{
   if(await saveSettings('material-message')){if(applyProfile(''))verifySelected();}
   else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
 };
-$('sd-upload').onclick=async()=>{
+async function uploadPrepared(){
   if(transferring||transferRequest||!verified||!dryState.can_download||sdBusy()||
      !confirm('Vérifie que la machine est à l’arrêt et que l’alimentation laser est physiquement coupée. Laisse la carte SD dans l’Arduino pendant le transfert.'))return;
   const revision=dryState.revision;
@@ -1186,7 +1284,8 @@ $('sd-upload').onclick=async()=>{
     $('dry-status').textContent='Transfert interrompu';
     $('dry-error').textContent=error.message;
   } finally {transferRequest=false;updateMotion();}
-};
+}
+$('sd-upload').onclick=uploadPrepared;
 function showTransfer(data){
   if(transferSession!==null&&data.session!==transferSession){
     transferGeneration=-1;transferFinished=false;transferKey='';transferRevision=null;
@@ -1244,6 +1343,7 @@ function showTransfer(data){
 }
 $('dry-start').onclick=async()=>{
   if(activeDry()||!verified||!dryState.can_download||!atOrigin()||uploadedRevision!==dryState.revision||
+     (projectRevision===dryState.revision&&!projectHomed)||
      !confirm('Lancer la découpe de '+dryState.filename+' ? Confirme que tu es près de la machine, que la zone est dégagée et que la machine est prête à découper.'))return;
   starting=true;usbPosition=null;stopSDHead();sdView=null;sdRead=0;setActual(null);draw();
   updateMotion();
@@ -1251,6 +1351,7 @@ $('dry-start').onclick=async()=>{
     const data=await request('/api/sd-start',JSON.stringify({revision:dryState.revision,confirm:true}));
     $('dry-error').textContent='';
     $('dry-status').textContent='Départ confirmé par Marlin · '+data.name;
+    if(projectRevision===dryState.revision)projectStarted=true;
   } catch(error){$('dry-error').textContent=error.message;}
   finally{starting=false;updateMotion();}
 };
@@ -1267,6 +1368,7 @@ async function sendMotion(action, extra={}){
     const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value),...extra}));
     usbPosition=data.xy;setActual(data.xy);setConnection(data.connected);draw();
     motionFeedback='';
+    return action==='home'&&atOrigin();
   }catch(error){
     if(action==='disconnect')$('connection-message').textContent=error.message;
     else{usbPosition=null;motionFeedback=error.message;}
@@ -1480,6 +1582,190 @@ function renderLibrary(){
   }
 }
 $('library-search').oninput=renderLibrary;
+function simplifyGlyph(points,tolerance){
+  const first=points[0], last=points.at(-1), dx=last[0]-first[0], dy=last[1]-first[1];
+  const span=dx*dx+dy*dy;
+  let split=-1, farthest=tolerance*tolerance;
+  for(let i=1;i<points.length-1;i++){
+    const x=points[i][0]-first[0], y=points[i][1]-first[1];
+    const factor=span?Math.max(0,Math.min(1,(x*dx+y*dy)/span)):0;
+    const distance=(x-factor*dx)**2+(y-factor*dy)**2;
+    if(distance>farthest){split=i;farthest=distance;}
+  }
+  if(split<0)return [first,last];
+  return [...simplifyGlyph(points.slice(0,split+1),tolerance).slice(0,-1),
+    ...simplifyGlyph(points.slice(split),tolerance)];
+}
+function textContours(text,font){
+  const raster=document.createElement('canvas'), sample=128;
+  const brush=raster.getContext('2d',{willReadFrequently:true});
+  const style=sample+'px '+font;
+  brush.font=style;
+  const metrics=brush.measureText(text), left=Math.max(0,metrics.actualBoundingBoxLeft??0);
+  raster.width=Math.ceil(Math.max(metrics.width,metrics.actualBoundingBoxRight??0)+left)+8;
+  raster.height=sample*2+8;
+  brush.font=style;brush.textBaseline='middle';
+  brush.fillText(text,4+left,raster.height/2);
+  const {width,height}=raster, pixels=brush.getImageData(0,0,width,height).data;
+  const filled=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&pixels[4*(y*width+x)+3]>=128;
+  const stride=width+1, edges=new Map();
+  function edge(x,y,dx,dy){
+    const from=y*stride+x, to=(y+dy)*stride+x+dx;
+    if(!edges.has(from))edges.set(from,[]);
+    edges.get(from).push(to);
+  }
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+    if(!filled(x,y))continue;
+    if(!filled(x,y-1))edge(x,y,1,0);
+    if(!filled(x+1,y))edge(x+1,y,0,1);
+    if(!filled(x,y+1))edge(x+1,y+1,-1,0);
+    if(!filled(x-1,y))edge(x,y+1,0,-1);
+  }
+  const contours=[];
+  while(edges.size){
+    const start=edges.keys().next().value, vertices=[];
+    let cursor=start, previousDirection=null;
+    do{
+      const candidates=edges.get(cursor);
+      const turn=[1,stride,-1,-stride];
+      const right=turn[(turn.indexOf(previousDirection)+1)%4];
+      const corner=candidates.indexOf(cursor+right);
+      const [next]=candidates.splice(corner<0?0:corner,1);
+      if(!candidates.length)edges.delete(cursor);
+      const direction=next-cursor;
+      if(previousDirection!==direction)vertices.push([cursor%stride,-Math.floor(cursor/stride)]);
+      previousDirection=direction;cursor=next;
+    }while(cursor!==start);
+    if(vertices.length>=4){
+      const simplified=simplifyGlyph([...vertices,vertices[0]],0.85).slice(0,-1);
+      if(simplified.length>=3)contours.push(simplified);
+    }
+  }
+  return contours;
+}
+$('cut-text-form').onsubmit=async event=>{
+  event.preventDefault();
+  if(sdBusy()||busy||projectWorking||pendingVerification)return;
+  const button=event.currentTarget.querySelector('button'), values=new FormData(event.currentTarget);
+  const message=$('cut-text-message');
+  button.disabled=true;projectWorking=true;updateLaunch();
+  try{
+    const contours=textContours(String(values.get('text')).trim(),values.get('font'));
+    const vertices=contours.flat();
+    if(!vertices.length)throw Error('Saisis un texte visible.');
+    if(vertices.length>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
+    let low=Infinity, high=-Infinity;
+    for(const [,y] of vertices){low=Math.min(low,y);high=Math.max(high,y);}
+    const angle=Number(values.get('angle'))*Math.PI/180, size=Number(values.get('height'))/(high-low);
+    const cosine=Math.cos(angle)*size, sine=Math.sin(angle)*size;
+    const paths=contours.map(path=>path.map(([x,y])=>[x*cosine-y*sine,x*sine+y*cosine]));
+    let minX=Infinity,minY=Infinity;
+    for(const [x,y] of paths.flat()){minX=Math.min(minX,x);minY=Math.min(minY,y);}
+    const area=path=>Math.abs(path.reduce((sum,[x,y],i)=>{
+      const [a,b]=path[(i+1)%path.length];return sum+x*b-y*a;
+    },0));
+    const profile=materials.find(entry=>entry.name===$('material').value);
+    const feed=Number(values.get('feed')), travel=profile?.travel??3000;
+    const pwm=Math.floor(Math.min(Number(values.get('power')),profile?.power_cap??100)*255/100);
+    const xy=([x,y])=>'X'+(x-minX+5).toFixed(3)+' Y'+(y-minY+5).toFixed(3);
+    const lines=['G21','G90','M5'];
+    for(const path of paths.sort((a,b)=>area(a)-area(b))){
+      lines.push('G0 '+xy(path[0])+' F'+travel,'M3 S'+pwm);
+      if(profile?.mark_duration)lines.push('G4 P'+profile.mark_duration);
+      for(const point of [...path.slice(1),path[0]])lines.push('G1 '+xy(point)+' F'+feed);
+      lines.push('M5');
+    }
+    const state=await request('/api/dry-file',lines.join('\n')+'\n',{'X-Width':String(savedTable.x),
+      'X-Height':String(savedTable.y),'X-Speed':'600','X-Filename':'Texte-Papafly.gcode'});
+    resetBoard();calibrationSource=null;librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;
+    for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
+    verified=true;stopSDHead();sdView=null;sdRead=0;await showDry(state,true);loadLibrary();
+    message.textContent='Texte préparé. Vérifie le parcours XY avant l’envoi SD.';
+  }catch(error){message.textContent=error.message;}
+  finally{button.disabled=false;projectWorking=false;updateLaunch();}
+};
+let projectList=[], projectRevision=null, projectHomed=false, projectStarted=false, projectWorking=false;
+const projectSelect=$('projects');
+function currentProject(){
+  return projectList.find(project=>String(project.id)===projectSelect.value);
+}
+function currentBoard(project){
+  let index=project.step;
+  for(const sheet of project.sheets){
+    if(index<sheet.copies)return {sheet,copy:index+1};
+    index-=sheet.copies;
+  }
+  return {};
+}
+function updateProjects(){
+  const project=currentProject(), {sheet,copy}=project?currentBoard(project):{};
+  const locked=projectWorking||sdBusy()||busy||starting||transferring||pendingVerification;
+  $('project-instructions').textContent=sheet
+    ?sheet.name+' · Coupe '+copy+'/'+sheet.copies+' · Déroule '+(sheet.material||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum. Envoie la planche sur la carte SD puis refais l’origine.'
+    :project?'Toutes les planches sont terminées.':'Enregistre des planches depuis Nesting.';
+  $('project-open').disabled=locked||!sheet;
+  $('project-home').disabled=locked||!sheet||!usbConnected||projectRevision===null||projectRevision!==dryState.revision||uploadedRevision!==projectRevision;
+  $('project-next').disabled=locked||!sheet||!projectStarted||sdState!=='idle';
+  projectSelect.disabled=locked||projectStarted;
+  $('project-reset').disabled=locked||!project||!project.step;
+  $('project-delete').disabled=locked||!project;
+}
+function resetBoard(){
+  if(projectRevision!==null&&projectRevision===dryState.revision)verified=false;
+  projectRevision=null;projectHomed=false;projectStarted=false;
+}
+function projectFiles(){
+  const files=(currentProject()?.sheets??[]).map(sheet=>{
+    const link=document.createElement('a');
+    link.className='button';link.textContent=sheet.name;link.href='/api/library-file/'+sheet.id;
+    return link;
+  });
+  $('project-files').replaceChildren(...files);
+}
+function showProjects(data, selected=projectSelect.value){
+  projectList=data.projects;
+  projectSelect.replaceChildren(new Option('Choisir un projet',''),...projectList.map(project=>new Option(project.name,String(project.id))));
+  projectSelect.value=selected;
+  if(!projectSelect.value&&projectList.length)projectSelect.value=String(projectList[0].id);
+  resetBoard();projectFiles();updateLaunch();
+}
+projectSelect.onchange=()=>{resetBoard();projectFiles();updateLaunch();};
+$('project-open').onclick=async()=>{
+  const {sheet}=currentBoard(currentProject());
+  if(!sheet||sdBusy())return;
+  projectWorking=true;resetBoard();updateLaunch();
+  try{
+    const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600'});
+    calibrationSource=null;librarySource=null;$('dry-file').value='';$('dxf-options').hidden=true;
+    for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
+    verified=true;stopSDHead();sdView=null;sdRead=0;projectRevision=state.revision;
+    await showDry(state,true);
+    $('project-message').textContent='Planche vérifiée. Après le transfert, positionne le tissu et refais l’origine.';
+    await uploadPrepared();
+  }catch(error){$('project-message').textContent=error.message;}
+  finally{projectWorking=false;updateLaunch();}
+};
+$('project-home').onclick=async()=>{
+  projectHomed=false;
+  projectHomed=await sendMotion('home')===true;
+  updateLaunch();
+};
+function changeProject(change){
+  projectWorking=true;updateLaunch();
+  return request('/api/project',JSON.stringify({id:currentProject().id,...change}))
+    .then(data=>{showProjects(data);$('project-message').textContent='Projet enregistré.';})
+    .catch(error=>{$('project-message').textContent=error.message;})
+    .finally(()=>{projectWorking=false;updateLaunch();});
+}
+$('project-next').onclick=()=>{
+  if(confirm('La découpe de cette planche est-elle terminée et complète ?'))changeProject({step:currentProject().step+1});
+};
+$('project-reset').onclick=()=>{if(confirm('Reprendre ce projet à la première planche ?'))changeProject({step:0});};
+$('project-delete').onclick=()=>{if(confirm('Supprimer ce projet ?'))changeProject({delete:true});};
+async function loadProjects(){
+  try{showProjects(await request('/api/projects'));}
+  catch(error){$('project-message').textContent=error.message;}
+}
 async function loadLibrary(){
   try{libraryFiles=(await request('/api/library')).files;renderLibrary();}
   catch(error){$('library-message').textContent=error.message;}
@@ -1516,7 +1802,7 @@ async function refreshTransfer(){
   finally{pollingTransfer=false;transferTimer=window.setTimeout(refreshTransfer,busy?85:transferring?450:moveTrack?200:1800);}
 }
 async function initialize(){
-  await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary()]);
+  await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary(),loadProjects()]);
   try{
     const state=await request('/api/dry-status');
     if((state.source_id||state.calibration)&&state.state==='ready'){
@@ -1525,7 +1811,7 @@ async function initialize(){
         const {samples,...settings}=state.calibration;
         calibrationSource=settings;
         for(const [key,value] of Object.entries(settings)){
-          const field=$('calibration-form').elements.namedItem(key);
+          const field=$(settings.mode==='points'?'point-calibration-form':'calibration-form').elements.namedItem(key);
           if(field)field.value=value;
         }
       }

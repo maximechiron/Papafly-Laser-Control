@@ -64,3 +64,18 @@ class WorkspaceTests(unittest.TestCase):
         values["materials"] = [{"name": "Spi", "color": "blue"}]
         with self.assertRaisesRegex(ValueError, "Couleur de matière"):
             self.store.save_settings(values)
+
+
+    def test_project_keeps_sheets_and_progress_after_restart(self):
+        identifier = self.store.save_project("Voile 1", [
+            (dict(name="A.gcode", copies=2, used=1300, material="Vert"), b"M5\n"),
+        ])
+        self.store.change_project(identifier, 1)
+        project = Workspace(self.path).projects()[0]
+        self.assertEqual(project["step"], 1)
+        self.assertEqual(project["sheets"][0]["copies"], 2)
+        file_id = project["sheets"][0]["id"]
+        with self.assertRaises(ValueError):
+            self.store.delete(file_id)
+        self.store.change_project(identifier, None, delete=True)
+        self.store.delete(file_id)

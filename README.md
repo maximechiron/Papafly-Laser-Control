@@ -114,6 +114,39 @@ chiffre est continu, le deuxième en tirets et les suivants en points.
 sont proposés par défaut. Le plafond laser du travail peut réduire la
 puissance. Le programme ramène la tête à X0 Y0, faisceau coupé.
 
+## Étalonner les points de marquage
+
+Dans **Étalonnage des points de marquage**, choisis une plage en millisecondes,
+une puissance fixe et un axe. Prépare la série et découpe-la sur une chute.
+Une fois le résultat observé, choisis la durée et enregistre-la avec la
+puissance dans le profil matière. Le profil contient aussi l’avance de
+marquage, modifiable dans **Profils matière**.
+
+Nesting reprend ce profil pour les points et les repères dessinés en traits.
+La durée mémorisée commande une pause sur place après chaque allumage dans
+le G-code produit, y compris au début des contours et de la finition. Avec
+un ancien profil sans durée, seuls les points gardent leur pause de 20 ms.
+Les entités DXF `TEXT` et `MTEXT` doivent être converties en tracés dans le
+logiciel de dessin pour être reprises comme repères.
+
+## Enregistrer et découper un projet
+
+Après avoir optimisé les planches dans Nesting, renseigne le nom du projet et
+le nombre de coupes de chaque planche. **Enregistrer toutes les planches**
+vérifie chaque parcours puis stocke les fichiers et leurs paramètres sur le Pi.
+La poignée en haut de chaque bloc permet de le déplacer dans la vue Nesting.
+
+Dans **Projets de découpe**, la console indique la matière, la longueur X à
+dérouler et le passage en cours. Prépare et transfère la planche vers la SD,
+refais l’origine puis lance la découpe depuis la console. Après la fin,
+confirme la planche pour avancer. La progression est conservée sur le Pi.
+La liste **Fichiers des planches** donne aussi accès aux G-code séparés.
+
+**Découper du texte** transforme le texte saisi en contours, avec la police,
+la hauteur réelle avant rotation et l’orientation choisies. Les contours
+intérieurs sont préparés en premier. Contrôle le résultat dans **Parcours XY**
+avant le transfert. Le rendu peut varier avec les polices du navigateur.
+
 ## Nesting textile
 
 Dans la console, ouvre **Parcours XY → Nesting**. La page de travail est

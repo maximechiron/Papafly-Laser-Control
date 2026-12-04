@@ -68,7 +68,7 @@ def validate_settings(payload):
         if color is not None and (not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
             raise ValueError("Couleur de matière invalide.")
         power_cap = item.get("power_cap")
-        if feed is None and travel_feed is None and color is None and power_cap is None:
+        if all(item.get(key) is None for key in ("feed", "travel", "color", "power_cap", "mark_feed", "mark_power", "mark_duration")):
             raise ValueError("Renseigne une couleur, une avance ou un plafond laser dans le profil matière.")
         entry = {"name": name, "feed": positive(feed, "Avance de coupe") if feed is not None else None}
         if travel_feed is not None:
@@ -77,6 +77,12 @@ def validate_settings(payload):
             entry["color"] = color.lower()
         if power_cap is not None:
             entry["power_cap"] = bounded(power_cap, 1, 100, "Plafond laser (%)")
+        if item.get("mark_feed") is not None:
+            entry["mark_feed"] = positive(item["mark_feed"], "Avance de marquage")
+        for key, maximum, label in (("mark_power", 100, "Puissance de marquage (%)"),
+                                    ("mark_duration", 1000, "Impulsion matière (ms)")):
+            if item.get(key) is not None:
+                entry[key] = bounded(item[key], 1, maximum, label)
         normalized["materials"].append(entry)
     selected = payload.get("material")
     if not isinstance(selected, str) or (selected and selected not in names):
@@ -118,6 +124,11 @@ class Workspace:
                 CREATE TABLE IF NOT EXISTS settings (
                     id INTEGER PRIMARY KEY CHECK(id = 1),
                     revision INTEGER NOT NULL,
+                    payload TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS project (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
                     payload TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS source (
@@ -179,4 +190,43 @@ class Workspace:
 
     def delete(self, identifier):
         with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if any(sheet["id"] == identifier for project in self.projects(connection) for sheet in project["sheets"]):
+                raise ValueError("Ce fichier appartient à un projet. Supprime d’abord le projet.")
             connection.execute("DELETE FROM source WHERE id=?", (identifier,))
+
+    def projects(self, connection=None):
+        if connection is None:
+            with self.connection() as active:
+                return self.projects(active)
+        return [dict(id=row["id"], name=row["name"], **json.loads(row["payload"]))
+                for row in connection.execute("SELECT * FROM project ORDER BY id DESC")]
+
+    def save_project(self, name, sheets):
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+            raise ValueError("Saisis un nom de projet de 1 à 100 caractères.")
+        with self.connection() as connection:
+            entries = []
+            for sheet, content in sheets:
+                identifier = hashlib.sha256(content).hexdigest()
+                connection.execute("INSERT OR IGNORE INTO source VALUES (?, ?, ?, ?)",
+                                   (identifier, sheet["name"], content, int(time.time())))
+                entries.append(dict(sheet, id=identifier))
+            cursor = connection.execute("INSERT INTO project (name, payload) VALUES (?, ?)",
+                                        (name.strip(), json.dumps(dict(sheets=entries, step=0))))
+            return cursor.lastrowid
+
+    def change_project(self, identifier, step, delete=False):
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            project = next((p for p in self.projects(connection) if p["id"] == identifier), None)
+            if project is None:
+                raise ValueError("Ce projet n’existe plus.")
+            if delete:
+                connection.execute("DELETE FROM project WHERE id=?", (identifier,))
+                return
+            total = sum(sheet["copies"] for sheet in project["sheets"])
+            if type(step) is not int or step not in (0, project["step"] + 1) or step > total:
+                raise ValueError("L’avancement a changé. Recharge le projet.")
+            payload = dict(sheets=project["sheets"], step=step)
+            connection.execute("UPDATE project SET payload=? WHERE id=?", (json.dumps(payload), identifier))

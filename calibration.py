@@ -107,3 +107,33 @@ def speed_pattern(params, width, height):
         "minimum": minimum, "maximum": maximum, "increment": increment,
         "dash_length": dash_length, "scale": scale_percent, "gap": gap, "power": power, "axis": axis, "samples": samples,
     }
+
+
+def mark_pattern(params, width, height):
+    if not isinstance(params, dict):
+        raise ValueError("Réglages d’étalonnage invalides.")
+    low = bounded(params.get("minimum"), 1, 1000, "Durée minimale (ms)")
+    high = bounded(params.get("maximum"), low, 1000, "Durée maximale (ms)")
+    step = bounded(params.get("increment"), 1, 1000, "Pas (ms)")
+    power = bounded(params.get("power"), 1, 100, "Puissance (%)")
+    gap = positive(params.get("gap", 10), "Espacement (mm)")
+    axis = params.get("axis", "Y")
+    if axis not in ("X", "Y"):
+        raise ValueError("Choisis l’axe X ou Y.")
+    durations = list(range(low, high + 1, step))
+    if durations[-1] != high:
+        durations.append(high)
+    extent = width if axis == "X" else height
+    if min(width, height) < 5 or 5 + (len(durations) - 1) * gap > extent:
+        raise ValueError("La série de points ne tient pas sur la table.")
+    lines, samples = ["G21", "G90", "M5"], []
+    for index, duration in enumerate(durations):
+        along = 5 + index * gap
+        x, y = (along, 5) if axis == "X" else (5, along)
+        lines.extend((f"G0 X{x} Y{y} F3000", f"M3 S{power * 255 // 100}", f"G4 P{duration}", "M5"))
+        samples.append(dict(x=x, y=y, duration=duration))
+    lines.append("G0 X0 Y0 F3000")
+    return ("\n".join(lines) + "\n").encode("ascii"), {
+        "mode": "points", "minimum": low, "maximum": high, "increment": step,
+        "power": power, "gap": gap, "axis": axis, "samples": samples,
+    }

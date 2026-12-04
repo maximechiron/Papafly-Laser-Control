@@ -25,7 +25,7 @@ class Worker {
 class Path2D {moveTo(){} lineTo(){} closePath(){}}
 class Option {constructor(text,value){Object.assign(this,{text,value});}}
 const app=vm.createContext({
-  document:{documentElement:{dataset:{}},getElementById:id=>elements[id],addEventListener(){}},
+  document:{createElement:()=>({append(){}}),documentElement:{dataset:{}},getElementById:id=>elements[id],addEventListener(){}},
   localStorage:{getItem:()=>null},requestAnimationFrame(){},Worker,Path2D,Option,
   performance:{now:()=>200},setInterval:()=>1,clearInterval(){},
   fetch:async()=>({ok:true,json:async()=>({materials:[]})})

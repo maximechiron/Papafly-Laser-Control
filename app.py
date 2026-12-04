@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from jobs import parse_job
-from calibration import speed_pattern
+from calibration import mark_pattern, speed_pattern
 from dxf_import import convert_dxf
 from marlin_settings import apply_settings, read_settings
 from dry_run import DryRun, prepare
@@ -25,7 +25,7 @@ from usb_motion import POSITION, MotionRejected, MotionTest
 MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
 NESTING_LIMIT = 12 * 1024 * 1024
-NESTING_ROUTES = {"/api/nesting-import", "/api/nesting-export", "/api/nesting-prepare"}
+NESTING_ROUTES = {"/api/nesting-import", "/api/nesting-export", "/api/nesting-prepare", "/api/nesting-project"}
 NESTING_ASSETS = {
     "/nesting": ("nesting.html", "text/html; charset=utf-8"),
     "/nesting.js": ("nesting.js", "text/javascript; charset=utf-8"),
@@ -115,6 +115,8 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, PAGE.with_name(filename).read_bytes(), content_type)
         elif self.path == "/api/settings":
             self.respond(200, self.server.workspace.settings())
+        elif self.path == "/api/projects":
+            self.respond(200, {"projects": self.server.workspace.projects()})
         elif self.path == "/api/library":
             self.respond(200, {"files": self.server.workspace.files()})
         elif self.path.startswith("/api/library-file/"):
@@ -284,6 +286,13 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/settings":
                 self.respond(200, self.server.workspace.save_settings(json.loads(data)))
                 return
+            elif self.path == "/api/project":
+                change = json.loads(data)
+                if not isinstance(change, dict) or type(change.get("id")) is not int:
+                    raise ValueError("Projet invalide.")
+                self.server.workspace.change_project(change["id"], change.get("step"), change.get("delete") is True)
+                self.respond(200, {"projects": self.server.workspace.projects()})
+                return
             elif self.path == "/api/library-delete":
                 self.server.workspace.delete(data.decode("ascii"))
                 self.respond(200, {"files": self.server.workspace.files()})
@@ -301,8 +310,12 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path == "/api/calibration":
                     if not (1 <= dimensions[0] <= 2500 and 1 <= dimensions[1] <= 1700):
                         raise ValueError("Dimensions de table hors plage.")
-                    source, calibration = speed_pattern(json.loads(data), *dimensions[:2])
-                    source_id, filename, cut_speed = None, "Etalonnage-vitesses.gcode", None
+                    parameters = json.loads(data)
+                    if not isinstance(parameters, dict):
+                        raise ValueError("Réglages d’étalonnage invalides.")
+                    points = parameters.get("mode") == "points"
+                    source, calibration = (mark_pattern if points else speed_pattern)(parameters, *dimensions[:2])
+                    source_id, filename, cut_speed = None, ("Etalonnage-points.gcode" if points else "Etalonnage-vitesses.gcode"), None
                 elif self.path == "/api/library-open":
                     source_id = data.decode("ascii")
                     filename, source = self.server.workspace.get(source_id)
@@ -528,7 +541,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200, {"ok": True})
 
     def handle_nesting(self, data):
-        from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
+        from nesting import parse_nesting
 
         if self.path == "/api/nesting-import":
             self.respond(200, parse_nesting(data))
@@ -537,6 +550,38 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(job, dict) or not isinstance(job.get("source"), str):
             raise ValueError("Le projet de nesting est incomplet.")
         settings = self.server.workspace.settings()
+        model = parse_nesting(base64.b64decode(job["source"], validate=True))
+        if self.path == "/api/nesting-project":
+            sheets = job.get("sheets")
+            if not isinstance(sheets, list) or not 1 <= len(sheets) <= 100:
+                raise ValueError("Un projet doit comporter de 1 à 100 planches.")
+            prepared = []
+            for sheet in sheets:
+                if not isinstance(sheet, dict):
+                    raise ValueError("Planche invalide.")
+                name, content, _, used = self.prepare_nesting_sheet(model, sheet, settings)
+                copies = positive(sheet.get("copies"), "Nombre de coupes")
+                if copies > 99:
+                    raise ValueError("Indique au plus 99 coupes par planche.")
+                prepared.append((dict(name=name, material=sheet.get("material", ""), copies=copies, used=used), content))
+            identifier = self.server.workspace.save_project(job.get("name"), prepared)
+            self.respond(200, {"id": identifier})
+            return
+        if self.path != "/api/nesting-export" and self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
+            raise ValueError("Attends la fin du travail SD avant de remplacer la préparation.")
+        name, content, plan, _ = self.prepare_nesting_sheet(model, job, settings, dxf=self.path == "/api/nesting-export")
+        if plan is None:
+            self.respond(200, content, "application/octet-stream",
+                         {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe="")})
+            return
+        source = self.server.workspace.add(name, content)
+        self.server.dry_run.load(plan, name, source["id"])
+        self.respond(200, self.server.dry_run.status())
+
+    @staticmethod
+    def prepare_nesting_sheet(model, job, settings, *, dxf=False):
+        from nesting import finishing_path, nesting_dxf, nesting_gcode, validate_nesting
+
         material = job.get("material", "")
         if not isinstance(material, str):
             raise ValueError("Le profil matière est invalide.")
@@ -549,7 +594,6 @@ class Handler(BaseHTTPRequestHandler):
             index = positive(1 if sheet is None else sheet, "Numéro de planche")
             label = clean_filename(re.sub(r'[\\/:*?"<>|]', "_", material or "Sans matière"))
             filename = f"Papafly - {label} - Planche {index}"
-        model = parse_nesting(base64.b64decode(job["source"], validate=True))
         placements, layers = job.get("placements"), job.get("layers")
         if not isinstance(layers, list) or not all(isinstance(layer, str) for layer in layers):
             raise ValueError("La liste des calques est invalide.")
@@ -558,19 +602,17 @@ class Handler(BaseHTTPRequestHandler):
         width, length, margin = (job.get(key) for key in ("width", "length", "margin"))
         dimensions = validate_nesting(model, placements, width, length, margin, job.get("gap"))
         finish = finishing_path(job.get("finish", "none"), used_x=dimensions["used_x"], length=length, margin=margin)
-        if self.path == "/api/nesting-export":
-            content = nesting_dxf(model, placements, layers, finish=finish)
-            self.respond(200, content, "application/octet-stream",
-                         {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename + ".dxf", safe="")})
-            return
-        if self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
-            raise ValueError("Attends la fin du travail SD avant de remplacer la préparation.")
+        if dxf:
+            return filename + ".dxf", nesting_dxf(model, placements, layers, finish=finish), None, dimensions["used_x"]
         profile = profile or {}
-        feed, travel = job.get("feed"), job.get("travel")
-        content = nesting_gcode(model, placements, layers, profile.get("feed") if feed is None else feed,
-                                job.get("power"), job.get("mark_feed"), job.get("mark_power"),
-                                profile.get("travel") if travel is None else travel,
-                                power_cap=profile.get("power_cap"), finish=finish)
+        def setting(key):
+            value = job.get(key)
+            return profile.get(key) if value is None else value
+
+        feed, travel = setting("feed"), setting("travel")
+        content = nesting_gcode(model, placements, layers, feed,
+                                job.get("power"), setting("mark_feed"), setting("mark_power"), travel,
+                                power_cap=profile.get("power_cap"), mark_duration=setting("mark_duration"), finish=finish)
         name = filename + ".gcode"
         if material or sheet is not None:
             # Keep separately named sheets distinct when their cutting instructions coincide.
@@ -579,9 +621,8 @@ class Handler(BaseHTTPRequestHandler):
         plan = prepare(content, table["x"], table["y"], 600)
         if plan.sd_lines is None:
             raise ValueError("La planche ne peut pas être préparée pour la découpe SD.")
-        source = self.server.workspace.add(name, content)
-        self.server.dry_run.load(plan, name, source["id"])
-        self.respond(200, self.server.dry_run.status())
+        used = max(dimensions["used_x"], max((x for x, _ in finish), default=0))
+        return name, content, plan, used
 
 
 if __name__ == "__main__":

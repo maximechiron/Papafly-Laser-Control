@@ -332,39 +332,66 @@ def nesting_dxf(model, placements, layers, *, finish=()):
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel, *, power_cap=None, finish=()):
+def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel, *,
+                  power_cap=None, mark_duration=None, finish=()):
     chosen = selection(model, layers)
     positive(feed, "Vitesse de coupe")
     positive(travel, "Vitesse à vide")
     limit = 100 if power_cap is None else bounded(power_cap, 1, 100, "Plafond matière (%)")
     cut = min(bounded(power, 1, 100, "Puissance de coupe (%)"), limit) * 255 // 100
-    marking = bool(chosen - {OUTLINE, INNER})
-    if marking:
-        positive(mark_feed, "Vitesse de marquage")
-        engrave = min(bounded(mark_power, 1, 100, "Puissance de marquage (%)"), limit) * 255 // 100
+    delay = None if mark_duration is None else bounded(mark_duration, 1, 1000, "Impulsion matière (ms)")
     placed = list(placed_pieces(model, placements))
+    marks = [mark["points"] for piece in placed for mark in piece["marks"]
+             if mark["layer"] in chosen - {OUTLINE, INNER}]
+    if marks:
+        if any(len(points) > 1 for points in marks):
+            positive(mark_feed, "Vitesse de marquage")
+        engrave = min(bounded(mark_power, 1, 100, "Puissance de marquage (%)"), limit) * 255 // 100
+
     lines = ["G21", "G90", "M5"]
+    position = (0, 0)
 
     def xy(p):
         return f"X{numeric(p[0])} Y{numeric(p[1])}"
 
     def write_path(points, pwm, speed):
+        nonlocal position
         lines.extend((f"G0 {xy(points[0])} F{travel}", f"M3 S{pwm}"))
-        if len(points) == 1:
-            lines.append("G4 P20")
-        else:
-            lines.extend(f"G1 {xy(p)} F{speed}" for p in points[1:])
+        if delay is not None or len(points) == 1:
+            lines.append(f"G4 P{delay if delay is not None else 20}")
+        lines.extend(f"G1 {xy(p)} F{speed}" for p in points[1:])
         lines.append("M5")
+        position = points[-1]
 
-    for piece in placed:
-        for mark in piece["marks"]:
-            if mark["layer"] in chosen - {OUTLINE, INNER}:
-                write_path(mark["points"], engrave, mark_feed)
-    for piece in placed:
-        holes = [mark["points"] for mark in piece["marks"] if mark["layer"] == INNER and INNER in chosen]
-        for points in sorted(holes, key=lambda p: abs(signed_area(p))):
-            write_path(points, cut, feed)
-        write_path(piece["outline"], cut, feed)
+    def distance(point):
+        return (point[0] - position[0]) ** 2 + (point[1] - position[1]) ** 2
+
+    def entry(points):
+        if len(points) > 2 and points[0] == points[-1]:
+            return min(range(len(points) - 1), key=lambda index: distance(points[index]))
+        return -1 if distance(points[-1]) < distance(points[0]) else 0
+
+    def begin_nearby(points, start):
+        if start == -1:
+            return points[::-1]
+        if start:
+            return points[start:-1] + points[:start + 1]
+        return points
+
+    def write_group(paths, pwm, speed):
+        pending = list(paths)
+        while pending:
+            choices = ((index, entry(points)) for index, points in enumerate(pending))
+            index, start = min(choices, key=lambda pair: distance(pending[pair[0]][pair[1]]))
+            write_path(begin_nearby(pending.pop(index), start), pwm, speed)
+
+    if marks:
+        write_group(marks, engrave, mark_feed)
+    holes = [mark["points"] for piece in placed for mark in piece["marks"]
+             if mark["layer"] == INNER and INNER in chosen]
+    for points in sorted(holes, key=lambda p: abs(signed_area(p))):
+        write_path(begin_nearby(points, entry(points)), cut, feed)
+    write_group((piece["outline"] for piece in placed), cut, feed)
     if finish:
         write_path(finish, cut, feed)
     return ("\n".join(lines) + "\n").encode("ascii")

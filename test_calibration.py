@@ -1,6 +1,6 @@
 import unittest
 
-from calibration import sample_paths, speed_pattern
+from calibration import mark_pattern, sample_paths, speed_pattern
 from dry_run import prepare
 
 
@@ -81,3 +81,13 @@ class SpeedCalibrationTests(unittest.TestCase):
         self.assertEqual(plan.source_power, 76)
         with self.assertRaisesRegex(ValueError, "ne tient pas"):
             speed_pattern(dict(params, scale=150), 50, 50)
+
+
+class PointCalibrationTests(unittest.TestCase):
+    def test_short_point_series_is_exportable_without_powered_motion(self):
+        raw, figure = mark_pattern(dict(minimum=1, maximum=4, increment=2, power=12), 40, 40)
+        self.assertEqual([point["duration"] for point in figure["samples"]], [1, 3, 4])
+        plan = prepare(raw, 40, 40, 600)
+        self.assertEqual([line for line in plan.sd_lines if line.startswith("G4")],
+                         ["G4 P1", "G4 P3", "G4 P4"])
+        self.assertEqual(plan.final_position, [0, 0])

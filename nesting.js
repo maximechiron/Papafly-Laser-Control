@@ -63,6 +63,7 @@ function updateButtons(){
   $('rotate').disabled=busy||Boolean(worker)||overviewMode||allSheetsMode||selected<0||options().angles.length<2;
   $('export').disabled=$('prepare').disabled=busy||Boolean(worker)||overviewMode||allSheetsMode||sheetIndex<0||!placements.length||!validOptions();
   $('overview').disabled=!model||Boolean(worker);
+  $('project-save').disabled=busy||Boolean(worker)||!sheets.length;
   $('all-sheets').disabled=!sheets.length||Boolean(worker)||busy;
   $('sheet').disabled=Boolean(worker)||busy;
   $('assign-selected').disabled=busy||Boolean(worker)||!overviewSelection.size;
@@ -364,6 +365,9 @@ function showSheet(index){
     $('cut-feed').value=profile?.feed??'';
     $('cut-power').value=profile?.power_cap??'';
     $('travel').value=profile?.travel??3000;
+    $('mark-feed').value=profile?.mark_feed??'';
+    $('mark-power').value=profile?.mark_power??'';
+    $('mark-duration').value=profile?.mark_duration??'';
     exportMaterial=sheet.material;
   }
   updateMetrics();fit();updateButtons();
@@ -374,6 +378,15 @@ function listSheets(){
   sheets.forEach(({material,number,placements},index)=>{
     select.add(new Option((material||'Sans profil')+' · '+number+' · '+placements.length+' pièces',String(index)));
   });
+  const rows=sheets.map(sheet=>{
+    const label=document.createElement('label'), input=document.createElement('input');
+    label.textContent=(sheet.material||'Sans profil')+' · Planche '+sheet.number+' · Coupes';
+    Object.assign(input,{type:'number',min:1,max:99,required:true,value:sheet.copies??1});
+    input.onchange=()=>{sheet.copies=input.valueAsNumber;};
+    label.append(input);
+    return label;
+  });
+  $('project-copies').replaceChildren(...rows);
   $('sheet-control').hidden=!sheets.length;
   $('material-usage').textContent=materialUsage();
 
@@ -916,16 +929,19 @@ async function transfer(dxf){
   }
   const job={placements,layers,width,length,margin,gap,material:sheet.material,sheet:sheet.number,finish};
   if(!dxf){
-    const hasMarks=layers.some(layer=>layer!=='CUT_INNER'&&layer!=='CUT_OUTLINE');
-    const ids=['cut-feed','cut-power','travel',...(hasMarks?['mark-feed','mark-power']:[])];
+    const marks=placements.flatMap(({id})=>piecesById.get(id)?.marks??[])
+      .filter(mark=>layers.includes(mark.layer)&&mark.layer!=='CUT_INNER'&&mark.layer!=='CUT_OUTLINE');
+    const hasMarks=marks.length>0, hasLines=marks.some(mark=>mark.points.length>1);
+    const ids=['cut-feed','cut-power','travel',...(hasMarks?['mark-power']:[]),...(hasLines?['mark-feed']:[])];
+    if(!$('mark-duration').reportValidity())return;
     for(const id of ids){
       if(!$(id).reportValidity()||!Number.isSafeInteger($(id).valueAsNumber)||$(id).valueAsNumber<=0){
         status('export-status','Renseigne les vitesses et puissances nécessaires.',true);return;
       }
     }
     Object.assign(job,{feed:$('cut-feed').valueAsNumber,power:$('cut-power').valueAsNumber,
-      mark_feed:hasMarks?$('mark-feed').valueAsNumber:null,mark_power:hasMarks?$('mark-power').valueAsNumber:null,
-      travel:$('travel').valueAsNumber});
+      mark_feed:hasLines?$('mark-feed').valueAsNumber:null,mark_power:hasMarks?$('mark-power').valueAsNumber:null,
+      mark_duration:$('mark-duration').value?$('mark-duration').valueAsNumber:null,travel:$('travel').valueAsNumber});
   }
   busy=true;updateButtons();$('open-prepared').hidden=true;status('export-status','Vérification de la planche…');
   try{
@@ -943,6 +959,77 @@ async function transfer(dxf){
   }catch(error){status('export-status',error.message,true);}
   finally{busy=false;updateButtons();}
 }
+$('project-save').onclick=async()=>{
+  if(busy||worker||!sheets.length||!validOptions(true))return;
+  const name=$('project-name').value.trim(), config=options();
+  if(!name){status('project-status','Saisis un nom de projet.',true);return;}
+  if(!$('project-copies').querySelectorAll('input').length||
+      [...$('project-copies').querySelectorAll('input')].some(input=>!input.reportValidity()))return;
+  if(unplaced.length){status('project-status','Place les pièces restantes avant d’enregistrer le projet.',true);return;}
+  busy=true;$('project-save').disabled=true;updateButtons();
+  status('project-status','Vérification de toutes les planches…');
+  try{
+    const options={width:config.width,length:config.length,margin:config.margin,gap:config.gap,
+      layers:[...selectedLayers],finish:$('finish').value};
+    const payload={name,source:await readBase64(source),sheets:sheets.map(sheet=>{
+      const profile=profiles.find(entry=>entry.name===sheet.material);
+      const active=sheet.material===exportMaterial;
+      return {...options,placements:sheet.placements,material:sheet.material,sheet:sheet.number,copies:sheet.copies??1,
+        feed:active&&$('cut-feed').value?$('cut-feed').valueAsNumber:profile?.feed,
+        power:active&&$('cut-power').value?$('cut-power').valueAsNumber:profile?.power_cap,
+        travel:active?$('travel').valueAsNumber:profile?.travel??3000,
+        mark_feed:active&&$('mark-feed').value?$('mark-feed').valueAsNumber:profile?.mark_feed,
+        mark_power:active&&$('mark-power').value?$('mark-power').valueAsNumber:profile?.mark_power,
+        mark_duration:active&&$('mark-duration').value?$('mark-duration').valueAsNumber:profile?.mark_duration};
+    })};
+    await post('/api/nesting-project',JSON.stringify(payload));
+    status('project-status',name+' · '+sheets.length+' planche(s) enregistrées sur le Pi.');
+  }catch(error){status('project-status',error.message,true);}
+  finally{busy=false;$('project-save').disabled=false;updateButtons();}
+};
+function setupPanelOrder(){
+  const zones=[$('nesting-panels'),$('nesting-preview-panels')];
+  const panels=zones.flatMap(zone=>[...zone.children]), key='papafly:nesting-panels:v2';
+  let moving=null;
+  try{
+    const order=JSON.parse(localStorage.getItem(key)||'{}');
+    for(const zone of zones)for(const id of order[zone.id]??[]){
+      const panel=panels.find(entry=>entry.id===id);if(panel)zone.append(panel);
+    }
+  }catch(error){}
+  const persist=()=>{
+    try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(zones.map(zone=>[zone.id,[...zone.children].map(panel=>panel.id)]))));}
+    catch(error){}
+  };
+  for(const zone of zones){
+    zone.ondragover=event=>{if(moving&&event.target===zone)event.preventDefault();};
+    zone.ondrop=event=>{if(moving&&event.target===zone){event.preventDefault();zone.append(moving);persist();}};
+  }
+  for(const panel of panels){
+    const grip=document.createElement('button');
+    grip.type='button';grip.className='panel-grip';grip.textContent='⠿';grip.draggable=true;
+    grip.setAttribute('aria-label','Déplacer le bloc avec les flèches haut et bas');
+    grip.ondragstart=event=>{moving=panel;event.dataTransfer.setData('text/plain',panel.id);};
+    grip.ondragend=()=>{moving=null;panels.forEach(entry=>entry.classList.remove('drag-target'));};
+    grip.onkeydown=event=>{
+      if(!['ArrowUp','ArrowDown'].includes(event.key))return;
+      event.preventDefault();
+      const direction=event.key==='ArrowUp', siblings=[...panel.parentElement.children].filter(entry=>!entry.hidden);
+      const adjacent=siblings[siblings.indexOf(panel)+(direction?-1:1)];
+      if(adjacent){adjacent[direction?'before':'after'](panel);persist();grip.focus();}
+    };
+    panel.prepend(grip);
+    panel.ondragover=event=>{if(moving&&moving!==panel){event.preventDefault();panel.classList.add('drag-target');}};
+    panel.ondragleave=event=>{if(!panel.contains(event.relatedTarget))panel.classList.remove('drag-target');};
+    panel.ondrop=event=>{
+      if(!moving||moving===panel)return;
+      event.preventDefault();
+      const rect=panel.getBoundingClientRect();
+      panel[event.clientY<rect.top+rect.height/2?'before':'after'](moving);
+      panel.classList.remove('drag-target');persist();
+    };
+  }
+}
 $('export').onclick=()=>transfer(true);
 $('prepare').onclick=()=>transfer(false);
 document.documentElement.dataset.nestingReady='true';
@@ -950,6 +1037,8 @@ status('source-status','L’import démarre dès que tu choisis un DXF.');
 updateButtons();
 loadProfiles();
 requestAnimationFrame(()=>{
+  const panels=$('nesting-panels');
+  if(panels?.children&&panels.children.length)setupPanelOrder();
   new ResizeObserver(resize).observe(canvas);
   updateButtons();
 });

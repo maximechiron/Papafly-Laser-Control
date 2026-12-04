@@ -76,9 +76,23 @@ class NestingTests(unittest.TestCase):
         output = nesting_gcode(self.model, [place(5, 6)], ["MARK_LASER", "CUT_INNER"], 1000, 40, 600, 3, 2500)
         lines = output.decode().splitlines()
         self.assertEqual(lines[3:7], ["G0 X15 Y11 F2500", "M3 S7", "G4 P20", "M5"])
-        self.assertLess(lines.index("G0 X9 Y10 F2500"), lines.index("G0 X5 Y6 F2500"))
+        self.assertEqual(lines[7], "G0 X13 Y10 F2500")
+        self.assertIn("G1 X35 Y6 F1000", lines[14:])
         self.assertEqual(lines[-1], "M5")
         self.assertIsNotNone(prepare(output, 100, 100, 600).sd_lines)
+
+    def test_calibrated_dwell_after_every_laser_activation(self):
+        outer = shape("CUT_OUTLINE", [(0, 0), (40, 0), (40, 30), (0, 30)])
+        label = [(0, "LINE"), (8, "MARK_TEXT"), (10, 4), (20, 4), (11, 6), (21, 6)]
+        model = parse_nesting(dxf(outer, label, dot("MARK_TEXT", 8, 8)))
+        data = nesting_gcode(model, [place(5, 5)], ["MARK_TEXT"], 1000, 50, 400, 10, 2500,
+                             mark_duration=2, finish=[(50, 0), (50, 50)])
+        lines = data.decode().splitlines()
+        activations = [index for index, line in enumerate(lines) if line.startswith("M3 ")]
+        self.assertEqual(len(activations), 4)
+        self.assertTrue(all(lines[index + 1] == "G4 P2" for index in activations))
+        self.assertTrue(any(line.endswith("F400") for line in lines))
+        self.assertIsNotNone(prepare(data, 100, 100, 600).sd_lines)
 
     def test_reads_r12_outer_contours_and_keeps_inner_layer(self):
         def polyline(layer, vertices):
