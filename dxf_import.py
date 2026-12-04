@@ -139,6 +139,22 @@ def entity_records(pairs):
             fields.append((code, value))
 
 
+def geometry_records(pairs):
+    records = iter(entity_records(pairs))
+    for kind, fields in records:
+        vertices = []
+        if kind == "POLYLINE":
+            for next_kind, vertex_fields in records:
+                if next_kind == "SEQEND":
+                    break
+                if next_kind != "VERTEX":
+                    raise ValueError("POLYLINE : fin de séquence SEQEND manquante.")
+                vertices.append(dict(vertex_fields))
+            else:
+                raise ValueError("POLYLINE : fin de séquence SEQEND manquante.")
+        yield kind, fields, vertices
+
+
 def paths_from_dxf(raw):
     try:
         split = sections(raw)
@@ -148,19 +164,8 @@ def paths_from_dxf(raw):
         if units not in UNIT_MM:
             raise ValueError("Unité DXF non prise en charge. Exporte le dessin en millimètres.")
         factor = UNIT_MM[units]
-        records = iter(entity_records(split["ENTITIES"]))
         paths = []
-        for kind, fields in records:
-            vertices = []
-            if kind == "POLYLINE":
-                for next_kind, vertex_fields in records:
-                    if next_kind == "SEQEND":
-                        break
-                    if next_kind != "VERTEX":
-                        raise ValueError("POLYLINE : fin de séquence SEQEND manquante.")
-                    vertices.append(dict(vertex_fields))
-                else:
-                    raise ValueError("POLYLINE : fin de séquence SEQEND manquante.")
+        for kind, fields, vertices in geometry_records(split["ENTITIES"]):
             path = entity_path(kind, fields, vertices)
             if path:
                 paths.append(path)

@@ -232,7 +232,7 @@ $('source-file').onchange=async()=>{
   model=null;source=null;piecesById.clear();shapeCache.clear();
   $('selection').hidden=true;clearLayout();
   if(!file){
-    status('source-status','Choisis un DXF pour afficher ses pièces.');
+    status('source-status','L’import démarre dès que tu choisis un DXF.');
     return;
   }
   if(file.size>8*1024*1024){

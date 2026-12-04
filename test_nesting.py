@@ -78,3 +78,18 @@ class NestingTests(unittest.TestCase):
         self.assertLess(lines.index("G0 X9 Y10 F2500"), lines.index("G0 X5 Y6 F2500"))
         self.assertEqual(lines[-1], "M5")
         self.assertIsNotNone(prepare(output, 100, 100, 600).sd_lines)
+
+    def test_reads_r12_outer_contours_and_keeps_inner_layer(self):
+        def polyline(layer, vertices):
+            return [(0, "POLYLINE"), (8, layer), (70, 0), (66, 1),
+                    *(tag for x, y in vertices for tag in
+                      [(0, "VERTEX"), (8, layer), (10, x), (20, y), (70, 0)]),
+                    (0, "SEQEND")]
+
+        drawing = dxf(polyline("CUT_OUTLINE", [(0, 0), (10, 0), (10, 10), (0, 10), (0, 0)]),
+                      polyline("CUT_INNER", [(3, 3), (4, 3), (4, 4), (3, 4), (3, 3)]))
+        result = parse_nesting(drawing)
+        self.assertEqual(len(result["pieces"]), 1)
+        self.assertEqual(result["pieces"][0]["marks"][0]["layer"], "CUT_INNER")
+        self.assertEqual(result["layers"], [{"name": "CUT_OUTLINE", "count": 1, "unassigned": 0},
+                                            {"name": "CUT_INNER", "count": 1, "unassigned": 0}])

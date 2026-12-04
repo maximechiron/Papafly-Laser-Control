@@ -4,7 +4,7 @@ from collections import Counter
 import math
 
 from dry_run import arc_geometry, numeric
-from dxf_import import UNIT_MM, entity_path, entity_records, group_number, inside, point, sections
+from dxf_import import UNIT_MM, entity_path, geometry_records, group_number, inside, point, sections
 from workspace import bounded, positive
 
 
@@ -66,14 +66,14 @@ def flatten(path, factor):
     return [(x * factor, y * factor) for x, y in points]
 
 
-def contour(data, kind, fields, factor):
+def contour(data, kind, fields, factor, vertices):
     if kind == "POINT":
         if (group_number(data, 30, 0) != 0 or int(data.get(67, 0))
                 or tuple(group_number(data, code, default) for code, default in
                          ((210, 0), (220, 0), (230, 1))) != (0, 0, 1)):
             raise ValueError("POINT : le marquage doit être dans le plan XY de l’espace objet.")
         return [tuple(n * factor for n in point(data, 10, 20))]
-    path = entity_path(kind, fields)
+    path = entity_path(kind, fields, vertices)
     return flatten(path, factor) if path else []
 
 
@@ -93,16 +93,16 @@ def parse_nesting(raw):
         factor = UNIT_MM[units]
         piece_shapes, annotations = [], []
         counts, unassigned = Counter(), Counter()
-        for kind, fields in entity_records(split["ENTITIES"]):
+        for kind, fields, vertices in geometry_records(split["ENTITIES"]):
             tags = dict(fields)
             layer = tags.get(8, "0")
             counts[layer] += 1
-            if kind not in {"LWPOLYLINE", "LINE", "CIRCLE", "ARC", "POINT"}:
+            if kind not in {"LWPOLYLINE", "POLYLINE", "LINE", "CIRCLE", "ARC", "POINT"}:
                 if layer == OUTLINE:
                     raise ValueError(f"{OUTLINE} : entité {kind} non prise en charge.")
                 unassigned[layer] += 1
                 continue
-            points = contour(tags, kind, fields, factor)
+            points = contour(tags, kind, fields, factor, vertices)
             if not points or any(not math.isfinite(n) or abs(n) > 10 ** 9 for xy in points for n in xy):
                 raise ValueError(f"{layer} : tracé DXF dégénéré ou dimensions hors plage.")
             if layer == OUTLINE:

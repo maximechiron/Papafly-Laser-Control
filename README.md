@@ -120,8 +120,9 @@ Dans la console, ouvre **Parcours XY → Nesting**. La page de travail est
 séparée. Le Pi lit le DXF et vérifie l’export. Ton navigateur effectue
 l’optimisation en arrière-plan sur ton ordinateur.
 
-1. Importe un DXF texte dont les pièces sont des contours fermés sur
-   `CUT_OUTLINE`. Choisis les quantités et coche les calques à conserver.
+1. Choisis un DXF texte dont les pièces sont des contours fermés sur
+   `CUT_OUTLINE`. L’import démarre aussitôt et accepte les polylignes
+   R12 et légères. Choisis les quantités et coche les calques à conserver.
    Les trous, marquages et autres tracés attribués suivent leur pièce.
 2. Saisis la largeur X, la longueur Y disponible, la marge, l’espacement
    et les rotations autorisées. Le bouton **Dimensions de la table**
