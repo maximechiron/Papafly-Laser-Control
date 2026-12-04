@@ -136,6 +136,7 @@ git clone https://github.com/maximechiron/MarlinLaser.git
 cd MarlinLaser
 git checkout be07bf6594ec1f71f188ea9ca64ca3e306d98515
 git apply ../Papafly-Laser-Control/docs/firmware/papafly-mega-ramps.patch
+git apply ../Papafly-Laser-Control/docs/firmware/papafly-pointage.patch
 ```
 
 Installe [U8glib-HAL 0.5.5](https://github.com/MarlinFirmware/U8glib-HAL/releases/tag/v0.5.5)
@@ -144,6 +145,10 @@ Mega 2560** avec **ATmega2560** et le cœur **Arduino AVR Boards**.
 Compile avec **Vérifier**. Si tu montes un nouveau contrôleur, téléverse
 le firmware après avoir coupé l’alimentation laser et validé son brochage.
 Une machine déjà configurée peut continuer avec son firmware installé.
+Le [correctif pointage](firmware/papafly-pointage.patch) ajoute M799 et
+l’identification de cette fonction. Il est requis uniquement pour le
+pointage Web. Vérifie le signal de commande avec l’alimentation laser
+coupée avant d’utiliser une impulsion sur la machine.
 
 Dans la configuration de référence, la carte est **BOARD_RAMPS_14_EFB**,
 les prises d’origine sont X-MIN et Y-MIN, les entrées déclenchent à

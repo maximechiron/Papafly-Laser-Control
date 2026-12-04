@@ -1,0 +1,92 @@
+--- a/Marlin/Configuration_adv.h
++++ b/Marlin/Configuration_adv.h
+@@ -3856,6 +3856,7 @@
+  */
+ //#define SPINDLE_FEATURE
+ #define LASER_FEATURE
++#define PAPAFLY_FOCUS_PULSE // Local, time-limited low-power pulse for Papafly
+ #define NUM_M106_FANS 0
+ #define LASER_TABLE_SIZE_MENU // Editable XY travel limits for the Papafly cutter
+ #define LASER_SD_FINISH_CUT   // Optional post-cut trim for a completed SD file
+--- a/Marlin/src/gcode/gcode.h
++++ b/Marlin/src/gcode/gcode.h
+@@ -674,6 +674,9 @@
+   #if HAS_CUTTER
+     static void M3_M4(const bool is_M4);
+     static void M5();
++    #if ENABLED(PAPAFLY_FOCUS_PULSE)
++      static void M799();
++    #endif
+   #endif
+ 
+   #if ENABLED(COOLANT_MIST)
+--- a/Marlin/src/gcode/gcode.cpp
++++ b/Marlin/src/gcode/gcode.cpp
+@@ -1040,6 +1040,10 @@
+ 
+       #if ENABLED(CONTROLLER_FAN_EDITABLE)
+         case 710: M710(); break;                                  // M710: Set Controller Fan settings
++      #endif
++
++      #if ENABLED(PAPAFLY_FOCUS_PULSE)
++        case 799: M799(); break;                                  // M799: Papafly focus pulse
+       #endif
+ 
+       #if ENABLED(GCODE_MACROS)
+--- a/Marlin/src/gcode/host/M115.cpp
++++ b/Marlin/src/gcode/host/M115.cpp
+@@ -96,6 +96,9 @@
+     " MACHINE_TYPE:" MACHINE_NAME
+     " KINEMATICS:" MACHINE_KINEMATICS
+     " EXTRUDER_COUNT:" STRINGIFY(EXTRUDERS)
++    #if ENABLED(PAPAFLY_FOCUS_PULSE)
++      " PAPAFLY_FOCUS:1"
++    #endif
+     #if NUM_AXES != 3
+       " AXIS_COUNT:" STRINGIFY(NUM_AXES)
+     #endif
+--- a/Marlin/src/gcode/control/M3-M5.cpp
++++ b/Marlin/src/gcode/control/M3-M5.cpp
+@@ -27,6 +27,10 @@
+ #include "../gcode.h"
+ #include "../../feature/spindle_laser.h"
+ #include "../../module/planner.h"
++#if ENABLED(PAPAFLY_FOCUS_PULSE)
++  #include "../../MarlinCore.h"
++  #include "../../sd/cardreader.h"
++#endif
+ 
+ /**
+  * Laser:
+--- a/Marlin/src/gcode/control/M3-M5.cpp
++++ b/Marlin/src/gcode/control/M3-M5.cpp
+@@ -166,4 +166,29 @@
+   cutter.set_enabled(false);                      // Disable enable output setting
+ }
+ 
++#if ENABLED(PAPAFLY_FOCUS_PULSE)
++  void GcodeSuite::M799() {
++    if (!parser.seenval('S')) {
++      SERIAL_ECHOLNPGM("Papafly focus needs S2..12.");
++      return;
++    }
++    const float pwm = parser.value_float();
++    if (!(pwm >= 2 && pwm <= 12) || pwm != uint8_t(pwm)) {
++      SERIAL_ECHOLNPGM("Papafly focus needs S2..12.");
++      return;
++    }
++    if (marlin.printingIsActive() || card.isFileOpen() || planner.has_blocks_queued()
++        || cutter.enabled() || cutter.cutter_mode != CUTTER_MODE_STANDARD) {
++      SERIAL_ECHOLNPGM("Papafly focus requires an idle cutter.");
++      return;
++    }
++
++    // The Mega owns the pulse length even if the serial link is lost.
++    cutter.set_ocr(uint8_t(pwm));
++    delay(100);
++    cutter.ocr_off();
++    SERIAL_ECHOLNPGM("Papafly focus pulse ended");
++  }
++#endif
++
+ #endif // HAS_CUTTER

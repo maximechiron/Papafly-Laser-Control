@@ -29,7 +29,7 @@ class ConnectionTests(unittest.TestCase):
 
         open_usb.assert_called_once()
         self.assertEqual(sent, [b"M115\n"])
-        self.assertEqual(responses, [(200, {"connected": True, "port": "/dev/ttyUSB0"})] * 2)
+        self.assertEqual(responses, [(200, {"connected": True, "port": "/dev/ttyUSB0", "focus_pulse": False})] * 2)
         self.assertIsNone(motion.position)
         self.assertTrue(server.sd_monitor)
         self.assertFalse(server.usb_lock.locked())
@@ -72,6 +72,34 @@ class ConnectionTests(unittest.TestCase):
                                   respond=lambda *args: responses.append(args))
         Handler.do_POST(handler)
         self.assertEqual(responses, [(400, {"error": "Requête incomplète."})])
+
+
+    def test_focus_requires_advertised_support_and_idle_controller(self):
+        motion = MotionTest()
+        sent = []
+        with patch.object(motion, "command", side_effect=lambda command, **kw: sent.append(command)):
+            with self.assertRaisesRegex(ValueError, "firmware"):
+                motion.pulse_focus(2)
+            motion.focus_pulse = True
+            with self.assertRaisesRegex(ValueError, "1 à 5"):
+                motion.pulse_focus(6)
+        self.assertEqual(sent, [])
+        with patch.object(motion, "command", return_value=["SD printing byte 10/20"]) as command:
+            with self.assertRaises(ValueError):
+                motion.pulse_focus(2)
+            command.assert_called_once_with("M27")
+
+    def test_focus_uses_a_single_timed_firmware_command(self):
+        motion = MotionTest()
+        device = SimpleNamespace(close=lambda: None)
+        firmware = "FIRMWARE_NAME:Marlin bugfix MACHINE_TYPE:MarlinLaser AXIS_COUNT:2 PAPAFLY_FOCUS:1 UUID:example"
+        with patch("usb_motion.open_usb", return_value=device), patch("usb_motion.identify_connection", return_value=firmware):
+            motion.connect()
+        with patch.object(motion, "command", side_effect=[["Not SD printing"], ["Papafly focus pulse ended"]]) as command:
+            motion.pulse_focus(5)
+            self.assertEqual([entry.args[0] for entry in command.call_args_list], ["M27", "M799 S12"])
+        motion.close()
+        self.assertFalse(motion.focus_pulse)
 
 
 if __name__ == "__main__":

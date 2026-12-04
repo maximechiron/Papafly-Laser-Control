@@ -50,11 +50,13 @@ class MotionRejected(ValueError):
 class MotionTest:
     def __init__(self):
         self.device = None
+        self.focus_pulse = False
         self.position = None
         self.active_move = None
 
     def close(self):
         device, self.device = self.device, None
+        self.focus_pulse = False
         self.position = None
         self.active_move = None
         if device is not None:
@@ -73,7 +75,18 @@ class MotionTest:
         except (ValueError, OSError):
             device.close()
             raise
+        self.focus_pulse = "PAPAFLY_FOCUS:1" in firmware.split()
         self.device = device
+
+    def pulse_focus(self, percent):
+        if not self.focus_pulse:
+            raise MotionRejected("Le firmware Arduino ne propose pas le pointage Web.")
+        if type(percent) is not int or not 1 <= percent <= 5:
+            raise MotionRejected("Saisis une puissance de pointage entière de 1 à 5 %.")
+        self.check_idle()
+        pwm = percent * 255 // 100
+        if "Papafly focus pulse ended" not in self.command(f"M799 S{pwm}", timeout=None):
+            raise MotionRejected("Marlin n’a pas confirmé la fin de l’impulsion.")
 
     def command(self, command, timeout=15):
         if self.device is None:

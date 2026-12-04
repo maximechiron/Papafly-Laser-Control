@@ -59,8 +59,7 @@ Les réglages et la bibliothèque sont dans
 | --- | --- |
 | **Préparer et lancer** | Ouvrir un G-code ou DXF, appliquer la matière, ajuster les avances et le plafond laser, transférer puis lancer |
 | **Parcours XY** | Vérifier les contours et les trous, pointer un emplacement et lire la progression estimée |
-| **Positionnement** | Connecter le Mega, prendre l’origine, déplacer la tête et enregistrer des repères |
-| **Commande laser** | Commander la coupure du faisceau à l’arrêt et demander l’arrêt d’un travail SD |
+| **Positionnement** | Connecter le Mega, prendre l’origine, déplacer la tête, enregistrer des repères et accéder aux commandes laser |
 | **Bibliothèque du Pi / Carte SD** | Retrouver les fichiers préparés, télécharger l’export et gérer les fichiers de la carte |
 | **Réglages machine** | Enregistrer la table et les avances manuelles sur le Pi. Lire et régler les paramètres XY exposés par Marlin, avec sauvegarde EEPROM explicite |
 | **Profils matière** | Enregistrer une couleur, les avances de coupe et à vide, et le plafond de puissance |
@@ -70,6 +69,13 @@ Glisse le coin supérieur gauche d’un bloc pour le déplacer et le coin
 inférieur droit pour le redimensionner. Le navigateur conserve la
 disposition. Les commandes d’annulation et de réinitialisation se trouvent
 dans **Parcours XY → Disposition**.
+
+Les blocs **Étalonnage des vitesses** et **Profils matière** sont en haut
+par défaut. Dans **Positionnement → Laser**, **Impulsion** envoie un
+pointage de 100 ms à une puissance de 1 à 5 % lorsque la machine est à
+l’arrêt. Le bouton s’active avec le
+[firmware Papafly compatible](docs/montage.md#6-préparer-le-firmware-et-le-pi).
+L’Arduino coupe lui-même le signal à la fin de l’impulsion.
 
 ### Préparer une découpe
 

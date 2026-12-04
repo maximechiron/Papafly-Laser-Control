@@ -119,6 +119,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/transfer":
             snapshot = self.server.transfer.status()
             snapshot["connected"] = self.server.motion.device is not None
+            snapshot["focus_pulse"] = self.server.motion.focus_pulse
             snapshot["position"] = self.server.motion.position
             snapshot["motion"] = self.server.motion.move_snapshot()
             self.respond(200, snapshot)
@@ -351,7 +352,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ValueError("La demande d’arrêt n’a pas pu démarrer.") from error
                 self.respond(202, {"stopping": True})
                 return
-            elif self.path in {"/api/marlin-settings", "/api/laser-off"}:
+            elif self.path in {"/api/marlin-settings", "/api/laser-off", "/api/laser-focus"}:
                 server = self.server
                 if server.sd_stopping or not server.usb_lock.acquire(blocking=False):
                     raise ValueError("Une commande USB est déjà en cours.")
@@ -362,6 +363,12 @@ class Handler(BaseHTTPRequestHandler):
                     if self.path == "/api/laser-off":
                         motion.check_idle()
                         motion.command("M5")
+                        result = {"ok": True}
+                    elif self.path == "/api/laser-focus":
+                        command = json.loads(data)
+                        if not isinstance(command, dict) or command.get("confirm") is not True:
+                            raise ValueError("Confirme la demande d’impulsion.")
+                        motion.pulse_focus(command.get("power"))
                         result = {"ok": True}
                     elif data == b"read":
                         result = read_settings(motion)
@@ -435,7 +442,8 @@ class Handler(BaseHTTPRequestHandler):
                     if not already_connected:
                         self.server.sd_status_cache = {"state": "unknown"}
                     self.server.sd_checked = 0.
-                    result = {"connected": True, "port": getattr(motion.device, "port", None)}
+                    result = {"connected": True, "port": getattr(motion.device, "port", None),
+                              "focus_pulse": motion.focus_pulse}
                 except (ValueError, OSError):
                     self.server.motion.close()
                     raise

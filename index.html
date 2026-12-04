@@ -145,6 +145,12 @@ details[open] summary{margin-bottom:8px}
 .file-row .actions>*{min-height:33px;padding:4px 7px;font-size:.76rem}
 .file-row[data-selected=true] .file-name{color:var(--green)}
 .transfer-progress{margin-top:8px}
+.workshop-grid{grid-row:1}
+.focus-controls{align-items:flex-end}
+.focus-controls label{display:grid;gap:4px;color:var(--muted);font-size:.77rem}
+.focus-controls input{width:7ch}
+#laser-controls-title{margin:0;font-size:.95rem}
+#focus-status:not(:empty){margin-top:5px}
 [data-layout-zone]{min-height:32px;align-content:start}
 .preview-column{grid-column:1}
 .command-column{grid-column:2}
@@ -205,6 +211,41 @@ details[open] summary{margin-bottom:8px}
 <body>
 <div class="shell">
 <main class="dashboard layout-plan" id="dashboard" aria-label="Papafly · Console de découpe">
+<div class="storage-grid workshop-grid" data-layout-zone="workshop">
+  <section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
+    <details>
+      <summary>Étalonnage des vitesses</summary>
+      <form id="calibration-form">
+        <div class="fields">
+          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
+          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" step="1" value="1000" required></label>
+          <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
+          <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
+          <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
+          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
+          <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
+          <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
+        </div>
+        <button id="calibration-prepare" type="submit">Préparer la figure</button>
+        <p id="calibration-message" class="compact status" role="status"></p>
+      </form>
+    </details>
+  </section>
+  <section class="panel" id="materials-panel" aria-label="Profils matière">
+    <details>
+      <summary>Profils matière</summary>
+      <div class="fields material-fields">
+        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
+        <label>Couleur<input id="material-color" type="color" value="#d3ad73"></label>
+        <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
+        <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
+        <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
+      </div>
+      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
+      <p class="error" id="material-message" role="status"></p>
+    </details>
+  </section>
+</div>
 <div class="stack preview-column" data-layout-zone="preview">
   <section class="panel visual" id="preview" aria-labelledby="visual-title">
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
@@ -269,15 +310,7 @@ details[open] summary{margin-bottom:8px}
     <div class="transfer-progress" id="transfer-progress" hidden><progress id="transfer-meter" max="1" value="0" aria-label="Écriture sur la carte SD"></progress><p id="transfer-count" class="compact"></p></div>
     
   </section>
-  <section class="panel" id="laser-panel">
-    <div class="panel-header"><h2>Commande laser</h2></div>
-    <div class="actions">
-      <button id="laser-off" disabled>Couper le faisceau à l’arrêt</button>
-      <button id="sd-stop" class="danger" disabled>Arrêter la découpe</button>
-    </div>
-    <p id="laser-message" class="compact" role="status"></p>
-    
-  </section>
+
   <section class="panel machine-panel" id="machine" aria-labelledby="machine-title">
     <div class="panel-header">
     <div><h2 id="machine-title">Positionnement</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
@@ -318,6 +351,21 @@ details[open] summary{margin-bottom:8px}
       <div id="point-list"></div>
       <p class="compact" id="point-message" role="status"></p>
     </details>
+    <div class="nested" role="group" aria-labelledby="laser-controls-title">
+      <h3 id="laser-controls-title">Laser</h3>
+      <div class="actions focus-controls">
+        <label>Pointage (%)
+          <input id="focus-power" type="number" min="1" max="5" step="1" value="2" disabled>
+        </label>
+        <button id="laser-focus" type="button" disabled>Impulsion · 100 ms</button>
+      </div>
+      <p class="compact" id="focus-status">Connecte l’Arduino pour vérifier le pointage.</p>
+      <div class="actions">
+        <button id="laser-off" disabled>Couper le faisceau à l’arrêt</button>
+        <button id="sd-stop" class="danger" disabled>Arrêter la découpe</button>
+      </div>
+      <p id="laser-message" class="compact" role="status"></p>
+    </div>
   </section>
 </aside>
 <div class="storage-grid" data-layout-zone="files">
@@ -360,39 +408,8 @@ details[open] summary{margin-bottom:8px}
       <p id="marlin-message" class="compact" role="status"></p>
     </details>
   </section>
-  <section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
-    <details>
-      <summary>Étalonnage des vitesses</summary>
-      <form id="calibration-form">
-        <div class="fields">
-          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
-          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" step="1" value="1000" required></label>
-          <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
-          <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
-          <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
-          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
-          <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
-          <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
-        </div>
-        <button id="calibration-prepare" type="submit">Préparer la figure</button>
-        <p id="calibration-message" class="compact status" role="status"></p>
-      </form>
-    </details>
-  </section>
-  <section class="panel" id="materials-panel" aria-label="Profils matière">
-    <details>
-      <summary>Profils matière</summary>
-      <div class="fields material-fields">
-        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
-        <label>Couleur<input id="material-color" type="color" value="#d3ad73"></label>
-        <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
-        <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
-        <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
-      </div>
-      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
-      <p class="error" id="material-message" role="status"></p>
-    </details>
-  </section>
+
+
 </div>
 </main>
 </div>
@@ -770,9 +787,10 @@ function setActual(xy, planned=false, estimated=false) {
   $('actual-x').textContent=xy?Number(xy[0]).toFixed(2)+' mm':'—';
   $('actual-y').textContent=xy?Number(xy[1]).toFixed(2)+' mm':'—';
 }
-let usbConnected=false, connecting=false, webOffline=false;
+let usbConnected=false, connecting=false, webOffline=false, focusPulseSupported=false, pulsing=false;
 function setConnection(connected){
   usbConnected=connected;
+  if(!connected)focusPulseSupported=false;
   const status=$('link-state');
   status.dataset.live=String(connected);
   status.classList.remove('connection-lost');
@@ -783,7 +801,11 @@ function setConnection(connected){
 function activeDry(){return starting || transferring}
 function sdBusy(){return sdWaiting||['starting','reading','unknown'].includes(sdState)}
 function updateMotion(){
-  const blocked=webOffline||busy||Boolean(moveTrack)||activeDry()||sdBusy();
+  const blocked=webOffline||busy||pulsing||Boolean(moveTrack)||activeDry()||sdBusy();
+  $('focus-power').disabled=$('laser-focus').disabled=blocked||!usbConnected||!focusPulseSupported||sdState!=='idle';
+  $('laser-off').disabled=blocked||!usbConnected||sdState!=='idle';
+  $('focus-status').textContent=!usbConnected?'Connecte l’Arduino pour vérifier le pointage.'
+    :focusPulseSupported?'':'Le pointage Web nécessite le firmware Papafly avec M799.';
   $('point-mode').disabled=blocked||!usbPosition;
   if($('point-mode').disabled&&pointing)pointMode(false);
   const step=Number($('usb-step').value);
@@ -845,7 +867,7 @@ function atOrigin(){
   return usbPosition?.[0]===0 && usbPosition?.[1]===0;
 }
 function updateLaunch(){
-  const ready=!webOffline&&!pendingVerification&&!connecting&&verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
+  const ready=!webOffline&&!pulsing&&!pendingVerification&&!connecting&&verified&&dryState.can_download&&!sdBusy()&&!busy&&!moveTrack&&!activeDry();
   $('sd-upload').disabled=!ready;
   const uploaded=uploadedRevision===dryState.revision;
   const fitsMachine=!dryState.peak||(dryState.peak[0]<=savedTable.x&&dryState.peak[1]<=savedTable.y);
@@ -1081,6 +1103,19 @@ async function marlinSettings(action){
   }
 }
 for(const action of ['read','apply','save'])$('marlin-'+action).onclick=()=>marlinSettings(action);
+$('laser-focus').onclick=async()=>{
+  if($('laser-focus').disabled||!$('focus-power').reportValidity())return;
+  const power=Number($('focus-power').value);
+  if(!Number.isInteger(power)||power<1||power>5)return;
+  if(!confirm('Envoyer une impulsion laser à '+power+' % pendant 100 ms ? Vérifie que la zone est protégée.'))return;
+  pulsing=true;updateMotion();
+  $('laser-message').textContent='Impulsion demandée…';
+  try{
+    await request('/api/laser-focus',JSON.stringify({power,confirm:true}));
+    $('laser-message').textContent='Fin de l’impulsion confirmée par Marlin.';
+  }catch(error){$('laser-message').textContent=error.message;}
+  finally{pulsing=false;updateMotion();}
+};
 $('laser-off').onclick=async()=>{
   try{await request('/api/laser-off','off');$('laser-message').textContent='Coupure du faisceau confirmée par Marlin.';}
   catch(error){$('laser-message').textContent=error.message;}
@@ -1151,6 +1186,7 @@ function showTransfer(data){
   transferSession=data.session;
   if(!connecting&&!busy&&!$('link-state').classList.contains('connection-lost')&&typeof data.connected==='boolean'){
     setConnection(data.connected);
+    if(data.connected)focusPulseSupported=data.focus_pulse===true;
     if(!data.connected||(!starting&&!sdBusy()&&!data.position)){
       usbPosition=null;
       if(!sdBusy()&&actual){setActual(null);draw();}
@@ -1212,7 +1248,7 @@ document.querySelectorAll('[data-jog-step]').forEach(button=>{
   button.onclick=()=>{$('usb-step').value=button.dataset.jogStep;updateMotion();};
 });
 async function sendMotion(action, extra={}){
-  if(webOffline||!usbConnected||busy||moveTrack||activeDry()||sdBusy())return;
+  if(webOffline||!usbConnected||busy||pulsing||moveTrack||activeDry()||sdBusy())return;
   const confirmed=action==='home'&&confirm('Home auto va déplacer X et Y jusqu’aux butées. Le laser est-il hors tension et le trajet dégagé ?');
   if(action==='home'&&!confirmed)return;
   motionFeedback='';busy=true;updateMotion();
@@ -1248,8 +1284,9 @@ async function connectArduino(){
   $('connection-state').textContent='Connexion en cours…';
   updateMotion();
   try{
-    await request('/api/usb-connect','confirm-idle');
+    const connection=await request('/api/usb-connect','confirm-idle');
     setConnection(true);
+    focusPulseSupported=connection.focus_pulse===true;
   }catch(error){
     setConnection(false);
     $('connection-message').textContent=error.message;
@@ -1334,7 +1371,7 @@ async function pollSD(){
   sdState=data.state;sdWaiting=Boolean(data.waiting||data.stopping);
   if(sdState!=='reading'||data.stopping)stopSDHead();
   $('sd-stop').disabled=data.stopping||!['starting','reading'].includes(data.state);
-  $('laser-off').disabled=data.state!=='idle'||busy||activeDry();
+  $('laser-off').disabled=data.state!=='idle'||busy||pulsing||activeDry();
   if(data.stopping||data.stop_message)$('laser-message').textContent=data.stopping?'Arrêt demandé. En attente de Marlin.':data.stop_message;
   const label={offline:'Suivi inactif',idle:'SD à l’arrêt',reading:'Fichier SD ouvert',unknown:'État SD inconnu',error:'Suivi interrompu'};
   $('sd-state').textContent=label[data.state]||'Suivi inactif';
@@ -1460,6 +1497,7 @@ async function refreshTransfer(){
     if(requestedAt<=motionCompletedAt){
       delete data.motion;
       delete data.connected;
+      delete data.focus_pulse;
       delete data.position;
     }
     showTransfer(data);
@@ -1566,9 +1604,11 @@ function setupLayout(){
   }
   try{
     const saved=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved?.order)&&saved.order.length===zones.length){
+    if(Array.isArray(saved?.order)&&[zones.length,zones.length-1].includes(saved.order.length)){
+      const migrating=saved.order.length===zones.length-1;
+      const orders=migrating?[original[0].map(panel=>panel.id),...saved.order]:saved.order;
       const byId=new Map(panels.map(panel=>[panel.id,panel])), restored=new Set();
-      saved.order.forEach((ids,index)=>{
+      orders.forEach((ids,index)=>{
         if(!Array.isArray(ids))return;
         for(const id of ids){
           if(!byId.has(id)||restored.has(id))continue;
