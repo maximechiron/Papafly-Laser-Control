@@ -28,6 +28,7 @@ class Plan:
     source_power: int
     effective_power: int
     calibration: dict = None
+    material: str = None
 
 
 def arc_geometry(start, target, center, clockwise):
@@ -219,6 +220,7 @@ class DryRun:
                         cut_speed=self.plan.cut_speed if self.plan else None,
                         travel_speed=self.plan.travel_speed if self.plan else None,
                         calibration=self.plan.calibration if self.plan else None,
+                        material=self.plan.material if self.plan else None,
                         power_cap=self.plan.power_cap if self.plan else None,
                         source_power=self.plan.source_power if self.plan else None,
                         effective_power=self.plan.effective_power if self.plan else None,

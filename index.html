@@ -1059,7 +1059,8 @@ async function verifySelected(){
       const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':'calibration-message');
       calibrationMessage.textContent=figure?'Vérification de la figure…':'';
       $('dry-status').textContent='Vérification en cours…';
-      const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600'};
+      const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600',
+        'X-Material':encodeURIComponent($('material').value)};
       if(file)headers['X-Filename']=encodeURIComponent(file.name);
       if(file?.name.toLowerCase().endsWith('.dxf')&&$('dxf-power').value)headers['X-DXF-Power']=$('dxf-power').value;
       if(!figure&&$('job-cut-feed').value)headers['X-Cut-Speed']=$('job-cut-feed').value;
@@ -1110,6 +1111,9 @@ for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed','job-power
 }
 let editing=null;
 const markSettings=['mark_feed','mark_power','mark_duration'];
+const textMaterialKey='papafly:text-material';
+let textMaterialChoice=null;
+try{textMaterialChoice=localStorage.getItem(textMaterialKey);}catch(error){}
 function refreshMaterials(selected=''){
   const target=$('point-material'), name=target.value||selected;
   target.replaceChildren(new Option('Choisir une matière',''),...materials.map(entry=>new Option(entry.name,entry.name)));
@@ -1120,9 +1124,9 @@ function refreshMaterials(selected=''){
   const editor=$('profile-editor');
   editor.replaceChildren(new Option('Nouveau profil',''),...materials.map(entry=>new Option(entry.name,entry.name)));
   editor.value=editing??selected;
-  const textMaterial=$('text-material'), previous=textMaterial.value;
+  const textMaterial=$('text-material');
   textMaterial.replaceChildren(new Option('Sans profil matière',''),...materials.map(entry=>new Option(entry.name,entry.name)));
-  textMaterial.value=materials.some(entry=>entry.name===previous)?previous:selected;
+  textMaterial.value=materials.some(entry=>entry.name===textMaterialChoice)?textMaterialChoice:'';
   applyTextMaterial();
 
 }
@@ -1304,7 +1308,8 @@ refreshMaterials();editMaterial('');
 $('save-settings').onclick=()=>saveSettings();
 $('material').addEventListener('change',()=>{
   const selected=$('material').value;editMaterial(selected);
-  if(applyProfile(selected))verifySelected();
+  const changed=applyProfile(selected);
+  if(changed||(librarySource&&dryState.material!==selected))verifySelected();
 });
 $('material-new').onclick=()=>{editMaterial('');$('material-name').focus();};
 $('material-save').onclick=async()=>{
@@ -1328,10 +1333,14 @@ $('material-save').onclick=async()=>{
     if(!field.reportValidity())return;
     if(field.value)marking[key]=field.valueAsNumber;
   }
-  const previous=materials, selected=$('material').value;
-  materials=[...materials.filter(p=>p.name!==editing),{name,feed,travel,power_cap,color:$('material-color').value,...marking}];refreshMaterials(name);editMaterial(name);
-  if(await saveSettings('material-message')){if(applyProfile(name))verifySelected();}
-  else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
+  const previous=materials, selected=$('material').value, edited=editing;
+  const cutMaterial=selected&&selected===edited?name:selected;
+  materials=[...materials.filter(p=>p.name!==edited),{name,feed,travel,power_cap,color:$('material-color').value,...marking}];
+  refreshMaterials(cutMaterial);editMaterial(name);
+  if(await saveSettings('material-message')){
+    if(selected&&selected===edited&&!projectTicket&&applyProfile(name))verifySelected();
+  }else{materials=previous;refreshMaterials(selected);editMaterial(edited);}
+
 };
 $('point-calibration-save').onclick=async()=>{
   if(savingSettings||dryState.calibration?.mode!=='points')return;
@@ -1349,10 +1358,13 @@ $('point-calibration-save').onclick=async()=>{
 };
 $('material-delete').onclick=async()=>{
   if(savingSettings||!editing||!confirm('Supprimer ce profil matière ?'))return;
-  const previous=materials, selected=$('material').value;
-  materials=materials.filter(p=>p.name!==editing);refreshMaterials();editMaterial('');
-  if(await saveSettings('material-message')){if(applyProfile(''))verifySelected();}
-  else{materials=previous;refreshMaterials(selected);editMaterial(selected);}
+  const previous=materials, selected=$('material').value, edited=editing;
+  materials=materials.filter(p=>p.name!==edited);
+  refreshMaterials(selected===edited?'':selected);editMaterial('');
+  if(await saveSettings('material-message')){
+    if(selected===edited&&!projectTicket&&applyProfile(''))verifySelected();
+  }else{materials=previous;refreshMaterials(selected);editMaterial(edited);}
+
 };
 async function uploadPrepared(){
   if(transferring||transferRequest||!verified||!dryState.can_download||sdBusy()||
@@ -1680,7 +1692,11 @@ function applyTextMaterial(){
       (profile.feed&&profile.power_cap&&profile.travel?'Réglages chargés depuis '+profile.name+'.':'Complète les réglages absents du profil.')
     :'Renseigne les réglages ou sélectionne un profil matière.';
 }
-$('text-material').onchange=applyTextMaterial;
+$('text-material').onchange=()=>{
+  textMaterialChoice=$('text-material').value;
+  try{localStorage.setItem(textMaterialKey,textMaterialChoice);}catch(error){}
+  applyTextMaterial();
+};
 const vectorFonts=new Map(), importedFonts=new Map();
 async function loadVectorFonts(weight){
   if(!vectorFonts.has(weight)){
@@ -1822,7 +1838,7 @@ $('cut-text-form').onsubmit=async event=>{
       lines.push('M5');
     }
     const state=await request('/api/dry-file',lines.join('\n')+'\n',{'X-Width':String(savedTable.x),
-      'X-Height':String(savedTable.y),'X-Speed':'600','X-Filename':'Texte-Papafly.gcode'});
+      'X-Height':String(savedTable.y),'X-Speed':'600','X-Material':encodeURIComponent(profile?.name??''),'X-Filename':'Texte-Papafly.gcode'});
     resetBoard();calibrationSource=null;librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
     $('material').value=profile?.name??'';
@@ -1978,7 +1994,8 @@ $('project-open').onclick=async()=>{
   const {sheet,done,index}=board;
   projectWorking=true;resetBoard();updateLaunch();
   try{
-    const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600'});
+    const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600',
+      'X-Material':encodeURIComponent(sheet.material??'')});
     calibrationSource=null;librarySource=null;$('dry-file').value='';$('dxf-options').hidden=true;
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
     $('material').value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
@@ -2069,7 +2086,8 @@ async function initialize(){
       }
       if(state.limits){$('table-x').value=state.limits[0];$('table-y').value=state.limits[1];}
       const matches=p=>(p.feed??null)===(state.cut_speed??null)&&(p.travel??null)===(state.travel_speed??null)&&(p.power_cap??null)===(state.power_cap??null);
-      const material=materials.find(p=>p.name===$('material').value)||materials.find(matches);
+      const material=typeof state.material==='string'?materials.find(p=>p.name===state.material):
+        materials.find(p=>p.name===$('material').value)||materials.find(matches);
       refreshMaterials(material?.name||'');editMaterial(material?.name||'');
       $('job-cut-feed').value=state.cut_speed??'';$('job-travel-feed').value=state.travel_speed??'';
       $('job-power-cap').value=state.power_cap??'';

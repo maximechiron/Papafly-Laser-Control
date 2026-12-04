@@ -337,6 +337,9 @@ class Handler(BaseHTTPRequestHandler):
                         cut_speed = travel_speed = None
                 plan = prepare(source, *dimensions, cut_speed=cut_speed, travel_speed=travel_speed, power_cap=power_cap)
                 plan.calibration = calibration
+                material = self.headers.get("X-Material")
+                if material is not None:
+                    plan.material = unquote(material)[:48]
                 if self.path == "/api/dry-file":
                     entry = self.server.workspace.add(filename, source)
                     source_id = entry["id"]
@@ -580,6 +583,7 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, content, "application/octet-stream",
                          {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe="")})
             return
+        plan.material = job.get("material", "")
         source = self.server.workspace.add(name, content)
         self.server.dry_run.load(plan, name, source["id"])
         self.respond(200, self.server.dry_run.status())
