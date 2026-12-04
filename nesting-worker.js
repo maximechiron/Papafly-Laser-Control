@@ -62,9 +62,12 @@ function mergeRanges(ranges) {
   return merged;
 }
 
-function rotatedOutline(outline, angle) {
+function rotatedOutline(outline, angle, transpose) {
   const rotation = ROTATIONS.get(angle);
-  const points = outline.map(([x, y]) => rotation(x, y));
+  const points = outline.map(([x, y]) => {
+    const [a, b] = rotation(x, y);
+    return transpose ? [b, a] : [a, b];
+  });
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
   for (const [x, y] of points) {
     minX = Math.min(minX, x);
@@ -78,8 +81,8 @@ function rotatedOutline(outline, angle) {
   return {points: normalized, width: maxX - minX, height: maxY - minY};
 }
 
-function rasterize(outline, angle, step, availableWidth, availableLength) {
-  const {points, width, height} = rotatedOutline(outline, angle);
+function rasterize(outline, angle, step, availableWidth, availableLength, transpose) {
+  const {points, width, height} = rotatedOutline(outline, angle, transpose);
   if (width > availableWidth + EPSILON || height > availableLength + EPSILON ||
       width <= EPSILON || height <= EPSILON) return null;
   const mask = [];
@@ -205,17 +208,65 @@ function placePieces(order, limits, direction, deadline) {
   return {placements, unplaced, usedLength: placements.length ? top + 2 * limits.margin : 0};
 }
 
+function placeTables(order, limits, direction, deadline, policy) {
+  const tables = [], unplaced = [];
+  const empty = new Map();
+  for (const piece of order) {
+    if (!piece.variants.length) {
+      unplaced.push(piece.id);
+      continue;
+    }
+    let chosen = null, bestCost = Infinity;
+    const pieceDeadline = Math.min(deadline, performance.now() + 85);
+    for (const table of tables) {
+      if (performance.now() >= pieceDeadline) break;
+      const highest = Math.ceil(table.top / limits.step);
+      const position = firstPosition(piece.variants, table.occupied, {...limits, highest}, direction, pieceDeadline);
+      if (!position) continue;
+      const growth = Math.max(0, position.top - table.top);
+      if (growth < bestCost) {
+        chosen = {table, position};
+        bestCost = growth;
+      }
+      if (policy === 'first' || bestCost === 0 || performance.now() >= deadline) break;
+    }
+    if (!chosen || policy === 'length') {
+      const position = firstPosition(piece.variants, empty, {...limits, highest: 0}, direction, deadline);
+      const freshCost = position ? position.top + 2 * limits.margin : Infinity;
+      if (freshCost < bestCost) {
+        const table = {occupied: new Map(), placements: [], top: 0};
+        tables.push(table);
+        chosen = {table, position};
+      }
+    }
+    if (!chosen) {
+      unplaced.push(piece.id);
+      continue;
+    }
+    const {table, position} = chosen;
+    reserve(table.occupied, position, limits.gapCells);
+    table.top = Math.max(table.top, position.top);
+    // Internally the roll runs up the raster. Map back to machine X/Y.
+    table.placements.push({id: piece.id, x: limits.margin + position.y * limits.step,
+      y: limits.margin + position.x * limits.step, angle: position.variant.angle});
+  }
+  const sheets = tables.map(({placements, top}) => ({placements, usedLength: top + 2 * limits.margin}));
+  return {sheets, unplaced, usedLength: sheets.reduce((sum, sheet) => sum + sheet.usedLength, 0)};
+}
+
 function runNesting(input, update) {
   const start = performance.now();
   const {pieces, angles, width, length, margin, gap, effort} = readProblem(input);
-  const usableWidth = width - 2 * margin, usableLength = length - 2 * margin;
+  const multiTable = input.mode === 'tables-x';
+  const usableWidth = (multiTable ? length : width) - 2 * margin;
+  const usableLength = (multiTable ? width : length) - 2 * margin;
   const step = Math.ceil(4 * Math.max(0.5, Math.sqrt(usableWidth * usableLength / 2000000),
     Math.max(usableWidth, usableLength) / 2000, gap / 16)) / 4;
   const deadline = start + effort * 1000;
   const limits = {width: usableWidth, length: usableLength, margin, step, gapCells: Math.ceil(gap / step)};
   const order = [];
   for (const piece of pieces) {
-    const variants = angles.map(angle => rasterize(piece.outline, angle, step, usableWidth, usableLength)).filter(Boolean);
+    const variants = angles.map(angle => rasterize(piece.outline, angle, step, usableWidth, usableLength, multiTable)).filter(Boolean);
     let area = 0;
     for (let i = 0; i < piece.outline.length; i++) {
       const [x, y] = piece.outline[i], [a, b] = piece.outline[(i + 1) % piece.outline.length];
@@ -225,7 +276,7 @@ function runNesting(input, update) {
     const square = variants[0] ? variants[0].width * variants[0].height : 0;
     for (let i = 0; i < piece.quantity; i++) order.push({id: piece.id, variants, area: Math.abs(area), longest, square});
   }
-  let best = {placements: [], unplaced: order.map(piece => piece.id), usedLength: 0};
+  let best = {...(multiTable ? {sheets: []} : {placements: []}), unplaced: order.map(piece => piece.id), usedLength: 0};
   let seed = 85423;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -236,9 +287,13 @@ function runNesting(input, update) {
     const metric = ['area', 'longest', 'square'][Math.floor(attempt / 2) % 3];
     const priority = order.map(piece => ({piece, score: piece[metric] * (attempt < 6 ? 1 : 0.65 + random() * 0.7)}));
     priority.sort((a, b) => b.score - a.score);
-    const result = placePieces(priority.map(entry => entry.piece), limits, attempt % 2 ? -1 : 1, deadline);
+    const sorted = priority.map(entry => entry.piece), direction = attempt % 2 ? -1 : 1;
+    const policy = ['first', 'best', 'length'][attempt % 3];
+    const result = multiTable ? placeTables(sorted, limits, direction, deadline, policy)
+      : placePieces(sorted, limits, direction, deadline);
     const comparison = compareResults(result, best);
-    if (comparison < -EPSILON) {
+    if (comparison < -EPSILON || multiTable && result.unplaced.length === best.unplaced.length &&
+        Math.abs(comparison) <= EPSILON && result.sheets.length < best.sheets.length) {
       best = result;
       update({type: 'progress', ...best, elapsed: performance.now() - start, step, attempt: attempt + 1});
     }

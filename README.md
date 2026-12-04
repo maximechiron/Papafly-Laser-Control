@@ -123,16 +123,21 @@ l’optimisation en arrière-plan sur ton ordinateur.
 1. Choisis un DXF texte dont les pièces sont des contours fermés sur
    `CUT_OUTLINE`. L’import démarre aussitôt et accepte les polylignes
    R12 et légères. Le patron complet apparaît à ses positions d’origine.
-2. Clique sur une pièce, ou utilise **Maj + clic** pour en sélectionner
-   plusieurs. Attribue-leur un profil matière enregistré dans Papafly.
+2. Clique sur une pièce, utilise **Maj + clic** pour compléter la
+   sélection, ou entoure les pièces avec **Sélection rectangle**. Fais
+   un clic droit sur le patron pour attribuer la matière à la sélection.
    Les quantités et les calques sont réglables dans le panneau de gauche.
-3. Règle la largeur X, la longueur Y, la marge, l’espacement et les rotations.
-   **Dimensions de la table** reprend les dimensions enregistrées sur le Pi.
-4. Clique sur **Optimiser**. Le calcul génère des planches séparées pour
-   chaque matière et ajoute des planches pour traiter les pièces restantes.
-   Il affiche la longueur de tissu totale par matière et les pièces qui
-   ne tiennent dans aucune planche. Sélectionne une planche pour déplacer
-   ou tourner ses pièces. `Ctrl+Z` ou `⌘Z` annule le dernier ajustement.
+3. Règle la **hauteur Y du tissu** (1 560 mm par défaut), la longueur
+   maximale X d’une planche, la marge, l’espacement et les rotations.
+   **Reprendre le X de la table** charge seulement la dimension X
+   enregistrée sur le Pi.
+4. Clique sur **Optimiser**. Pour chaque matière, le moteur compare
+   plusieurs répartitions des pièces sur l’ensemble de ses planches et
+   cherche à réduire la somme des longueurs X consommées. **Toutes les
+   planches** les affiche côte à côte par matière. Clique sur une
+   planche pour la retoucher. Glisse une pièce pour la déplacer ou
+   glisse le fond pour déplacer la vue. `Ctrl+Z` ou `⌘Z` annule le
+   dernier ajustement.
 5. Pour la planche affichée, télécharge le DXF ou prépare le G-code dans
    Papafly. Le nom indique la matière et le numéro de planche. Les avances
    du profil sont proposées et son plafond laser s’applique à l’export

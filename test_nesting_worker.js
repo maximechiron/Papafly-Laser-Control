@@ -46,4 +46,48 @@ function pack(pieces, options = {}) {
   }
 }
 
+{
+  const result = pack([rectangle('slice', 4, 13, 3), rectangle('does-not-fit', 2, 25)], {
+    mode: 'tables-x', width: 14, length: 16, margin: 1, gap: 1.5, angles: [0]
+  });
+  assert.equal(result.sheets.length, 2);
+  assert.deepEqual(result.unplaced, ['does-not-fit']);
+  for (const sheet of result.sheets) {
+    for (const [index, a] of sheet.placements.entries()) {
+      assert.ok(a.x >= 1 && a.y >= 1 && a.x + 4 <= 13 && a.y + 13 <= 15);
+      for (const b of sheet.placements.slice(index + 1)) assert.ok(Math.abs(a.x - b.x) >= 5.5);
+    }
+    assert.equal(sheet.usedLength, Math.max(...sheet.placements.map(p => p.x + 4)) + 1);
+  }
+  assert.equal(result.usedLength, result.sheets.reduce((sum, sheet) => sum + sheet.usedLength, 0));
+}
+
+{
+  const result = pack([rectangle('rotated-strip', 15, 2)], {
+    mode: 'tables-x', width: 8, length: 18, margin: 1, angles: [0, 90]
+  });
+  assert.deepEqual(result.unplaced, []);
+  assert.equal(result.sheets[0].placements[0].angle, 90);
+  assert.equal(result.usedLength, 4);
+}
+
+{
+  // Compare joint search to per-sheet nesting with the same X objective.
+  const dimensions = [[9,17],[18,12],[9,10],[7,9],[13,5],[4,15],[7,3],[10,7],[12,17]];
+  const pieces = dimensions.map(([x, y], i) => rectangle(String(i), x, y));
+  let remaining = pieces, separateLength = 0;
+  while (remaining.length) {
+    const next = pack(remaining.map(piece => ({...piece, outline: piece.outline.map(([x, y]) => [y, x])})), {
+      width: 22, length: 27, margin: 1, effort: .5
+    });
+    assert.ok(next.placements.length > 0);
+    separateLength += next.usedLength;
+    const placed = new Set(next.placements.map(piece => piece.id));
+    remaining = remaining.filter(piece => !placed.has(piece.id));
+  }
+  const combined = pack(pieces, {mode: 'tables-x', width: 27, length: 22, margin: 1, effort: .5});
+  assert.equal(combined.unplaced.length, 0);
+  assert.ok(combined.usedLength < separateLength, 'Joint search must reduce the total X used on this fixture.');
+}
+
 console.log('Nesting worker: concavity, rotation, margins, clearance and unplaced copies verified.');

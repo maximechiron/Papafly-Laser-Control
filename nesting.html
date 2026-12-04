@@ -29,7 +29,12 @@ h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
 .source-progress span{white-space:nowrap}
 .plot{padding:0;overflow:hidden}.plot-head,.plot-foot{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.plot-head h2{margin:0}
 #preview{width:100%;height:clamp(370px,63vh,760px);display:block;touch-action:none;background:#101918;cursor:grab}
-#preview:active{cursor:grabbing}.plot-foot{border-top:1px solid var(--line)}
+#preview:active{cursor:grabbing}#preview[data-mode="lasso"]{cursor:crosshair}
+button[aria-pressed="true"]{border-color:var(--green);color:var(--green)}
+.material-menu{position:fixed;z-index:5;min-width:170px;max-width:min(320px,calc(100vw - 16px));max-height:70vh;overflow:auto;padding:7px;
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0008}
+.material-menu button{display:block;width:100%;text-align:left;margin:3px 0}
+.material-menu p{padding:4px}.plot-foot{border-top:1px solid var(--line)}
 #metrics{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--green)}
 .section-note{margin-top:7px}.filename{overflow-wrap:anywhere}
 @media(max-width:780px){.shell{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -75,8 +80,8 @@ window.addEventListener('load',()=>{
     <section class="panel">
       <h2>Rouleau et placement</h2>
       <div class="fields">
-        <label>Largeur X (mm)<input type="number" id="width" min="1" value="1930" required></label>
-        <label>Longueur Y max. (mm)<input type="number" id="length" min="1" value="1575" required></label>
+        <label>Longueur X par planche (mm)<input type="number" id="width" min="1" value="1930" required></label>
+        <label>Hauteur Y du tissu (mm)<input type="number" id="length" min="1" value="1560" required></label>
         <label>Marge périphérique (mm)<input type="number" id="margin" min="0" value="5" required></label>
         <label>Écart entre pièces (mm)<input type="number" id="gap" min="0" value="5" required></label>
         <label>Rotations autorisées
@@ -86,7 +91,7 @@ window.addEventListener('load',()=>{
           <select id="effort"><option value="2">Rapide</option><option value="6" selected>Standard</option><option value="18">Approfondie</option></select>
         </label>
       </div>
-      <div class="actions"><button id="use-table" type="button">Dimensions de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
+      <div class="actions"><button id="use-table" type="button">Reprendre le X de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
       <p class="compact status" id="run-status" role="status"></p>
       <p class="compact" id="material-usage"></p>
     </section>
@@ -112,8 +117,11 @@ window.addEventListener('load',()=>{
   <section class="panel plot">
     <div class="plot-head"><h2 id="plot-title">Patron complet</h2><div class="actions">
       <button id="overview" type="button" disabled>Patron complet</button>
+      <button id="all-sheets" type="button" disabled>Toutes les planches</button>
       <label id="sheet-control" hidden>Planche <select id="sheet"></select></label>
-      <button id="fit" type="button">Cadrer</button><button id="rotate" type="button" disabled>Tourner la pièce</button>
+      <button id="fit" type="button">Cadrer</button>
+      <button id="pan-tool" type="button" aria-pressed="false" disabled>Déplacer la vue</button>
+      <button id="lasso-tool" type="button" aria-pressed="false" disabled>Sélection rectangle</button><button id="rotate" type="button" disabled>Tourner la pièce</button>
     </div></div>
     <canvas id="preview" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
     <div class="plot-foot">
@@ -122,9 +130,9 @@ window.addEventListener('load',()=>{
     </div>
     <div class="plot-foot" id="remaining" hidden>
       <p class="compact" id="remaining-list"></p>
-      
     </div>
   </section>
 </main>
+<div id="material-menu" class="material-menu" role="menu" aria-label="Attribuer une matière" hidden></div>
 </body>
 </html>
