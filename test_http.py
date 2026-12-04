@@ -73,11 +73,15 @@ class ApplicationHTTPTests(unittest.TestCase):
 
     def test_local_vector_fonts_are_available_to_authenticated_console(self):
         self.assertEqual(self.request("GET", "/text-fonts.json", authenticated=False)[0], 401)
-        status, _, body = self.request("GET", "/text-fonts.json")
-        self.assertEqual(status, 200)
-        fonts = json.loads(body)
-        self.assertEqual(set(fonts), {"sans-serif", "serif", "monospace"})
-        self.assertTrue(all(font["É"][1] for font in fonts.values()))
+        for asset in ("/navigation.css", "/opentype.min.js"):
+            self.assertEqual(self.request("GET", asset)[0], 200)
+        for asset in ("/text-fonts.json", "/text-fonts-light.json", "/text-fonts-bold.json"):
+            status, _, body = self.request("GET", asset)
+            self.assertEqual(status, 200)
+            fonts = json.loads(body)
+            self.assertEqual(set(fonts), {"sans-serif", "serif", "monospace"})
+            self.assertTrue(all(font["É"][1] for font in fonts.values()))
+
 
     def test_nesting_page_and_assets_remain_authenticated(self):
         for path in ("/nesting", "/nesting.js", "/nesting-worker.js"):

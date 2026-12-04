@@ -159,19 +159,10 @@ details[open] summary{margin-bottom:8px}
 
 /* Application navigation */
 :root{--base:#111716;--surface:#18211e;--raised:#232f2a;--line:#354740;--green:#b7efc7;--muted:#a9bcb2}
-.app-frame{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh;max-width:1800px;margin:auto}
-.app-sidebar{position:sticky;top:0;align-self:start;min-height:100vh;padding:23px 15px;background:#141c19;border-right:1px solid var(--line)}
-.app-brand{display:flex;align-items:center;gap:11px;padding:0 6px;margin-bottom:26px;text-decoration:none;font-size:1.28rem;letter-spacing:-.04em}
-.app-menu,.menu-group{display:grid;gap:4px}
-.app-menu{gap:20px}
-.menu-group>p{font-size:.72rem;color:var(--muted);padding:0 9px;margin-bottom:4px}
-.app-menu a{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 9px;border-radius:8px;
-  color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600;white-space:nowrap}
-.app-menu a span{display:inline-grid;place-items:center;min-width:21px;font:1rem var(--mono);color:var(--green)}
-.app-menu a:hover,.app-menu a[aria-current=page]{background:#263b32;color:var(--green)}
 .app-workspace{min-width:0}
 .app-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;
   padding:13px clamp(13px,3vw,34px);background:#111716f5;border-bottom:1px solid var(--line)}
+.app-heading{display:flex;align-items:center;gap:9px;min-width:0}
 .app-bar h1{font-size:clamp(1.2rem,2.1vw,1.75rem);letter-spacing:-.045em;line-height:1.1}
 .app-status{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
 .app-status button{font-size:.8rem;min-height:34px}
@@ -185,34 +176,36 @@ details[open] summary{margin-bottom:8px}
 .panel h2{letter-spacing:-.025em}
 .profile-picker{display:grid;gap:6px;max-width:330px;margin:12px 0}
 .cut-links{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;color:var(--green);font-size:.82rem}
-@media(max-width:1140px){.app-frame{grid-template-columns:184px minmax(0,1fr)}.app-sidebar{padding-inline:10px}}
-@media(max-width:980px){
-  .app-frame{display:block}
-  .app-sidebar{position:static;min-height:0;padding:13px;border-right:0;border-bottom:1px solid var(--line)}
-  .app-brand{margin-bottom:8px}
-  .app-menu{display:flex;overflow-x:auto;gap:6px;padding:3px}
-  .menu-group{display:flex;gap:3px}
-  .menu-group>p{display:none}
-}
-@media(max-width:720px){
+@media(max-width:900px){
   .workstation{grid-template-columns:minmax(0,1fr)}
   .workstation .map canvas{height:clamp(260px,43vh,430px)}
-  .app-status .chip{display:none}
-  .app-menu a{min-height:35px;font-size:.8rem}
 }
+@media(max-width:640px){.app-status .chip{display:none}}
 </style>
+<link rel="stylesheet" href="/navigation.css">
 </head>
 <body>
 <div class="app-frame">
+<input type="checkbox" class="menu-toggle" id="menu-toggle" aria-label="Afficher le menu">
 <aside class="app-sidebar">
-  <a class="app-brand" href="#decoupe"><span class="brandmark" aria-hidden="true">P</span><strong>Papafly</strong></a>
+  <label class="menu-trigger" for="menu-toggle">Fermer le menu</label>
+  <a class="app-brand" href="/#decoupe"><b aria-hidden="true">P</b>Papafly</a>
   <nav class="app-menu" aria-label="Navigation principale">
-    <div class="menu-group"><p>Production</p><a href="#decoupe" data-page-link="decoupe"><span aria-hidden="true">↗</span>Découpe</a><a href="#positionnement" data-page-link="positionnement"><span aria-hidden="true">✥</span>Positionnement</a><a href="#projets" data-page-link="projets"><span aria-hidden="true">▤</span>Projets</a><a href="#fichiers" data-page-link="fichiers"><span aria-hidden="true">▱</span>Fichiers</a></div><div class="menu-group"><p>Atelier</p>
-    <a href="/nesting"><span aria-hidden="true">◫</span>Nesting textile</a><a href="#texte" data-page-link="texte"><span aria-hidden="true">Aa</span>Découper du texte</a><a href="#etalonnage" data-page-link="etalonnage"><span aria-hidden="true">≋</span>Étalonnage</a><a href="#matieres" data-page-link="matieres"><span aria-hidden="true">◈</span>Profils matière</a><a href="#machine" data-page-link="machine"><span aria-hidden="true">⚙</span>Réglages machine</a></div></nav>
+    <a href="#decoupe" data-page-link="decoupe">Découpe</a>
+    <a href="#positionnement" data-page-link="positionnement">Positionnement</a>
+    <a href="#projets" data-page-link="projets">Projets</a>
+    <a href="#fichiers" data-page-link="fichiers">Fichiers</a>
+    <a href="/nesting">Nesting textile</a>
+    <a href="#texte" data-page-link="texte">Découper du texte</a>
+    <a href="#etalonnage" data-page-link="etalonnage">Étalonnage</a>
+    <a href="#matieres" data-page-link="matieres">Profils matière</a>
+    <a href="#machine" data-page-link="machine">Réglages machine</a>
+  </nav>
 </aside>
+<label class="menu-backdrop" for="menu-toggle" aria-hidden="true"></label>
 <div class="app-workspace">
   <header class="app-bar">
-    <h1 id="page-title" tabindex="-1">Découpe</h1>
+    <div class="app-heading"><label class="menu-trigger" for="menu-toggle">Menu</label><h1 id="page-title" tabindex="-1">Découpe</h1></div>
     <div class="app-status">
       <span class="chip" id="link-state" data-live="false" role="status">USB à connecter</span>
       <button id="connection-open" class="connection-button" type="button" aria-haspopup="dialog">Connexion</button>
@@ -370,7 +363,9 @@ details[open] summary{margin-bottom:8px}
     <form id="cut-text-form">
       <div class="fields">
         <label>Texte<input name="text" maxlength="40" required></label>
-        <label>Police<select name="font"><option value="sans-serif">Inter</option><option value="serif">Source Serif 4</option><option value="monospace">IBM Plex Mono</option></select></label>
+        <label>Police<select name="font" id="text-font"><option value="sans-serif">Inter</option><option value="serif">Source Serif 4</option><option value="monospace">IBM Plex Mono</option></select></label>
+        <label>Graisse<select name="weight" id="text-weight"><option value="light">Légère</option><option value="regular" selected>Normale</option><option value="bold">Grasse</option></select></label>
+        <label>Importer une police (.ttf ou .otf)<input id="text-font-files" type="file" accept=".ttf,.otf" multiple></label>
         <label>Hauteur (mm)<input name="height" type="number" min="1" value="20" required></label>
         <label>Orientation (°)<input name="angle" type="number" step="any" value="0" required></label>
         <label>Matière<select id="text-material" name="material"></select></label>
@@ -378,7 +373,8 @@ details[open] summary{margin-bottom:8px}
         <label>À vide (mm/min)<input name="travel" type="number" min="1" value="3000" required></label>
         <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
       </div>
-      <button>Préparer le texte</button>
+      <p class="compact" id="text-profile-status" role="status"></p>
+      <button id="text-prepare">Préparer le texte</button>
     </form>
     <p id="cut-text-message" class="compact status" role="status"></p>
   </section>
@@ -493,6 +489,7 @@ details[open] summary{margin-bottom:8px}
     <form method="dialog"><button>Fermer</button></form>
   </div>
 </dialog>
+<script src="/opentype.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 async function request(path, body, headers = {}) {
@@ -1604,15 +1601,69 @@ $('library-search').oninput=renderLibrary;
 function applyTextMaterial(){
   const profile=materials.find(entry=>entry.name===$('text-material').value);
   const fields=$('cut-text-form').elements;
-  fields.namedItem('feed').value=profile?.feed??'';
-  fields.namedItem('travel').value=profile?.travel??3000;
-  fields.namedItem('power').value=profile?.power_cap??'';
+  for(const [name,value,fallback] of [['feed',profile?.feed,''],['travel',profile?.travel,3000],['power',profile?.power_cap,'']]){
+    const field=fields.namedItem(name);
+    field.value=value??fallback;
+    field.readOnly=value!=null;
+  }
+  $('text-profile-status').textContent=profile
+    ?(profile.mark_duration?profile.mark_duration+' ms à l’allumage. ':'')+
+      (profile.feed&&profile.power_cap&&profile.travel?'Réglages chargés depuis '+profile.name+'.':'Complète les réglages absents du profil.')
+    :'Renseigne les réglages ou sélectionne un profil matière.';
 }
 $('text-material').onchange=applyTextMaterial;
-let vectorFonts;
-async function loadVectorFonts(){
-  if(!vectorFonts)vectorFonts=await request('/text-fonts.json');
-  return vectorFonts;
+const vectorFonts=new Map(), importedFonts=new Map();
+async function loadVectorFonts(weight){
+  if(!vectorFonts.has(weight)){
+    const path=weight==='regular'?'/text-fonts.json':'/text-fonts-'+weight+'.json';
+    vectorFonts.set(weight,await request(path));
+  }
+  return vectorFonts.get(weight);
+}
+
+$('text-font').onchange=()=>{
+  const imported=importedFonts.has($('text-font').value);
+  $('text-weight').disabled=imported;
+  $('text-weight').title=imported?'La graisse correspond au fichier de police importé.':'';
+};
+$('text-font-files').onchange=async event=>{
+  const field=event.currentTarget, message=$('cut-text-message');
+  const prepare=$('text-prepare'), picker=$('text-font');
+  const files=Array.from(field.files);
+  prepare.disabled=true;
+  const errors=[];
+  try{
+    for(const file of files){
+      try{
+        const font=opentype.parse(await file.arrayBuffer());
+        if(!font.supported)throw Error('Police non prise en charge.');
+        const key='import-'+importedFonts.size;
+        const name=font.names.fullName?.fr||font.names.fullName?.en||file.name;
+        importedFonts.set(key,font);
+        picker.add(new Option(name,key));
+        picker.value=key;
+      }catch(error){errors.push(file.name);}
+    }
+    message.textContent=errors.length?'Police illisible ou non prise en charge · '+errors.join(', '):
+      'Police chargée pour cette session.';
+  }finally{field.value='';prepare.disabled=false;picker.onchange();}
+};
+function glyphsFromFont(text,font){
+  const glyphs=Object.create(null);
+  for(const char of new Set(text.normalize('NFC'))){
+    const glyph=font.charToGlyph(char);
+    if(!glyph.index)continue;
+    const commands=glyph.path.commands.map(command=>{
+      const {type,x,y,x1,y1,x2,y2}=command;
+      if(type==='M')return [0,x,y];
+      if(type==='L')return [1,x,y];
+      if(type==='Q')return [2,x1,y1,x,y];
+      if(type==='C')return [3,x1,y1,x2,y2,x,y];
+      return [4];
+    });
+    glyphs[char]=[glyph.advanceWidth,commands];
+  }
+  return glyphs;
 }
 function curveDistance(point,start,end){
   const [dx,dy]=[end[0]-start[0],end[1]-start[1]], length=dx*dx+dy*dy;
@@ -1669,12 +1720,14 @@ function vectorTextContours(text,glyphs,height){
 $('cut-text-form').onsubmit=async event=>{
   event.preventDefault();
   if(sdBusy()||busy||projectWorking||pendingVerification)return;
-  const button=event.currentTarget.querySelector('button'), values=new FormData(event.currentTarget);
+  const button=$('text-prepare'), values=new FormData(event.currentTarget);
   const message=$('cut-text-message');
   button.disabled=true;projectWorking=true;updateLaunch();
   try{
-    const fonts=await loadVectorFonts();
-    const contours=vectorTextContours(String(values.get('text')).trim(),fonts[values.get('font')],Number(values.get('height')));
+    const text=String(values.get('text')).trim(), family=values.get('font');
+    const imported=importedFonts.get(family);
+    const glyphs=imported?glyphsFromFont(text,imported):(await loadVectorFonts(values.get('weight')))[family];
+    const contours=vectorTextContours(text,glyphs,Number(values.get('height')));
     const vertices=contours.flat();
     if(!vertices.length)throw Error('Saisis un texte visible.');
     if(vertices.length>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
@@ -1689,8 +1742,8 @@ $('cut-text-form').onsubmit=async event=>{
       const [a,b]=path[(i+1)%path.length];return sum+x*b-y*a;
     },0));
     const profile=materials.find(entry=>entry.name===values.get('material'));
-    const feed=Number(values.get('feed')), travel=Number(values.get('travel'));
-    const pwm=Math.floor(Math.min(Number(values.get('power')),profile?.power_cap??100)*255/100);
+    const feed=profile?.feed??Number(values.get('feed')), travel=profile?.travel??Number(values.get('travel'));
+    const pwm=Math.floor((profile?.power_cap??Number(values.get('power')))*255/100);
     const xy=([x,y])=>'X'+(x-minX+5).toFixed(3)+' Y'+(y-minY+5).toFixed(3);
     const lines=['G21','G90','M5'];
     for(const path of paths.sort((a,b)=>area(a)-area(b))){
@@ -1873,7 +1926,7 @@ function showPage(){
   const page=pageAliases[requested]??requested;
   const active=pageLinks.find(link=>link.dataset.pageLink===page)??pageLinks[0];
   const selected=active.dataset.pageLink, onMachine=selected==='positionnement';
-  $('page-title').textContent=active.lastChild.textContent.trim();
+  $('page-title').textContent=active.textContent.trim();
   document.title='Papafly · '+$('page-title').textContent;
   for(const link of pageLinks){
     if(link===active)link.setAttribute('aria-current','page');
@@ -1888,10 +1941,12 @@ function showPage(){
   });
 }
 window.addEventListener('hashchange',()=>{
+  $('menu-toggle').checked=false;
   showPage();
   window.scrollTo(0,0);
   $('page-title').focus({preventScroll:true});
 });
+for(const link of pageLinks)link.addEventListener('click',()=>{$('menu-toggle').checked=false;});
 showPage();
 initialize();
 </script>

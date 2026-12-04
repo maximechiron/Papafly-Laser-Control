@@ -68,6 +68,8 @@ Les réglages et la bibliothèque sont dans
 Le menu **Production** rassemble **Découpe**, **Positionnement**,
 **Projets** et **Fichiers**. Le menu **Atelier** donne accès à Nesting,
 au texte, à l’étalonnage, aux matières et aux réglages machine.
+La même barre latérale reste fixe dans la console et dans Nesting.
+Sur un écran étroit, le bouton **Menu** ouvre cette barre.
 La connexion et l’arrêt de la découpe restent disponibles dans l’en-tête
 de la console.
 
@@ -145,8 +147,15 @@ La liste **Fichiers des planches** donne aussi accès aux G-code séparés.
 **Découper du texte** transforme le texte saisi en contours, avec la police,
 la hauteur réelle avant rotation et l’orientation choisies. Les courbes
 vectorielles des polices intégrées sont subdivisées selon la taille de sortie.
-Le profil matière renseigne la vitesse, l’avance à vide, le plafond de
-puissance et l’impulsion à l’allumage. Les contours intérieurs sont
+Les trois polices intégrées proposent une graisse légère, normale et grasse.
+Pour utiliser Arial, Arial Gras, Times New Roman ou une autre police,
+importe tes fichiers .ttf ou .otf dans **Importer une police**. Chaque variante
+importée apparaît dans le sélecteur. Les fichiers restent dans ton navigateur
+et les polices importées sont disponibles jusqu’à la fermeture de la page.
+
+Le profil matière applique la vitesse, l’avance à vide, le plafond de
+puissance et l’impulsion à l’allumage. Les paramètres manquants peuvent être
+renseignés dans le formulaire. Les contours intérieurs sont
 préparés en premier. Contrôle le résultat dans **Parcours XY** avant le transfert.
 Les notices des polices sont dans [docs/fonts](docs/fonts).
 

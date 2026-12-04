@@ -5,9 +5,14 @@ import CoreGraphics
 let codes = Array(32...126) + Array(160...255) + [338,339,376,8211,8212,8216,8217,8220,8221,8230,8364]
 let labels = ["sans-serif", "serif", "monospace"]
 var fonts = [String: [String: [Any]]]()
-for (label,file) in zip(labels,CommandLine.arguments.dropFirst()) {
+let arguments = Array(CommandLine.arguments.dropFirst())
+let weight = arguments.count > 3 ? Int(arguments[3]) : nil
+for (label,file) in zip(labels,arguments.prefix(3)) {
     guard let descriptors = CTFontManagerCreateFontDescriptorsFromURL(URL(fileURLWithPath:file) as CFURL) as? [CTFontDescriptor], let descriptor = descriptors.first else { fatalError("Police illisible: \(file)") }
-    let font = CTFontCreateWithFontDescriptor(descriptor, 1000, nil)
+    let weighted = weight.map { value in
+        CTFontDescriptorCreateCopyWithVariation(descriptor, NSNumber(value: 2003265652), CGFloat(value))
+    }
+    let font = CTFontCreateWithFontDescriptor(weighted ?? descriptor, 1000, nil)
     var glyphs = [String: [Any]]()
     for code in codes {
         var character = UniChar(code)

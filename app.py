@@ -26,7 +26,9 @@ MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
 NESTING_LIMIT = 12 * 1024 * 1024
 NESTING_ROUTES = {"/api/nesting-import", "/api/nesting-export", "/api/nesting-prepare", "/api/nesting-project"}
-NESTING_ASSETS = {
+WEB_ASSETS = {
+    "/navigation.css": ("navigation.css", "text/css; charset=utf-8"),
+    "/opentype.min.js": ("opentype.min.js", "text/javascript; charset=utf-8"),
     "/nesting": ("nesting.html", "text/html; charset=utf-8"),
     "/nesting.js": ("nesting.js", "text/javascript; charset=utf-8"),
     "/nesting-worker.js": ("nesting-worker.js", "text/javascript; charset=utf-8"),
@@ -110,10 +112,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
-        elif self.path == "/text-fonts.json":
-            self.respond(200, gzip.decompress(PAGE.with_name("text-fonts.json.gz").read_bytes()))
-        elif self.path in NESTING_ASSETS:
-            filename, content_type = NESTING_ASSETS[self.path]
+        elif self.path in {"/text-fonts.json", "/text-fonts-light.json", "/text-fonts-bold.json"}:
+            font_data = PAGE.with_name(self.path[1:] + ".gz")
+            self.respond(200, gzip.decompress(font_data.read_bytes()))
+        elif self.path in WEB_ASSETS:
+            filename, content_type = WEB_ASSETS[self.path]
             self.respond(200, PAGE.with_name(filename).read_bytes(), content_type)
         elif self.path == "/api/settings":
             self.respond(200, self.server.workspace.settings())
