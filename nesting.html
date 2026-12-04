@@ -21,7 +21,7 @@ h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
 .list{max-height:235px;overflow:auto;display:grid;gap:1px;margin-top:8px}
 .layer,.piece{display:grid;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid var(--line)}
 .layer{grid-template-columns:auto minmax(0,1fr) auto;font-size:.85rem}.layer .compact{font-size:.73rem}
-.piece{grid-template-columns:44px minmax(0,1fr) 64px}.piece label{font-size:.83rem}.piece input{padding:4px 6px}
+.piece{grid-template-columns:44px minmax(0,1fr) 64px}.piece[data-selected="true"]{background:#30483a}.piece button{text-align:left;padding:4px 6px;min-width:0}.piece small{display:block;color:var(--muted);overflow-wrap:anywhere}.piece label{font-size:.83rem}.piece input{padding:4px 6px}
 .piece canvas{width:40px;height:30px}
 #source-file{width:100%;font-size:.85rem}
 .source-progress{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:.8rem}
@@ -62,6 +62,12 @@ window.addEventListener('load',()=>{
       <h2>Pièces et quantités</h2>
       <div class="actions"><button id="all-pieces" type="button">Tout sélectionner</button><button id="no-pieces" type="button">Tout retirer</button></div>
       <div id="pieces" class="list"></div>
+      <div class="fields">
+        <label>Matière à attribuer<select id="assign-material"><option value="">Sans profil</option></select></label>
+        <label>Sélection<button id="assign-selected" type="button" disabled>Attribuer aux pièces</button></label>
+      </div>
+      <div class="actions"><button id="select-shapes" type="button">Sélectionner les pièces actives</button></div>
+      <p class="compact status" id="material-assign-status" role="status"></p>
       <h2 class="section-note">Calques à conserver</h2>
       <div id="layers" class="list"></div>
       <p class="compact section-note" id="layer-note"></p>
@@ -82,9 +88,11 @@ window.addEventListener('load',()=>{
       </div>
       <div class="actions"><button id="use-table" type="button">Dimensions de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
       <p class="compact status" id="run-status" role="status"></p>
+      <p class="compact" id="material-usage"></p>
     </section>
     <section class="panel">
-      <h2>Exporter ou préparer</h2>
+      <h2>Exporter la planche affichée</h2>
+      <p class="compact status" id="sheet-material"></p>
       <div class="actions"><button id="export" type="button" disabled>Télécharger le DXF</button></div>
       <details class="section-note">
         <summary>Préparer le G-code pour la découpe</summary>
@@ -98,20 +106,23 @@ window.addEventListener('load',()=>{
         <button id="prepare" type="button" disabled>Préparer dans Papafly</button>
       </details>
       <p class="compact status" id="export-status" role="status"></p>
+      <a class="button" id="open-prepared" href="/" target="_blank" rel="noopener" hidden>Ouvrir la console de découpe</a>
     </section>
   </div>
   <section class="panel plot">
-    <div class="plot-head"><h2>Planche</h2><div class="actions">
+    <div class="plot-head"><h2 id="plot-title">Patron complet</h2><div class="actions">
+      <button id="overview" type="button" disabled>Patron complet</button>
+      <label id="sheet-control" hidden>Planche <select id="sheet"></select></label>
       <button id="fit" type="button">Cadrer</button><button id="rotate" type="button" disabled>Tourner la pièce</button>
     </div></div>
     <canvas id="preview" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
     <div class="plot-foot">
       <span id="metrics">Aucune pièce placée</span>
-      <span class="compact">Glisse une pièce pour la déplacer · Molette pour zoomer</span>
+      <span class="compact" id="plot-help">Clique sur une pièce · Maj + clic pour en sélectionner plusieurs</span>
     </div>
     <div class="plot-foot" id="remaining" hidden>
       <p class="compact" id="remaining-list"></p>
-      <button id="remaining-next" type="button">Sélectionner les pièces restantes</button>
+      
     </div>
   </section>
 </main>

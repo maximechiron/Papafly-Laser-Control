@@ -12,6 +12,8 @@ let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
 let worker = null, dragging = null, busy = false, importSequence = 0, activeUpload = null;
 const shapeCache = new Map();
+let profiles=[], assignments=new Map(), overviewSelection=new Set();
+let sheets=[], sheetIndex=-1, overviewMode=true, batch=null, exportMaterial=null;
 
 async function post(path, body, asBinary=false) {
   const response = await fetch(path, {method:'POST', headers:{'X-Papafly-Request':'1'}, body});
@@ -57,8 +59,12 @@ function totalCopies(){
 function updateButtons(){
   $('run').disabled=busy||Boolean(worker)||!model||!totalCopies()||!validOptions();
   $('cancel').disabled=!worker;
-  $('export').disabled=$('prepare').disabled=busy||Boolean(worker)||!placements.length||!validOptions();
-  $('rotate').disabled=busy||Boolean(worker)||selected<0||options().angles.length<2;
+  $('rotate').disabled=busy||Boolean(worker)||overviewMode||selected<0||options().angles.length<2;
+  $('export').disabled=$('prepare').disabled=busy||Boolean(worker)||overviewMode||sheetIndex<0||!placements.length||!validOptions();
+  $('overview').disabled=!model||Boolean(worker);
+  $('sheet').disabled=Boolean(worker)||busy;
+  $('assign-selected').disabled=busy||Boolean(worker)||!overviewSelection.size;
+  $('select-shapes').disabled=busy||Boolean(worker)||!model;
   for(const id of [...settingIds,'source-file','all-pieces','no-pieces','use-table'])$(id).disabled=busy||Boolean(worker);
   for(const input of $('pieces').querySelectorAll('input'))input.disabled=busy||Boolean(worker);
 }
@@ -96,11 +102,15 @@ function rebuildSelection(){
   $('pieces').replaceChildren();
   $('layers').replaceChildren();layerInputs=new Map();
   for(const piece of model.pieces){
-    const wrapper=row('div','piece'), icon=document.createElement('canvas'), name=row('label','',piece.label);
+    const wrapper=row('div','piece'), icon=document.createElement('canvas'), name=row('button','',piece.label);
     icon.width=40;icon.height=30;icon.setAttribute('aria-hidden','true');
     const input=document.createElement('input');
     input.type='number';input.min=0;input.max=99;input.step=1;input.value=quantities.get(piece.id);
-    input.id='quantity-'+piece.id;name.htmlFor=input.id;
+    input.id='quantity-'+piece.id;input.setAttribute('aria-label','Quantité de '+piece.label);
+    wrapper.dataset.piece=piece.id;
+    name.type='button';
+    name.onclick=event=>selectSourcePiece(piece.id,event.shiftKey);
+    name.append(row('small','',assignments.get(piece.id)||'Sans profil'));
     input.onchange=()=>{
       quantities.set(piece.id,input.checkValidity()?input.valueAsNumber:0);
       clearLayout();
@@ -129,6 +139,60 @@ function rebuildSelection(){
     ?outside+' éléments hors des pièces ou de référence restent hors placement.'
     :'Les calques sélectionnés suivent les pièces.';
   $('selection').hidden=false;
+  displaySelection();
+}
+function displaySelection(){
+  for(const item of $('pieces').querySelectorAll('[data-piece]')){
+    item.dataset.selected=String(overviewSelection.has(item.dataset.piece));
+    item.querySelector('small').textContent=assignments.get(item.dataset.piece)||'Sans profil';
+  }
+  $('material-assign-status').textContent=overviewSelection.size+' sélectionnée(s)';
+  updateButtons();
+}
+function selectSourcePiece(id, extend){
+  if(worker||busy)return;
+  if(!extend)overviewSelection.clear();
+  if(id){
+    if(overviewSelection.has(id))overviewSelection.delete(id);
+    else overviewSelection.add(id);
+  }
+  if(!overviewMode)showOverview();
+  else{displaySelection();draw();}
+}
+function sourcePlacements(){
+  return (model?.pieces||[]).map(piece=>({id:piece.id,x:piece.origin?.[0]??0,y:piece.origin?.[1]??0,angle:0}));
+}
+function colorFor(id){
+  const color=profiles.find(profile=>profile.name===assignments.get(id))?.color;
+  return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#7eb58c';
+}
+function showOverview(){
+  overviewMode=true;selected=-1;dragging=null;
+  $('plot-title').textContent='Patron complet';
+  $('plot-help').textContent='Clique sur une pièce · Maj + clic pour en sélectionner plusieurs';
+  $('sheet').value='';
+  $('sheet-material').textContent='';
+  displaySelection();updateMetrics();fit();
+}
+$('overview').onclick=showOverview;
+$('select-shapes').onclick=()=>{
+  overviewSelection=new Set([...quantities].filter(([,quantity])=>quantity>0).map(([id])=>id));
+  showOverview();
+};
+$('assign-selected').onclick=()=>{
+  const material=$('assign-material').value;
+  for(const id of overviewSelection)assignments.set(id,material);
+  clearLayout();
+  displaySelection();
+};
+async function loadProfiles(){
+  try{
+    const response=await fetch('/api/settings');
+    if(!response.ok)throw new Error('Profils matière indisponibles.');
+    const data=await response.json();
+    profiles=data.materials||[];
+    for(const entry of profiles)$('assign-material').add(new Option(entry.name,entry.name));
+  }catch(error){status('material-assign-status',error.message,true);}
 }
 function usedLength(){
   if(!placements.length)return 0;
@@ -136,34 +200,70 @@ function usedLength(){
 }
 function updateMetrics(){
   const length=usedLength();
-  $('metrics').textContent=placements.length
+  $('metrics').textContent=overviewMode?(model?model.pieces.length+' pièces · '+totalCopies()+' copies actives':'Aucun patron importé'):placements.length
     ?placements.length+' placées · '+unplaced.length+' restantes · '+length.toFixed(1)+' mm de tissu'
     :'Aucune pièce placée';
   showRemaining();
 }
-function remainingCounts(){
-  const counts=new Map();
-  for(const id of unplaced)counts.set(id,(counts.get(id)||0)+1);
-  return counts;
-}
 function showRemaining(){
-  const counts=remainingCounts();
-  $('remaining').hidden=Boolean(worker)||!counts.size;
-  $('remaining-list').textContent=[...counts].map(([id,count])=>
+  $('remaining').hidden=Boolean(worker)||!unplaced.length;
+  const counts=new Map();
+  for(const item of unplaced){
+    const id=typeof item==='string'?item:item.id;
+    counts.set(id,(counts.get(id)||0)+1);
+  }
+  $('remaining-list').textContent='Hors planches : '+[...counts].map(([id,count])=>
     (piecesById.get(id)?.label||id)+(count>1?' × '+count:'')).join(' · ');
 }
-$('remaining-next').onclick=()=>{
-  if(worker||busy||!unplaced.length)return;
-  if(placements.length&&!confirm('Remplacer la planche affichée par la sélection restante ? Exporte d’abord la planche si tu veux la conserver.'))return;
-  const counts=remainingCounts();
-  for(const piece of model.pieces){
-    const quantity=counts.get(piece.id)||0;
-    quantities.set(piece.id,quantity);$('quantity-'+piece.id).value=quantity;
+function showSheet(index){
+  const sheet=sheets[index];
+  if(!sheet){showOverview();return;}
+  sheetIndex=index;overviewMode=false;selected=-1;dragging=null;previous=null;
+  placements=sheet.placements;
+  $('sheet').value=String(index);
+  $('plot-title').textContent='Planche '+sheet.number+' · '+(sheet.material||'Sans profil');
+  $('plot-help').textContent='Glisse une pièce pour la déplacer · Molette pour zoomer';
+  $('sheet-material').textContent=sheet.material||'Sans profil matière';
+  $('open-prepared').hidden=true;
+  if(exportMaterial!==sheet.material){
+    const profile=profiles.find(entry=>entry.name===sheet.material);
+    $('cut-feed').value=profile?.feed??'';
+    $('cut-power').value=profile?.power_cap??'';
+    $('travel').value=profile?.travel??3000;
+    exportMaterial=sheet.material;
   }
-  clearLayout();
-};
+  updateMetrics();fit();updateButtons();
+}
+function listSheets(){
+  const select=$('sheet');
+  select.replaceChildren(new Option('Choisir une planche',''));
+  sheets.forEach(({material,number,placements},index)=>{
+    select.add(new Option((material||'Sans profil')+' · '+number+' · '+placements.length+' pièces',String(index)));
+  });
+  $('sheet-control').hidden=!sheets.length;
+  const usage=new Map(), margin=options().margin;
+  for(const sheet of sheets){
+    const length=Math.max(...sheet.placements.map(p=>p.y+geometry(p.id,p.angle).height))+margin;
+    usage.set(sheet.material,(usage.get(sheet.material)||0)+length);
+  }
+  $('material-usage').textContent=[...usage].map(([material,length])=>
+    (material||'Sans profil')+' : '+(length/1000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' m').join(' · ');
+
+}
+$('sheet').onchange=()=>{if($('sheet').value==='')showOverview();else showSheet(Number($('sheet').value));};
 function fit(){
   if(!view.width)return;
+  if(overviewMode&&model?.pieces.length){
+    const items=sourcePlacements();
+    const x0=Math.min(...items.map(p=>p.x)), y0=Math.min(...items.map(p=>p.y));
+    const dx=Math.max(...items.map(p=>p.x+geometry(p.id,0).width))-x0;
+    const dy=Math.max(...items.map(p=>p.y+geometry(p.id,0).height))-y0;
+    view.scale=Math.min(Math.max(1,view.width-36)/Math.max(1,dx),Math.max(1,view.height-36)/Math.max(1,dy));
+    view.x=(view.width-dx*view.scale)/2-x0*view.scale;
+    view.y=(view.height+dy*view.scale)/2+y0*view.scale;
+    draw();
+    return;
+  }
   const {width,length}=options();
   const rollWidth=Number.isFinite(width)&&width>0?width:1930;
   const rollLength=Number.isFinite(length)&&length>0?length:1575;
@@ -176,19 +276,26 @@ function fit(){
 function draw(){
   if(!view.width)return;
   ctx.clearRect(0,0,view.width,view.height);
-  if(!validOptions())return;
+  if(!overviewMode&&!validOptions())return;
   const {width,length,margin}=options();
   ctx.save();
   ctx.translate(view.x,view.y);ctx.scale(view.scale,-view.scale);
+  if(!overviewMode){
   ctx.fillStyle='#182722';ctx.fillRect(0,0,width,length);
   ctx.strokeStyle='#637c70';ctx.lineWidth=1/view.scale;ctx.strokeRect(0,0,width,length);
   ctx.strokeStyle='#40594f';ctx.setLineDash([5/view.scale,4/view.scale]);
   ctx.strokeRect(margin,margin,width-2*margin,length-2*margin);ctx.setLineDash([]);
-  for(const [index, placement] of placements.entries()){
+  }
+  const displayed=overviewMode?sourcePlacements():placements;
+  for(const [index, placement] of displayed.entries()){
     const shape=geometry(placement.id,placement.angle);
     ctx.save();ctx.translate(placement.x,placement.y);
-    ctx.fillStyle=index===selected?'#749e7c':'#395847';ctx.fill(shape.path);
-    ctx.strokeStyle=index===selected?'#e4ffdf':'#a9daba';ctx.lineWidth=(index===selected?2:1)/view.scale;
+    const active=overviewMode?overviewSelection.has(placement.id):index===selected;
+    const color=colorFor(placement.id);
+    const inactive=overviewMode&&!(quantities.get(placement.id)>0);
+    ctx.globalAlpha=active ? .85 : inactive ? .18 : .44;
+    ctx.fillStyle=color;ctx.fill(shape.path);ctx.globalAlpha=1;
+    ctx.strokeStyle=active?'#e4ffdf':color;ctx.lineWidth=(active?2:1)/view.scale;
     ctx.stroke(shape.path);
     ctx.strokeStyle='#e2bc83';ctx.fillStyle='#e2bc83';ctx.lineWidth=1/view.scale;
     for(const mark of shape.marks){
@@ -214,9 +321,10 @@ function resize(){
   ctx.setTransform(ratio,0,0,ratio,0,0);fit();
 }
 function clearLayout(){
-  placements=[];unplaced=[];selected=-1;previous=null;
+  sheets=[];sheetIndex=-1;placements=[];unplaced=[];selected=-1;previous=null;overviewMode=true;
+  listSheets();showOverview();
   status('run-status',model?'Lance l’optimisation pour placer la sélection.':'');
-  status('export-status','');updateMetrics();fit();updateButtons();
+  status('export-status','');$('open-prepared').hidden=true;updateMetrics();fit();updateButtons();
 }
 function readBase64(file){
   return new Promise((resolve,reject)=>{
@@ -261,7 +369,7 @@ $('source-file').onchange=async()=>{
   const sequence=++importSequence;
   if(activeUpload)activeUpload.abort();
   activeUpload=null;
-  model=null;source=null;piecesById.clear();shapeCache.clear();
+  model=null;source=null;piecesById.clear();shapeCache.clear();assignments=new Map();overviewSelection=new Set();
   $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
   if(!file){
     status('source-status','L’import démarre dès que tu choisis un DXF.');
@@ -329,43 +437,83 @@ $('use-table').onclick=async()=>{
   }catch(error){status('run-status',error.message,true);}
   finally{busy=false;updateButtons();}
 };
+function piecesRemaining(ids){
+  const counts=new Map();
+  for(const id of ids)counts.set(id,(counts.get(id)||0)+1);
+  return [...counts].map(([id,quantity])=>({id,outline:piecesById.get(id).outline,quantity}));
+}
+function taskIds(task){
+  return task.pieces.flatMap(piece=>Array(piece.quantity).fill(piece.id));
+}
 $('run').onclick=()=>{
   if(!validOptions(true)||!model||!totalCopies())return;
-  const selectedPieces=model.pieces.filter(piece=>quantities.get(piece.id)>0)
-    .map(piece=>({id:piece.id,outline:piece.outline,quantity:quantities.get(piece.id)}));
   if(totalCopies()>500){
-    status('run-status','Prépare jusqu’à 500 copies par planche.',true);return;
+    status('run-status','Prépare jusqu’à 500 copies par optimisation.',true);return;
   }
-  try{
-    worker=new Worker('/nesting-worker.js');
-  }catch(error){
-    status('run-status',error.message,true);return;
+  const byMaterial=new Map();
+  for(const piece of model.pieces){
+    const quantity=quantities.get(piece.id);
+    if(!(quantity>0))continue;
+    const material=assignments.get(piece.id)||'';
+    if(!byMaterial.has(material))byMaterial.set(material,[]);
+    byMaterial.get(material).push({id:piece.id,outline:piece.outline,quantity});
   }
-  placements=[];unplaced=selectedPieces.flatMap(piece=>Array(piece.quantity).fill(piece.id));
-  selected=-1;previous=null;updateMetrics();draw();
-  status('run-status','Recherche du placement dans le navigateur…');updateButtons();
-  worker.onmessage=({data})=>{
-    if(data.type==='error'){finishWorker(data.message,true);return;}
+  sheets=[];sheetIndex=-1;selected=-1;previous=null;placements=[];overviewMode=false;unplaced=[];
+  batch={queue:[...byMaterial].map(([material,pieces])=>({material,pieces,number:1})),
+    current:null,best:null,missed:[],options:options()};
+  listSheets();runNextSheet();
+};
+function runNextSheet(){
+  if(!batch.queue.length){
+    finishBatch('');return;
+  }
+  const task=batch.current=batch.queue.shift();
+  batch.best=null;placements=[];
+  try{worker=new Worker('/nesting-worker.js');}
+  catch(error){finishBatch(error.message);return;}
+  const running=worker;
+  const title=(task.material||'Sans profil')+' · planche '+task.number;
+  $('plot-title').textContent=title;
+  $('plot-help').textContent='Recherche du placement dans le navigateur';
+  status('run-status','Optimisation · '+title+'…');updateButtons();updateMetrics();
+  running.onmessage=({data})=>{
+    if(worker!==running)return;
+    if(data.type==='error'){finishBatch(data.message);return;}
     if(data.type!=='progress'&&data.type!=='result')return;
     if(Array.isArray(data.placements)){
-      placements=data.placements;unplaced=data.unplaced||[];updateMetrics();fit();
+      batch.best=data;placements=data.placements;updateMetrics();fit();
     }
     if(data.type==='result'){
-      const message=placements.length
-        ?(unplaced.length?'Placement partiel. Ajuste le rouleau ou la sélection pour placer le reste.':'Placement prêt. Tu peux déplacer les pièces à la main.')
-        :'Aucune pièce ne tient dans cette configuration.';
-      finishWorker(message,!placements.length);
+      worker.terminate();worker=null;
+      if(data.placements.length){
+        sheets.push({...task,placements:data.placements});
+        if(data.unplaced.length)batch.queue.unshift({material:task.material,number:task.number+1,pieces:piecesRemaining(data.unplaced)});
+      }else{
+        batch.missed.push(...data.unplaced);
+      }
+      batch.current=null;batch.best=null;
+      runNextSheet();
     }
   };
-  worker.onerror=event=>finishWorker(event.message||'Le moteur de placement a été interrompu.',true);
-  worker.postMessage({...options(),pieces:selectedPieces});
-};
-function finishWorker(message,error=false){
+  running.onerror=event=>finishBatch(event.message||'Le moteur de placement a été interrompu.');
+  running.postMessage({...batch.options,pieces:task.pieces});
+}
+function finishBatch(error, stopped=false){
   if(worker){worker.terminate();worker=null;}
-  status('run-status',message,error);
+  const {current,best,queue,missed}=batch;
+  if(current&&best?.placements.length)sheets.push({...current,placements:best.placements});
+  unplaced=[...missed,...queue.flatMap(taskIds),...(current?(best?.unplaced??taskIds(current)):[])];
+  batch=null;
+  listSheets();
+  if(sheets.length)showSheet(0);
+  else{placements=[];sheetIndex=-1;showOverview();}
+  const summary=sheets.length
+    ?sheets.length+' planche(s) · '+sheets.reduce((total,sheet)=>total+sheet.placements.length,0)+' pièces placées'
+    :'Aucune pièce placée';
+  status('run-status',error||((stopped?'Recherche arrêtée · ':'')+summary+(unplaced.length?' · '+unplaced.length+' hors planches':'')),Boolean(error));
   showRemaining();updateButtons();
 }
-$('cancel').onclick=()=>finishWorker(placements.length?'Meilleur placement conservé.':'Recherche arrêtée.');
+$('cancel').onclick=()=>{if(batch)finishBatch('',true);};
 $('fit').onclick=fit;
 function pointerWorldPosition(event){
   const bounds=canvas.getBoundingClientRect();
@@ -380,13 +528,15 @@ canvas.onpointerdown=event=>{
   if(worker||busy||event.button!==0)return;
   const [x,y]=pointerWorldPosition(event);
   selected=-1;
-  for(let i=placements.length-1;i>=0;i--){
-    const p=placements[i], shape=geometry(p.id,p.angle);
+  const displayed=overviewMode?sourcePlacements():placements;
+  for(let i=displayed.length-1;i>=0;i--){
+    const p=displayed[i], shape=geometry(p.id,p.angle);
     ctx.save();ctx.resetTransform();
     const hit=ctx.isPointInPath(shape.path,x-p.x,y-p.y);
     ctx.restore();
     if(hit){selected=i;break;}
   }
+  if(overviewMode){selectSourcePiece(displayed[selected]?.id,event.shiftKey);return;}
   if(selected>=0){
     const p=placements[selected];
     dragging={index:selected,dx:x-p.x,dy:y-p.y,before:{...p}};
@@ -438,11 +588,11 @@ canvas.addEventListener('wheel',event=>{
   view.x=x+(view.x-x)*relative;view.y=y+(view.y-y)*relative;view.scale=next;draw();
 },{passive:false});
 async function transfer(dxf){
-  if(busy||worker||!placements.length||!validOptions(true))return;
-  if(unplaced.length&&!confirm(unplaced.length+' pièces sont encore hors planche. Continuer avec les '+placements.length+' pièces placées ?'))return;
+  if(busy||worker||overviewMode||sheetIndex<0||!placements.length||!validOptions(true))return;
+  const sheet=sheets[sheetIndex];
   const {width,length,margin,gap}=options();
   const layers=[...selectedLayers];
-  const job={placements,layers,width,length,margin,gap};
+  const job={placements,layers,width,length,margin,gap,material:sheet.material,sheet:sheet.number};
   if(!dxf){
     const hasMarks=layers.some(layer=>layer!=='CUT_INNER'&&layer!=='CUT_OUTLINE');
     const ids=['cut-feed','cut-power','travel',...(hasMarks?['mark-feed','mark-power']:[])];
@@ -455,18 +605,18 @@ async function transfer(dxf){
       mark_feed:hasMarks?$('mark-feed').valueAsNumber:null,mark_power:hasMarks?$('mark-power').valueAsNumber:null,
       travel:$('travel').valueAsNumber});
   }
-  busy=true;updateButtons();status('export-status','Vérification de la planche…');
+  busy=true;updateButtons();$('open-prepared').hidden=true;status('export-status','Vérification de la planche…');
   try{
     job.source=await readBase64(source);
     const result=await post(dxf?'/api/nesting-export':'/api/nesting-prepare',JSON.stringify(job),dxf);
     if(dxf){
       const url=URL.createObjectURL(result), link=document.createElement('a');
-      link.href=url;link.download='Papafly-nesting.dxf';link.click();
+      link.href=url;link.download='Papafly-'+(sheet.material||'sans-profil').replace(/[^\p{L}\p{N}_-]+/gu,'-')+'-'+sheet.number+'.dxf';link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),2000);
       status('export-status','DXF vérifié et téléchargé.');
     }else{
       status('export-status',result.filename+' préparé.');
-      window.location.assign('/');
+      $('open-prepared').hidden=false;
     }
   }catch(error){status('export-status',error.message,true);}
   finally{busy=false;updateButtons();}
@@ -476,6 +626,7 @@ $('prepare').onclick=()=>transfer(false);
 document.documentElement.dataset.nestingReady='true';
 status('source-status','L’import démarre dès que tu choisis un DXF.');
 updateButtons();
+loadProfiles();
 requestAnimationFrame(()=>{
   new ResizeObserver(resize).observe(canvas);
   updateButtons();

@@ -97,3 +97,33 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertTrue(json.loads(result)["can_download"])
         payload["placements"].append(dict(payload["placements"][0]))
         self.assertEqual(self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)[0], 400)
+
+    def test_nesting_uses_compiled_material_limits_and_names_sheets(self):
+        settings = self.server.workspace.settings()
+        settings["materials"] = [{"name": "Spi bleu", "feed": 810, "travel": 3100, "power_cap": 18}]
+        self.server.workspace.save_settings(settings)
+        points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
+        drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points,
+                      (0, "POINT"), (8, "MARK_LASER"), (10, 5), (20, 5))
+        headers = {"X-Papafly-Request": "1"}
+        payload = {"source": base64.b64encode(drawing).decode(),
+                   "placements": [{"id": "p1", "x": 5, "y": 5, "angle": 0}],
+                   "width": 100, "length": 100, "margin": 5, "gap": 5, "layers": ["MARK_LASER"],
+                   "material": "Spi bleu", "sheet": 2, "power": 90, "mark_power": 80, "mark_feed": 600}
+        status, response_headers, _ = self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertIn(b"Papafly%20-%20Spi%20bleu%20-%20Planche%202.dxf", response_headers)
+        status, _, body = self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        prepared = json.loads(body)
+        self.assertEqual(prepared["filename"], "Papafly - Spi bleu - Planche 2.gcode")
+        for path in ("/api/library-file/" + prepared["source_id"], "/api/sd-download"):
+            status, _, program = self.request("GET", path)
+            self.assertEqual(status, 200)
+            self.assertEqual([line for line in program.splitlines() if line.startswith(b"M3")],
+                             [b"M3 S45", b"M3 S45"])
+            self.assertIn(b"G0 X10 Y10 F3100", program)
+            self.assertIn(b"G1 X15 Y5 F810", program)
+
+        payload["material"] = "Profil supprimé"
+        self.assertEqual(self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)[0], 400)

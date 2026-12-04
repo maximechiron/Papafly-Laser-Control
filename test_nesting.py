@@ -38,6 +38,7 @@ class NestingTests(unittest.TestCase):
     def test_imports_normalized_parts_and_keeps_track_of_unassigned_marks(self):
         self.assertEqual(len(self.model["pieces"]), 1)
         piece = self.model["pieces"][0]
+        self.assertEqual(piece["origin"], [10, 10])
         self.assertEqual(piece["outline"], [[0, 0], [30, 0], [30, 20], [0, 20], [0, 0]])
         self.assertEqual(piece["marks"][1], {"layer": "MARK_LASER", "points": [[10, 5]]})
         self.assertEqual(self.model["layers"][-1], {"name": "MARK_LASER", "count": 2, "unassigned": 1})

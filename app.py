@@ -18,7 +18,7 @@ from dxf_import import convert_dxf
 from marlin_settings import apply_settings, read_settings
 from dry_run import DryRun, prepare
 from sd_job import SDTrace, SDTransfer, delete_file, list_files, short_name, start_file
-from workspace import Workspace, clean_filename
+from workspace import Workspace, clean_filename, positive
 from usb_probe import identify_usb
 from usb_motion import POSITION, MotionRejected, MotionTest
 
@@ -536,6 +536,19 @@ class Handler(BaseHTTPRequestHandler):
         job = json.loads(data)
         if not isinstance(job, dict) or not isinstance(job.get("source"), str):
             raise ValueError("Le projet de nesting est incomplet.")
+        settings = self.server.workspace.settings()
+        material = job.get("material", "")
+        if not isinstance(material, str):
+            raise ValueError("Le profil matière est invalide.")
+        profile = next((entry for entry in settings["materials"] if entry["name"] == material), None)
+        if material and profile is None:
+            raise ValueError("Ce profil matière n’existe plus. Recharge Nesting pour actualiser les profils.")
+        sheet = job.get("sheet")
+        filename = "Papafly-nesting"
+        if material or sheet is not None:
+            index = positive(1 if sheet is None else sheet, "Numéro de planche")
+            label = clean_filename(re.sub(r'[\\/:*?"<>|]', "_", material or "Sans matière"))
+            filename = f"Papafly - {label} - Planche {index}"
         model = parse_nesting(base64.b64decode(job["source"], validate=True))
         placements, layers = job.get("placements"), job.get("layers")
         if not isinstance(layers, list) or not all(isinstance(layer, str) for layer in layers):
@@ -546,14 +559,21 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/nesting-export":
             content = nesting_dxf(model, placements, layers)
             self.respond(200, content, "application/octet-stream",
-                         {"Content-Disposition": 'attachment; filename="Papafly-nesting.dxf"'})
+                         {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename + ".dxf", safe="")})
             return
         if self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
             raise ValueError("Attends la fin du travail SD avant de remplacer la préparation.")
-        content = nesting_gcode(model, placements, layers, job.get("feed"), job.get("power"),
-                                job.get("mark_feed"), job.get("mark_power"), job.get("travel"))
-        name = "Papafly-nesting.gcode"
-        table = self.server.workspace.settings()["table"]
+        profile = profile or {}
+        feed, travel = job.get("feed"), job.get("travel")
+        content = nesting_gcode(model, placements, layers, profile.get("feed") if feed is None else feed,
+                                job.get("power"), job.get("mark_feed"), job.get("mark_power"),
+                                profile.get("travel") if travel is None else travel,
+                                power_cap=profile.get("power_cap"))
+        name = filename + ".gcode"
+        if material or sheet is not None:
+            # Keep separately named sheets distinct when their cutting instructions coincide.
+            content = f"; {name}\n".encode() + content
+        table = settings["table"]
         plan = prepare(content, table["x"], table["y"], 600)
         if plan.sd_lines is None:
             raise ValueError("La planche ne peut pas être préparée pour la découpe SD.")

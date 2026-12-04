@@ -117,8 +117,9 @@ def parse_nesting(raw):
         raise ValueError("Géométrie DXF invalide.") from error
     if not piece_shapes:
         raise ValueError(f"Aucune pièce trouvée sur le calque {OUTLINE}.")
-    pieces = [{"id": f"p{i}", "label": f"Pièce {i}", "outline": local_points(polygon, box[:2]),
-               "marks": []} for i, (polygon, box) in enumerate(piece_shapes, 1)]
+    pieces = [{"id": f"p{i}", "label": f"Pièce {i}", "origin": list(box[:2]),
+               "outline": local_points(polygon, box[:2]), "marks": []}
+              for i, (polygon, box) in enumerate(piece_shapes, 1)]
     for layer, points in annotations:
         box = bounds(points)
         owners = [
@@ -303,15 +304,16 @@ def nesting_dxf(model, placements, layers):
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel):
+def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel, *, power_cap=None):
     chosen = selection(model, layers)
     positive(feed, "Vitesse de coupe")
     positive(travel, "Vitesse à vide")
-    cut = bounded(power, 1, 100, "Puissance de coupe (%)") * 255 // 100
+    limit = 100 if power_cap is None else bounded(power_cap, 1, 100, "Plafond matière (%)")
+    cut = min(bounded(power, 1, 100, "Puissance de coupe (%)"), limit) * 255 // 100
     marking = bool(chosen - {OUTLINE, INNER})
     if marking:
         positive(mark_feed, "Vitesse de marquage")
-        engrave = bounded(mark_power, 1, 100, "Puissance de marquage (%)") * 255 // 100
+        engrave = min(bounded(mark_power, 1, 100, "Puissance de marquage (%)"), limit) * 255 // 100
     placed = list(placed_pieces(model, placements))
     lines = ["G21", "G90", "M5"]
 

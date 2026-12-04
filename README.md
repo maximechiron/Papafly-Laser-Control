@@ -122,25 +122,25 @@ l’optimisation en arrière-plan sur ton ordinateur.
 
 1. Choisis un DXF texte dont les pièces sont des contours fermés sur
    `CUT_OUTLINE`. L’import démarre aussitôt et accepte les polylignes
-   R12 et légères. Choisis les quantités et coche les calques à conserver.
-   Les trous, marquages et autres tracés attribués suivent leur pièce.
-2. Saisis la largeur X, la longueur Y disponible, la marge, l’espacement
-   et les rotations autorisées. Le bouton **Dimensions de la table**
-   reprend la taille de table enregistrée dans Papafly.
-3. Clique sur **Optimiser**. Garde le meilleur résultat en cours ou attends
-   la fin de la recherche. Tu peux déplacer et tourner les pièces.
-   `Ctrl+Z` ou `⌘Z` annule le dernier ajustement.
-4. Télécharge un DXF avec les calques choisis ou **Préparer dans Papafly**
-   avec des puissances et vitesses explicites. Le serveur vérifie les
-   limites et l’espacement au moment de l’export. Si des pièces restent
-   à placer, la console demande une confirmation avant d’exporter le lot.
-   Une fois ce lot exporté, **Sélectionner les pièces restantes** prépare
-   la sélection suivante.
-5. Le G-code découpe les trous sélectionnés avant le contour extérieur.
+   R12 et légères. Le patron complet apparaît à ses positions d’origine.
+2. Clique sur une pièce, ou utilise **Maj + clic** pour en sélectionner
+   plusieurs. Attribue-leur un profil matière enregistré dans Papafly.
+   Les quantités et les calques sont réglables dans le panneau de gauche.
+3. Règle la largeur X, la longueur Y, la marge, l’espacement et les rotations.
+   **Dimensions de la table** reprend les dimensions enregistrées sur le Pi.
+4. Clique sur **Optimiser**. Le calcul génère des planches séparées pour
+   chaque matière et ajoute des planches pour traiter les pièces restantes.
+   Il affiche la longueur de tissu totale par matière et les pièces qui
+   ne tiennent dans aucune planche. Sélectionne une planche pour déplacer
+   ou tourner ses pièces. `Ctrl+Z` ou `⌘Z` annule le dernier ajustement.
+5. Pour la planche affichée, télécharge le DXF ou prépare le G-code dans
+   Papafly. Le nom indique la matière et le numéro de planche. Les avances
+   du profil sont proposées et son plafond laser s’applique à l’export
+   G-code. Le serveur vérifie les limites et l’espacement après les retouches.
+   Le G-code découpe les trous sélectionnés avant le contour extérieur.
    Les autres calques choisis sont gravés avant la découpe. Les points
    sélectionnés sont marqués par un arrêt de 20 ms à la puissance de
-   marquage saisie. Les éléments hors pièce ne sont pas emportés dans
-   le placement.
+   marquage saisie. Les éléments hors pièce restent hors placement.
 
 Un placement sur un rouleau plus long que la table peut être téléchargé
 en DXF. Pour préparer directement une découpe, le lot doit tenir sur la
