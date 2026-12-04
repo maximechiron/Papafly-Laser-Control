@@ -295,7 +295,8 @@ class Handler(BaseHTTPRequestHandler):
                 change = json.loads(data)
                 if not isinstance(change, dict) or type(change.get("id")) is not int:
                     raise ValueError("Projet invalide.")
-                self.server.workspace.change_project(change["id"], change.get("step"), change.get("delete") is True)
+                self.server.workspace.change_project(change["id"], change.get("step"), change.get("delete") is True,
+                                                     sheet=change.get("sheet"), expected=change.get("expected"))
                 self.respond(200, {"projects": self.server.workspace.projects()})
                 return
             elif self.path == "/api/library-delete":

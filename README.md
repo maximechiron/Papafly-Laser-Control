@@ -138,11 +138,15 @@ le nombre de coupes de chaque planche. **Enregistrer toutes les planches**
 vérifie chaque parcours puis stocke les fichiers et leurs paramètres sur le Pi.
 La page Nesting sépare le patron, le placement et l’export en trois étapes.
 
-Dans **Projets de découpe**, la console indique la matière, la longueur X à
-dérouler et le passage en cours. Prépare et transfère la planche vers la SD,
-refais l’origine puis lance la découpe depuis la console. Après la fin,
-confirme la planche pour avancer. La progression est conservée sur le Pi.
-La liste **Fichiers des planches** donne aussi accès aux G-code séparés.
+Dans **Projets**, choisis un projet à gauche. Chaque planche affiche la
+matière, la longueur X à dérouler et le nombre de coupes restantes.
+**Reprendre la prochaine coupe** ouvre la première planche encore à faire.
+Tu peux aussi choisir une planche précise et cliquer sur **Préparer cette
+planche** pour la vérifier dans **Découpe**. Transfère-la ensuite vers la SD,
+refais l’origine et confirme explicitement le départ. À la fin, clique sur
+**Confirmer la coupe terminée**. L’avancement est enregistré pour chaque planche,
+même si tu les découpes dans un autre ordre. Une recoupe d’une planche terminée
+conserve le compteur du projet. Chaque planche propose aussi son G-code.
 
 **Découper du texte** transforme le texte saisi en contours, avec la police,
 la hauteur réelle avant rotation et l’orientation choisies. Les courbes

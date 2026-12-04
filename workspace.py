@@ -199,8 +199,18 @@ class Workspace:
         if connection is None:
             with self.connection() as active:
                 return self.projects(active)
-        return [dict(id=row["id"], name=row["name"], **json.loads(row["payload"]))
-                for row in connection.execute("SELECT * FROM project ORDER BY id DESC")]
+        projects = []
+        for row in connection.execute("SELECT * FROM project ORDER BY id DESC"):
+            project = json.loads(row["payload"])
+            if "done" not in project:
+                legacy = project["step"]
+                done = []
+                for sheet in project["sheets"]:
+                    done.append(min(sheet["copies"], max(legacy, 0)))
+                    legacy -= sheet["copies"]
+                project["done"] = done
+            projects.append(dict(id=row["id"], name=row["name"], **project))
+        return projects
 
     def save_project(self, name, sheets):
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
@@ -216,7 +226,7 @@ class Workspace:
                                         (name.strip(), json.dumps(dict(sheets=entries, step=0))))
             return cursor.lastrowid
 
-    def change_project(self, identifier, step, delete=False):
+    def change_project(self, identifier, step=None, delete=False, *, sheet=None, expected=None):
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             project = next((p for p in self.projects(connection) if p["id"] == identifier), None)
@@ -225,8 +235,26 @@ class Workspace:
             if delete:
                 connection.execute("DELETE FROM project WHERE id=?", (identifier,))
                 return
-            total = sum(sheet["copies"] for sheet in project["sheets"])
-            if type(step) is not int or step not in (0, project["step"] + 1) or step > total:
+            sheets, done = project["sheets"], project["done"]
+            counts = [entry["copies"] for entry in sheets]
+            if sheet is not None:
+                if type(sheet) is not int or not 0 <= sheet < len(sheets):
+                    raise ValueError("Planche invalide.")
+                if type(expected) is not int or expected != done[sheet] or done[sheet] >= counts[sheet]:
+                    raise ValueError("L’avancement de cette planche a changé. Recharge les projets.")
+                done[sheet] += 1
+            elif type(step) is int and step == 0:
+                done = [0] * len(sheets)
+            elif type(step) is int and step == project["step"] + 1 and step <= sum(counts):
+                index = next(i for i, count in enumerate(counts) if done[i] < count)
+                done[index] += 1
+            else:
                 raise ValueError("L’avancement a changé. Recharge le projet.")
-            payload = dict(sheets=project["sheets"], step=step)
+
+            contiguous = 0
+            for count, completed in zip(counts, done):
+                contiguous += completed
+                if completed < count:
+                    break
+            payload = dict(sheets=sheets, step=contiguous, done=done)
             connection.execute("UPDATE project SET payload=? WHERE id=?", (json.dumps(payload), identifier))

@@ -182,6 +182,22 @@ details[open] summary{margin-bottom:8px}
   .workstation .map canvas{height:clamp(260px,43vh,430px)}
 }
 @media(max-width:640px){.app-status .chip{display:none}}
+
+.project-workspace{display:grid;grid-template-columns:minmax(215px,285px) minmax(0,1fr);gap:18px;align-items:start}
+.project-browser input{width:100%;margin-bottom:10px}
+.project-detail h2,.project-choice strong{overflow-wrap:anywhere}
+.project-list{display:grid;gap:6px}
+.project-toolbar{margin:0 0 12px}
+.project-choice{display:grid;gap:3px;text-align:left;width:100%;min-width:0;padding:9px 11px;background:var(--base)}
+.project-choice span{font-size:.77rem;color:var(--muted);font-weight:500;overflow-wrap:anywhere}
+.project-choice[aria-pressed=true]{border-color:#77ab8c;background:#253b31}
+.project-sheet-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.project-sheet-row .button{font-size:.75rem}
+.project-selection{margin-top:13px;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--base)}
+.project-selection .actions{margin-top:8px}
+.project-manage{margin-top:12px;font-size:.82rem;color:var(--muted)}
+#cut-project-context{margin:0 0 12px}
+@media(max-width:900px){.project-workspace{grid-template-columns:minmax(0,1fr)}}
 </style>
 <style id="navigation-style">
 :root{--sidebar-width:224px}
@@ -268,6 +284,15 @@ details[open] summary{margin-bottom:8px}
   </section>
       <section class="panel" id="job-panel">
     <div class="panel-header"><h2>Préparer et lancer</h2></div>
+    <div id="cut-project-context" class="project-selection" hidden>
+      <strong id="cut-project-label"></strong>
+      <p class="compact" id="cut-project-detail"></p>
+      <div class="actions">
+        <button id="project-home-from-cut" type="button" hidden>Refaire l’origine</button>
+        <a href="#projets">Revenir au projet</a>
+        <button id="project-next-from-cut" class="primary" hidden>Confirmer la coupe terminée</button>
+      </div>
+    </div>
     <div class="file-input"><label for="dry-file">Fichier G-code ou DXF</label><input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc,.dxf"></div>
     <div id="dxf-options" class="fields" hidden>
       <label>Puissance DXF (%)<input id="dxf-power" type="number" min="1" max="100" step="1"></label>
@@ -352,21 +377,39 @@ details[open] summary{margin-bottom:8px}
     </div>
   </section>
     </div>
-<div class="page-panels" data-app-page="projets" aria-label="Projets" hidden>
-<section class="panel" id="production-projects">
-    <h2>Projets de découpe</h2>
-    <div class="fields"><label>Projet<select id="projects"></select></label></div>
-    <details><summary>Fichiers des planches</summary><div id="project-files" class="actions"></div></details>
-    <p id="project-instructions" class="compact" role="status"></p>
-    <div class="actions">
-      <button id="project-open">Préparer et envoyer sur la SD</button>
-      <button id="project-home">Refaire l’origine</button>
-      <button id="project-next">Confirmer la planche terminée</button>
-      <button id="project-reset">Repartir du début</button>
-      <button id="project-delete" class="danger">Supprimer le projet</button>
+<div class="project-workspace" data-app-page="projets" aria-label="Projets" hidden>
+  <section class="panel project-browser" aria-labelledby="project-list-title">
+    <div class="panel-header"><h2 id="project-list-title">Mes projets</h2><a href="/nesting" class="button">Nesting</a></div>
+    <input id="project-search" type="search" placeholder="Rechercher un projet" aria-label="Rechercher un projet">
+    <div id="project-list" class="project-list"></div>
+  </section>
+  <section class="panel project-detail" id="production-projects">
+    <div class="panel-header"><h2 id="project-title">Planches</h2><span id="project-count" class="chip" hidden></span></div>
+    <p id="project-empty" class="compact">Enregistre tes planches depuis Nesting pour créer un projet.</p>
+    <div id="project-boards" hidden>
+      <div class="actions project-toolbar">
+        <button id="project-resume" class="primary">Reprendre la prochaine coupe</button>
+        <span id="project-overview" class="compact"></span>
+      </div>
+      <div id="project-files" class="project-list"></div>
+      <div class="project-selection">
+        <strong id="project-board-title">Planche sélectionnée</strong>
+        <p id="project-instructions" class="compact"></p>
+        <p id="project-message" class="compact status" role="status"></p>
+        <div class="actions">
+          <button id="project-open" class="primary">Préparer cette planche</button>
+          <a id="project-cut-link" class="button" href="#decoupe" hidden>Ouvrir la découpe</a>
+          <button id="project-next" class="primary" hidden>Confirmer la coupe terminée</button>
+        </div>
+      </div>
+      <details class="project-manage">
+        <summary>Gérer le projet</summary>
+        <div class="actions">
+          <button id="project-reset">Remettre l’avancement à zéro</button>
+          <button id="project-delete" class="danger">Supprimer le projet</button>
+        </div>
+      </details>
     </div>
-    <div class="cut-links"><a href="#decoupe">Voir le parcours et lancer</a></div>
-    <p id="project-message" class="compact status" role="status"></p>
   </section>
 </div>
 <div class="page-panels" data-app-page="fichiers" aria-label="Fichiers" hidden>
@@ -1409,6 +1452,7 @@ async function sendMotion(action, extra={}){
     const data=await request('/api/usb-motion',JSON.stringify({action,confirm:confirmed,step:Number($('usb-step').value),homeX:Number($('home-x').value),homeY:Number($('home-y').value),feed:Number($('jog-feed').value),...extra}));
     usbPosition=data.xy;setActual(data.xy);setConnection(data.connected);draw();
     motionFeedback='';
+    if(action==='home'&&projectRevision===dryState.revision)projectHomed=atOrigin();
     return action==='home'&&atOrigin();
   }catch(error){
     if(action==='disconnect')$('connection-message').textContent=error.message;
@@ -1788,87 +1832,190 @@ $('cut-text-form').onsubmit=async event=>{
   }catch(error){message.textContent=error.message;}
   finally{button.disabled=false;projectWorking=false;updateLaunch();}
 };
-let projectList=[], projectRevision=null, projectHomed=false, projectStarted=false, projectWorking=false;
-const projectSelect=$('projects');
+let projectList=[], selectedProjectId=null, selectedSheet=-1, projectTicket=null;
+let projectRevision=null, projectHomed=false, projectStarted=false, projectWorking=false;
 function currentProject(){
-  return projectList.find(project=>String(project.id)===projectSelect.value);
+  return projectList.find(project=>project.id===selectedProjectId);
 }
-function currentBoard(project){
-  let index=project.step;
-  for(const sheet of project.sheets){
-    if(index<sheet.copies)return {sheet,copy:index+1};
-    index-=sheet.copies;
-  }
-  return {};
+function completedCopies(project){
+  if(project.done)return project.done;
+  let left=project.step;
+  return project.sheets.map(sheet=>{
+    const completed=Math.max(0,Math.min(left,sheet.copies));
+    left-=sheet.copies;
+    return completed;
+  });
+}
+function selectedBoard(project){
+  if(!project||!project.sheets[selectedSheet])return null;
+  const sheet=project.sheets[selectedSheet], done=completedCopies(project)[selectedSheet];
+  return {sheet,done,index:selectedSheet};
+}
+function nextSheet(project){
+  return completedCopies(project).findIndex((done,index)=>done<project.sheets[index].copies);
+}
+function projectLocked(){
+  return projectWorking||sdBusy()||busy||starting||transferring||pendingVerification;
 }
 function updateProjects(){
-  const project=currentProject(), {sheet,copy}=project?currentBoard(project):{};
-  const locked=projectWorking||sdBusy()||busy||starting||transferring||pendingVerification;
-  $('project-instructions').textContent=sheet
-    ?sheet.name+' · Coupe '+copy+'/'+sheet.copies+' · Déroule '+(sheet.material||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum. Envoie la planche sur la carte SD puis refais l’origine.'
-    :project?'Toutes les planches sont terminées.':'Enregistre des planches depuis Nesting.';
-  $('project-open').disabled=locked||!sheet;
-  $('project-home').disabled=locked||!sheet||!usbConnected||projectRevision===null||projectRevision!==dryState.revision||uploadedRevision!==projectRevision;
-  $('project-next').disabled=locked||!sheet||!projectStarted||sdState!=='idle';
-  projectSelect.disabled=locked||projectStarted;
-  $('project-reset').disabled=locked||!project||!project.step;
-  $('project-delete').disabled=locked||!project;
+  const project=currentProject(), board=selectedBoard(project), locked=projectLocked();
+  const ticket=projectTicket, onPrepared=ticket&&projectRevision===dryState.revision&&verified;
+  const canConfirm=projectStarted&&!locked&&sdState==='idle';
+  for(const button of document.querySelectorAll('[data-project-choice], [data-sheet-choice]')){
+    button.disabled=locked||projectStarted;
+  }
+  $('project-search').disabled=locked||projectStarted;
+  $('project-resume').disabled=locked||projectStarted||!project||nextSheet(project)<0;
+  $('project-open').disabled=locked||projectStarted||!board;
+  $('project-open').hidden=Boolean(onPrepared||projectStarted);
+  $('project-cut-link').hidden=!onPrepared;
+  $('project-home-from-cut').hidden=!onPrepared||Boolean(projectStarted)||uploadedRevision!==projectRevision||projectHomed;
+  $('project-home-from-cut').disabled=locked||!usbConnected;
+  $('project-next').hidden=$('project-next-from-cut').hidden=!projectStarted;
+  $('project-next').disabled=$('project-next-from-cut').disabled=!canConfirm;
+  $('project-reset').disabled=locked||projectStarted||!project||!completedCopies(project).some(Boolean);
+  $('project-delete').disabled=locked||projectStarted||!project;
+  $('cut-project-context').hidden=!onPrepared&&!projectStarted;
+  if(ticket){
+    $('cut-project-label').textContent=ticket.projectName+' · Planche '+(ticket.index+1);
+    $('cut-project-detail').textContent=projectStarted?'Confirme la coupe une fois la planche terminée.':
+      ticket.label+' · '+ticket.fabric;
+  }
 }
 function resetBoard(){
   if(projectRevision!==null&&projectRevision===dryState.revision)verified=false;
-  projectRevision=null;projectHomed=false;projectStarted=false;
+  projectTicket=null;projectRevision=null;projectHomed=false;projectStarted=false;
 }
-function projectFiles(){
-  const files=(currentProject()?.sheets??[]).map(sheet=>{
-    const link=document.createElement('a');
-    link.className='button';link.textContent=sheet.name;link.href='/api/library-file/'+sheet.id;
-    return link;
+function projectLabel(project){
+  const done=completedCopies(project).reduce((sum,value)=>sum+value,0);
+  const total=project.sheets.reduce((sum,sheet)=>sum+sheet.copies,0);
+  return {done,total};
+}
+function makeProjectChoice(title,description,active){
+  const button=document.createElement('button'), name=document.createElement('strong'), detail=document.createElement('span');
+  button.type='button';button.className='project-choice';button.setAttribute('aria-pressed',String(active));
+  name.textContent=title;detail.textContent=description;button.append(name,detail);
+  return button;
+}
+function renderProjectList(){
+  const filter=$('project-search').value.trim().toLocaleLowerCase('fr');
+  const projects=projectList.filter(project=>project.name.toLocaleLowerCase('fr').includes(filter));
+  const buttons=projects.map(project=>{
+    const {done,total}=projectLabel(project);
+    const button=makeProjectChoice(project.name,done+' / '+total+' coupes',project.id===selectedProjectId);
+    button.dataset.projectChoice=String(project.id);
+    button.onclick=()=>{
+      if(project.id===selectedProjectId)return;
+      selectProject(project.id);
+      $('project-list').querySelector('[aria-pressed=true]')?.focus();
+    };
+    return button;
   });
-  $('project-files').replaceChildren(...files);
+  const list=$('project-list');
+  list.replaceChildren(...buttons);
+  if(!buttons.length)list.textContent=filter?'Aucun projet trouvé.':'Aucun projet enregistré.';
 }
-function showProjects(data, selected=projectSelect.value){
+function renderProjectBoards(){
+  const project=currentProject(), selected=selectedBoard(project);
+  $('project-empty').hidden=Boolean(project);
+  $('project-boards').hidden=!project;
+  $('project-count').hidden=!project;
+  $('project-title').textContent=project?.name??'Planches';
+  if(!project)return;
+  const {done,total}=projectLabel(project), completed=completedCopies(project), next=nextSheet(project);
+  $('project-count').textContent=done+' / '+total+' coupes';
+  $('project-overview').textContent=next<0?'Projet terminé':'Prochaine planche · '+(next+1);
+  $('project-files').replaceChildren(...project.sheets.map((sheet,index)=>{
+    const row=document.createElement('div'), download=document.createElement('a');
+    row.className='project-sheet-row';
+    const progress=completed[index]===sheet.copies?'Terminée':completed[index]+' / '+sheet.copies+' coupes';
+    const detail=(sheet.material||'Sans profil matière')+' · '+Math.ceil(sheet.used)+' mm · '+progress;
+    const button=makeProjectChoice('Planche '+(index+1),detail,index===selectedSheet);
+    button.title=sheet.name;button.dataset.sheetChoice=String(index);
+    button.onclick=()=>selectProjectSheet(index);
+    download.className='button';download.textContent='G-code';
+    download.href='/api/library-file/'+encodeURIComponent(sheet.id);
+    download.setAttribute('aria-label','Télécharger le G-code de la planche '+(index+1));
+    row.append(button,download);
+    return row;
+  }));
+  if(selected){
+    const {sheet,done,index}=selected, complete=done>=sheet.copies;
+    $('project-board-title').textContent='Planche '+(index+1)+' · '+(complete?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies);
+    $('project-instructions').textContent='Déroule '+(sheet.material||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
+    $('project-open').textContent=complete?'Préparer une recoupe':'Préparer cette planche';
+  }
+}
+function selectProject(id, preferred=-1){
+  if(selectedProjectId!==id||selectedSheet!==preferred)resetBoard();
+  selectedProjectId=id;
+  const project=currentProject();
+  selectedSheet=project?(preferred>=0&&project.sheets[preferred]?preferred:Math.max(0,nextSheet(project))):-1;
+  $('project-message').textContent='';
+  try{localStorage.setItem('papafly:last-project',String(id));}catch(error){}
+  renderProjectList();renderProjectBoards();updateLaunch();
+}
+function selectProjectSheet(index){
+  if(index===selectedSheet)return;
+  resetBoard();selectedSheet=index;$('project-message').textContent='';
+  renderProjectBoards();updateLaunch();
+  $('project-files').querySelector('[data-sheet-choice="'+index+'"]')?.focus();
+}
+function showProjects(data, id=selectedProjectId){
   projectList=data.projects;
-  projectSelect.replaceChildren(new Option('Choisir un projet',''),...projectList.map(project=>new Option(project.name,String(project.id))));
-  projectSelect.value=selected;
-  if(!projectSelect.value&&projectList.length)projectSelect.value=String(projectList[0].id);
-  resetBoard();projectFiles();updateLaunch();
+  selectProject(projectList.find(project=>project.id===id)?.id??projectList[0]?.id??null);
 }
-projectSelect.onchange=()=>{resetBoard();projectFiles();updateLaunch();};
+$('project-search').oninput=()=>{renderProjectList();updateProjects();};
+$('project-resume').onclick=()=>{
+  const project=currentProject(), next=project?nextSheet(project):-1;
+  if(next<0||projectLocked()||projectStarted)return;
+  selectProjectSheet(next);
+  $('project-open').click();
+};
 $('project-open').onclick=async()=>{
-  const {sheet}=currentBoard(currentProject());
-  if(!sheet||sdBusy())return;
+  const project=currentProject(), board=selectedBoard(project);
+  if(!board||projectLocked()||projectStarted)return;
+  const {sheet,done,index}=board;
   projectWorking=true;resetBoard();updateLaunch();
   try{
     const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600'});
     calibrationSource=null;librarySource=null;$('dry-file').value='';$('dxf-options').hidden=true;
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
     verified=true;stopSDHead();sdView=null;sdRead=0;projectRevision=state.revision;
+    projectTicket={id:project.id,index,done,projectName:project.name,recut:done>=sheet.copies,
+      label:done>=sheet.copies?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies,
+      fabric:(sheet.material||'Tissu')+' · '+Math.ceil(sheet.used)+' mm minimum'};
     await showDry(state,true);
-    $('project-message').textContent='Planche vérifiée. Après le transfert, positionne le tissu et refais l’origine.';
-    await uploadPrepared();
+    location.hash='decoupe';
   }catch(error){$('project-message').textContent=error.message;}
   finally{projectWorking=false;updateLaunch();}
 };
-$('project-home').onclick=async()=>{
-  projectHomed=false;
-  projectHomed=await sendMotion('home')===true;
-  updateLaunch();
-};
-function changeProject(change){
+function changeProject(change,id=currentProject().id){
   projectWorking=true;updateLaunch();
-  return request('/api/project',JSON.stringify({id:currentProject().id,...change}))
-    .then(data=>{showProjects(data);$('project-message').textContent='Projet enregistré.';})
-    .catch(error=>{$('project-message').textContent=error.message;})
+  return request('/api/project',JSON.stringify({id,...change}))
+    .then(data=>{showProjects(data,id);$('project-message').textContent='Avancement enregistré.';return true;})
+    .catch(error=>{$('project-message').textContent=error.message;location.hash='projets';return false;})
     .finally(()=>{projectWorking=false;updateLaunch();});
 }
-$('project-next').onclick=()=>{
-  if(confirm('La découpe de cette planche est-elle terminée et complète ?'))changeProject({step:currentProject().step+1});
+async function confirmProjectCut(){
+  if(!projectTicket||!projectStarted||projectLocked()||sdState!=='idle')return;
+  if(!confirm('La découpe de cette planche est-elle terminée et complète ?'))return;
+  const {id,index,done,recut}=projectTicket;
+  if(recut){resetBoard();updateLaunch();}
+  else if(!await changeProject({sheet:index,expected:done},id))return;
+  location.hash='projets';
+}
+$('project-next').onclick=$('project-next-from-cut').onclick=confirmProjectCut;
+$('project-home-from-cut').onclick=()=>sendMotion('home');
+$('project-reset').onclick=()=>{
+  if(confirm('Remettre à zéro toutes les coupes de ce projet ?'))changeProject({step:0});
 };
-$('project-reset').onclick=()=>{if(confirm('Reprendre ce projet à la première planche ?'))changeProject({step:0});};
 $('project-delete').onclick=()=>{if(confirm('Supprimer ce projet ?'))changeProject({delete:true});};
 async function loadProjects(){
-  try{showProjects(await request('/api/projects'));}
-  catch(error){$('project-message').textContent=error.message;}
+  let stored=null;
+  try{stored=Number(localStorage.getItem('papafly:last-project'));}catch(error){}
+  try{showProjects(await request('/api/projects'),stored);}
+  catch(error){$('project-empty').textContent=error.message;}
 }
 async function loadLibrary(){
   try{libraryFiles=(await request('/api/library')).files;renderLibrary();}

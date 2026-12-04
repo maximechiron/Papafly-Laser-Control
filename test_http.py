@@ -179,5 +179,8 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(program.count(b"G4 P2\n"), 2)
         self.assertIn(b"F650", program)
         self.assertIn(b"F2400", program)
-        self.assertEqual(self.request("POST", "/api/project",
-                                      json.dumps(dict(id=project["id"], step=1)).encode(), headers)[0], 200)
+        update = dict(id=project["id"], sheet=0, expected=0)
+        status, _, reply = self.request("POST", "/api/project", json.dumps(update).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(reply)["projects"][0]["done"], [1])
+        self.assertEqual(self.request("POST", "/api/project", json.dumps(update).encode(), headers)[0], 400)

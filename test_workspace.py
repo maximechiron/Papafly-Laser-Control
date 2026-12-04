@@ -79,3 +79,21 @@ class WorkspaceTests(unittest.TestCase):
             self.store.delete(file_id)
         self.store.change_project(identifier, None, delete=True)
         self.store.delete(file_id)
+
+
+    def test_project_tracks_out_of_order_copies_and_rejects_duplicate_confirmation(self):
+        identifier = self.store.save_project("Voile 2", [
+            (dict(name="A.gcode", copies=2, used=1300, material="Vert"), b"M5\n"),
+            (dict(name="B.gcode", copies=1, used=550, material="Bleu"), b"M5\nG90\n"),
+        ])
+        self.store.change_project(identifier, 1)
+        self.store.change_project(identifier, sheet=1, expected=0)
+        project = Workspace(self.path).projects()[0]
+        self.assertEqual(project["done"], [1, 1])
+        self.assertEqual(project["step"], 1)
+        with self.assertRaises(ValueError):
+            self.store.change_project(identifier, sheet=1, expected=0)
+        self.store.change_project(identifier, sheet=0, expected=1)
+        self.assertEqual(self.store.projects()[0]["step"], 3)
+        self.store.change_project(identifier, 0)
+        self.assertEqual(self.store.projects()[0]["done"], [0, 0])
