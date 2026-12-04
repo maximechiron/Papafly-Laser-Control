@@ -73,6 +73,7 @@ window.addEventListener('load',()=>{
       </div>
       <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button></div>
       <p class="compact status" id="material-assign-status" role="status"></p>
+      <p class="compact">Deux copies donnent une pièce d’origine et sa version miroir.</p>
       <h2 class="section-note">Calques à conserver</h2>
       <div id="layers" class="list"></div>
       <p class="compact section-note" id="layer-note"></p>
@@ -85,10 +86,19 @@ window.addEventListener('load',()=>{
         <label>Marge périphérique (mm)<input type="number" id="margin" min="0" value="5" required></label>
         <label>Écart entre pièces (mm)<input type="number" id="gap" min="0" value="5" required></label>
         <label>Rotations autorisées
-          <select id="angles"><option value="0">0°</option><option value="0,180" selected>0° et 180°</option><option value="0,90,180,270">Quarts de tour</option></select>
+          <select id="angles"><option value="0">0°</option><option value="0,180">0° et 180°</option><option value="0,90,180,270" selected>Quarts de tour</option></select>
         </label>
         <label>Recherche
           <select id="effort"><option value="2">Rapide</option><option value="6" selected>Standard</option><option value="18">Approfondie</option></select>
+        </label>
+      </div>
+      <div class="fields">
+        <label>Après chaque planche
+          <select id="finish">
+            <option value="roll" selected>Coupe droite sur Y</option>
+            <option value="frame">Cadre autour de la planche</option>
+            <option value="none">Aucune coupe ajoutée</option>
+          </select>
         </label>
       </div>
       <div class="actions"><button id="use-table" type="button">Reprendre le X de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
@@ -98,6 +108,7 @@ window.addEventListener('load',()=>{
     <section class="panel">
       <h2>Exporter la planche affichée</h2>
       <p class="compact status" id="sheet-material"></p>
+      <p class="compact status" id="finish-status"></p>
       <div class="actions"><button id="export" type="button" disabled>Télécharger le DXF</button></div>
       <details class="section-note">
         <summary>Préparer le G-code pour la découpe</summary>

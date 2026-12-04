@@ -113,4 +113,38 @@ function pack(pieces, options = {}) {
   }
 }
 
+{
+  const asymmetric = {id:'asymmetric',quantity:5,outline:[[0,0],[4,0],[0,2],[0,0]]};
+  const mirrored = pack([asymmetric],{
+    mode:'tables-x',width:12,length:10,margin:1,gap:1,angles:[0,90]
+  });
+  const copies=mirrored.sheets.flatMap(sheet=>sheet.placements);
+  assert.equal(copies.length,5);
+  assert.equal(copies.filter(copy=>copy.mirror===true).length,2);
+  assert.equal(copies.filter(copy=>!copy.mirror).length,3);
+  assert.deepEqual(mirrored.unplaced,[]);
+  const legacy=pack([asymmetric],{width:25,length:25,angles:[0,90]});
+  assert.equal(legacy.placements.length,5);
+  assert.ok(legacy.placements.every(copy=>!copy.mirror));
+}
+
+{
+  const fs=require('node:fs'),vm=require('node:vm');
+  const source=fs.readFileSync(require.resolve('./nesting-worker.js'),'utf8');
+  const context=vm.createContext({self:{},performance});
+  vm.runInContext(source,context);
+  // Reflect local X first, then rotate counterclockwise, then transpose for the solver.
+  assert.equal(vm.runInContext('JSON.stringify(rotatedOutline([[0,0],[4,0],[0,2],[0,0]],90,true,true))',context),
+    '{"points":[[4,2],[0,2],[4,0],[4,2]],"width":4,"height":2}');
+  const backup=global.performance;
+  try {
+    let calls=0;
+    global.performance={now:()=>calls++ === 0 ? 0 : 1000};
+    const fallback=pack([rectangle('pair',4,4,2)],{mode:'tables-x',width:10,length:8,margin:1,effort:0.1});
+    const copies=fallback.sheets.flatMap(sheet=>sheet.placements);
+    assert.deepEqual(copies.map(copy=>Boolean(copy.mirror)),[false,true]);
+    assert.equal(fallback.attempt,0);
+  } finally {global.performance=backup;}
+}
+
 console.log('Nesting worker: concavity, rotation, margins, clearance and unplaced copies verified.');

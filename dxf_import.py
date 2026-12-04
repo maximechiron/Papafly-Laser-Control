@@ -6,6 +6,7 @@ from dry_run import arc_geometry, arc_points, numeric
 from workspace import bounded, positive
 
 
+FINISH_LAYER = "PAPAFLY_FINISH"
 UNIT_MM = {0: 1, 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000}
 
 
@@ -155,7 +156,7 @@ def geometry_records(pairs):
         yield kind, fields, vertices
 
 
-def paths_from_dxf(raw):
+def classified_paths(raw):
     try:
         split = sections(raw)
         header = split.get("HEADER", [])
@@ -164,16 +165,21 @@ def paths_from_dxf(raw):
         if units not in UNIT_MM:
             raise ValueError("Unité DXF non prise en charge. Exporte le dessin en millimètres.")
         factor = UNIT_MM[units]
-        paths = []
+        paths, finish = [], []
         for kind, fields, vertices in geometry_records(split["ENTITIES"]):
             path = entity_path(kind, fields, vertices)
             if path:
-                paths.append(path)
+                (finish if dict(fields).get(8) == FINISH_LAYER else paths).append(path)
         if not paths:
             raise ValueError("Aucun tracé de découpe trouvé dans le DXF.")
-        return paths, factor
+        return paths, finish, factor
     except (TypeError, OverflowError) as error:
         raise ValueError("Géométrie DXF invalide.") from error
+
+
+def paths_from_dxf(raw):
+    paths, finish, factor = classified_paths(raw)
+    return paths + finish, factor
 
 
 def route_geometry(path):
@@ -264,8 +270,8 @@ def convert_dxf(raw, feed, power, travel=None):
     if travel is not None:
         positive(travel, "Avance à vide")
     travel = travel or 3000
-    paths, factor = paths_from_dxf(raw)
-    if sum(len(path) + 1 for path in paths) > 16000:
+    paths, finish, factor = classified_paths(raw)
+    if sum(len(path) + 1 for path in paths + finish) > 16000:
         raise ValueError("Le dessin DXF dépasse la capacité de 16 000 segments.")
     min_x = min_y = float("inf")
     for path in paths:
@@ -277,11 +283,14 @@ def convert_dxf(raw, feed, power, travel=None):
             min_y = min(min_y, *(y for _, y in bounds))
     lines = ["G21", "G90", "M5"]
     pwm = power * 255 // 100
+    # A Papafly finishing cut is already positioned at the physical roll edges.
+    offset_x, offset_y = (0, 0) if finish else (min_x - 5 / factor, min_y - 5 / factor)
+
     def xy(position):
         x, y = position
-        return f"X{numeric(5 + (x-min_x)*factor)} Y{numeric(5 + (y-min_y)*factor)}"
+        return f"X{numeric((x - offset_x) * factor)} Y{numeric((y - offset_y) * factor)}"
 
-    for path in optimize_paths(paths, (min_x - 5 / factor, min_y - 5 / factor)):
+    for path in optimize_paths(paths, (offset_x, offset_y)) + finish:
         start = path[0][0]
         lines.extend((f"G0 {xy(start)} F{travel}", f"M3 S{pwm}"))
         for start, end, center, clockwise in path:

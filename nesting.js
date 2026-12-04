@@ -4,9 +4,9 @@ const $ = id => document.getElementById(id);
 const canvas = $('preview');
 const ctx = canvas.getContext('2d');
 const view = {scale:1, x:0, y:0, width:0, height:0};
-const settingIds = ['width','length','margin','gap','angles','effort'];
+const settingIds = ['width','length','margin','gap','angles','effort','finish'];
 const geometryIds = settingIds.slice(0,5);
-const storageKey = 'papafly:nesting-roll:v2';
+const storageKey = 'papafly:nesting-roll:v3';
 let model = null, source = null, piecesById = new Map(), quantities = new Map();
 let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
@@ -79,12 +79,15 @@ function outlinePath(points) {
   path.closePath();
   return path;
 }
-function geometry(id, angle) {
-  const key=id+':'+angle;
+function geometry(id, angle, mirror=false) {
+  const key=id+':'+angle+':'+Number(mirror);
   if(shapeCache.has(key))return shapeCache.get(key);
   const piece=piecesById.get(id);
-  const rotate=([x,y])=>angle===90?[-y,x]:angle===180?[-x,-y]:angle===270?[y,-x]:[x,y];
-  const rotated=piece.outline.map(rotate);
+  const transform=([x,y])=>{
+    const a=mirror?-x:x;
+    return angle===90?[-y,a]:angle===180?[-a,-y]:angle===270?[y,-a]:[a,y];
+  };
+  const rotated=piece.outline.map(transform);
   const least=[Infinity,Infinity], greatest=[-Infinity,-Infinity];
   for(const point of rotated)for(let axis=0;axis<2;axis++){
     least[axis]=Math.min(least[axis],point[axis]);
@@ -93,7 +96,7 @@ function geometry(id, angle) {
   const local=([x,y])=>[x-least[0],y-least[1]];
   const points=rotated.map(local);
   const shape={path:outlinePath(points),points,width:greatest[0]-least[0],height:greatest[1]-least[1],
-    marks:(piece.marks||[]).map(mark=>({layer:mark.layer,points:mark.points.map(point=>local(rotate(point)))}))};
+    marks:(piece.marks||[]).map(mark=>({layer:mark.layer,points:mark.points.map(point=>local(transform(point)))}))};
   shapeCache.set(key,shape);
   return shape;
 }
@@ -215,7 +218,23 @@ async function loadProfiles(){
 }
 function usedLength(items=placements){
   if(!items.length)return 0;
-  return Math.max(...items.map(p=>p.x+geometry(p.id,p.angle).width))+options().margin;
+  return Math.max(...items.map(p=>p.x+geometry(p.id,p.angle,p.mirror).width))+options().margin;
+}
+function finishPath(used,height,mode){
+  if(used<=0||height<=0)return [];
+  if(mode==='roll')return [[used,0],[used,height]];
+  if(mode==='frame')return [[0,0],[used,0],[used,height],[0,height],[0,0]];
+  return [];
+}
+function drawFinish(used,height){
+  const points=finishPath(used,height,$('finish').value);
+  if(!points.length)return;
+  ctx.save();
+  ctx.strokeStyle='#ffc779';ctx.lineWidth=2/view.scale;
+  ctx.setLineDash([6/view.scale,4/view.scale]);
+  ctx.beginPath();ctx.moveTo(...points[0]);
+  for(const point of points.slice(1))ctx.lineTo(...point);
+  ctx.stroke();ctx.restore();
 }
 function sheetTiles(){
   const {length}=options();
@@ -257,9 +276,13 @@ $('all-sheets').onclick=showAllSheets;
 function updateMetrics(){
   const length=usedLength();
   $('metrics').textContent=allSheetsMode?sheets.length+' planche(s) · '+materialUsage():overviewMode?(model?model.pieces.length+' pièces · '+totalCopies()+' copies actives':'Aucun patron importé'):placements.length
-    ?placements.length+' placées · '+unplaced.length+' restantes · '+length.toFixed(1)+' mm de tissu'
+    ?placements.length+' placées · '+placements.filter(piece=>piece.mirror).length+' en miroir · '+length.toFixed(1)+' mm de tissu'
     :'Aucune pièce placée';
   $('material-usage').textContent=materialUsage();
+  const mode=$('finish').value;
+  $('finish-status').textContent=sheetIndex<0||overviewMode||allSheetsMode||mode==='none'?''
+    :options().margin<=0?'Une marge positive est nécessaire pour ajouter la finition.'
+    :(mode==='roll'?'Coupe droite':'Cadre')+' en fin de planche · X '+length.toFixed(1)+' mm';
   showRemaining();
 }
 function dimensionReason(id){
@@ -355,7 +378,7 @@ function fit(){
   draw();
 }
 function drawPiece(placement,active,compact=false){
-  const shape=geometry(placement.id,placement.angle);
+  const shape=geometry(placement.id,placement.angle,placement.mirror);
   ctx.save();ctx.translate(placement.x,placement.y);
   const color=colorFor(placement.id);
   const inactive=overviewMode&&!(quantities.get(placement.id)>0);
@@ -391,6 +414,7 @@ function draw(){
       ctx.fillStyle='#182722';ctx.fillRect(0,0,tile.width,tile.height);
       ctx.strokeStyle='#637c70';ctx.lineWidth=1/view.scale;ctx.strokeRect(0,0,tile.width,tile.height);
       for(const placement of sheets[tile.index].placements)drawPiece(placement,false,true);
+      if(margin>0)drawFinish(tile.width,tile.height);
       ctx.restore();
     }
   }else{
@@ -404,6 +428,7 @@ function draw(){
     for(const [index,placement] of displayed.entries()){
       drawPiece(placement,overviewMode?overviewSelection.has(placement.id):index===selected);
     }
+    if(!overviewMode&&margin>0&&placements.length)drawFinish(usedLength(),length);
   }
   if(dragging?.kind==='lasso'&&dragging.moved){
     const [x,y,width,height]=selectionRect(dragging.start,dragging.end);
@@ -523,9 +548,10 @@ for(const [id,value] of [['all-pieces',1],['no-pieces',0]]){
   };
 }
 try{
-  const existing=localStorage.getItem(storageKey);
-  const saved=JSON.parse(existing||localStorage.getItem('papafly:nesting-roll:v1')||'{}');
-  if(!existing)delete saved.length;
+  const existing=localStorage.getItem(storageKey), previous=localStorage.getItem('papafly:nesting-roll:v2');
+  const saved=JSON.parse(existing||previous||localStorage.getItem('papafly:nesting-roll:v1')||'{}');
+  if(!existing){delete saved.angles;delete saved.finish;}
+  if(!existing&&!previous)delete saved.length;
   for(const id of settingIds)if(typeof saved[id]==='string'){
     const initial=$(id).value;$(id).value=saved[id];
     if(!$(id).value||!$(id).checkValidity())$(id).value=initial;
@@ -535,6 +561,7 @@ for(const id of settingIds)$(id).onchange=()=>{
   try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(settingIds.map(key=>[key,$(key).value]))));}
   catch(error){}
   if(geometryIds.includes(id))clearLayout();
+  else if(id==='finish'){updateMetrics();draw();}
 };
 $('use-table').onclick=async()=>{
   busy=true;updateButtons();
@@ -664,7 +691,7 @@ function edgeIntersectsBox(a,b,x,y,w,h){
 function piecesInSelection(items,rect){
   const [x,y,w,h]=rect;
   return items.filter(item=>{
-    const {width,height,points,path}=geometry(item.id,item.angle);
+    const {width,height,points,path}=geometry(item.id,item.angle,item.mirror);
     const left=x-item.x, bottom=y-item.y;
     if(left>width||bottom>height||left+w<0||bottom+h<0)return false;
     for(let i=0;i<points.length;i++){
@@ -681,7 +708,7 @@ function pickPiece(items,x,y){
   let index=items.length-1;
   for(;index>=0;index--){
     const p=items[index];
-    if(ctx.isPointInPath(geometry(p.id,p.angle).path,x-p.x,y-p.y))break;
+    if(ctx.isPointInPath(geometry(p.id,p.angle,p.mirror).path,x-p.x,y-p.y))break;
   }
   ctx.restore();
   return index;
@@ -752,7 +779,7 @@ canvas.onpointermove=event=>{
     dragging.moved=true;
     dragging.end=pointerWorldPosition(event);
   }else{
-    const [x,y]=pointerWorldPosition(event), p=placements[dragging.index], shape=geometry(p.id,p.angle);
+    const [x,y]=pointerWorldPosition(event), p=placements[dragging.index], shape=geometry(p.id,p.angle,p.mirror);
     const {width,length,margin}=options();
     p.x=Math.min(width-margin-shape.width,Math.max(margin,Math.round((x-dragging.dx)*10)/10));
     p.y=Math.min(length-margin-shape.height,Math.max(margin,Math.round((y-dragging.dy)*10)/10));
@@ -786,7 +813,7 @@ $('rotate').onclick=()=>{
   if(selected<0||worker||busy)return;
   const angles=options().angles, current=placements[selected];
   const angle=angles[(angles.indexOf(current.angle)+1)%angles.length];
-  const rotated={...current,angle}, shape=geometry(current.id,angle);
+  const rotated={...current,angle}, shape=geometry(current.id,angle,current.mirror);
   if(!withinRoll(rotated,shape)){
     status('export-status','Déplace la pièce vers l’intérieur du rouleau avant de la tourner.',true);return;
   }
@@ -816,7 +843,11 @@ async function transfer(dxf){
   const sheet=sheets[sheetIndex];
   const {width,length,margin,gap}=options();
   const layers=[...selectedLayers];
-  const job={placements,layers,width,length,margin,gap,material:sheet.material,sheet:sheet.number};
+  const finish=$('finish').value;
+  if(finish!=='none'&&margin<=0){
+    status('export-status','Augmente la marge périphérique ou désactive la coupe de finition.',true);return;
+  }
+  const job={placements,layers,width,length,margin,gap,material:sheet.material,sheet:sheet.number,finish};
   if(!dxf){
     const hasMarks=layers.some(layer=>layer!=='CUT_INNER'&&layer!=='CUT_OUTLINE');
     const ids=['cut-feed','cut-power','travel',...(hasMarks?['mark-feed','mark-power']:[])];

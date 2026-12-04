@@ -528,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
         self.respond(200, {"ok": True})
 
     def handle_nesting(self, data):
-        from nesting import nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
+        from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
 
         if self.path == "/api/nesting-import":
             self.respond(200, parse_nesting(data))
@@ -555,9 +555,11 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("La liste des calques est invalide.")
         if not isinstance(placements, list) or not placements:
             raise ValueError("Place au moins une pièce avant de continuer.")
-        validate_nesting(model, placements, job.get("width"), job.get("length"), job.get("margin"), job.get("gap"))
+        width, length, margin = (job.get(key) for key in ("width", "length", "margin"))
+        dimensions = validate_nesting(model, placements, width, length, margin, job.get("gap"))
+        finish = finishing_path(job.get("finish", "none"), used_x=dimensions["used_x"], length=length, margin=margin)
         if self.path == "/api/nesting-export":
-            content = nesting_dxf(model, placements, layers)
+            content = nesting_dxf(model, placements, layers, finish=finish)
             self.respond(200, content, "application/octet-stream",
                          {"Content-Disposition": "attachment; filename*=UTF-8''" + quote(filename + ".dxf", safe="")})
             return
@@ -568,7 +570,7 @@ class Handler(BaseHTTPRequestHandler):
         content = nesting_gcode(model, placements, layers, profile.get("feed") if feed is None else feed,
                                 job.get("power"), job.get("mark_feed"), job.get("mark_power"),
                                 profile.get("travel") if travel is None else travel,
-                                power_cap=profile.get("power_cap"))
+                                power_cap=profile.get("power_cap"), finish=finish)
         name = filename + ".gcode"
         if material or sheet is not None:
             # Keep separately named sheets distinct when their cutting instructions coincide.

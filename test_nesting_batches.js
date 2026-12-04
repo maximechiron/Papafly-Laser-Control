@@ -86,4 +86,15 @@ assert.equal(vm.runInContext('quantities.get("p2")',app),3);
 assert.equal(vm.runInContext('quantities.get("p3")',app),1);
 assert.equal(vm.runInContext('assignments.get("p1")',app),'Ripstop');
 assert.equal(vm.runInContext('assignments.get("p2")',app),'Ripstop');
+assert.equal(vm.runInContext('JSON.stringify(finishPath(25,100,"roll"))',app),'[[25,0],[25,100]]');
+assert.equal(vm.runInContext('JSON.stringify(finishPath(25,100,"frame"))',app),
+  '[[0,0],[25,0],[25,100],[0,100],[0,0]]');
+assert.match(html,/<option value="0,90,180,270" selected>/);
+assert.match(html,/<option value="roll" selected>/);
+vm.runInContext(`
+  piecesById.set('asym',{id:'asym',outline:[[0,0],[8,0],[1,6],[0,0]],
+    marks:[{layer:'MARK_LASER',points:[[1,1]]}]});
+`,app);
+assert.equal(vm.runInContext('JSON.stringify(geometry("asym",0,true).points)',app),'[[8,0],[0,0],[7,6],[8,0]]');
+assert.equal(vm.runInContext('JSON.stringify(geometry("asym",90,true).marks[0].points)',app),'[[5,7]]');
 console.log('Nesting : matières séparées, consommation sur X, glisser, rectangle et quantités groupées vérifiés.');

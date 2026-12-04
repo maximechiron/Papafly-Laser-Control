@@ -4,7 +4,7 @@ from collections import Counter
 import math
 
 from dry_run import arc_geometry, numeric
-from dxf_import import UNIT_MM, entity_path, geometry_records, group_number, inside, point, sections
+from dxf_import import FINISH_LAYER, UNIT_MM, entity_path, geometry_records, group_number, inside, point, sections
 from workspace import bounded, positive
 
 
@@ -96,6 +96,8 @@ def parse_nesting(raw):
         for kind, fields, vertices in geometry_records(split["ENTITIES"]):
             tags = dict(fields)
             layer = tags.get(8, "0")
+            if layer == FINISH_LAYER:
+                continue
             counts[layer] += 1
             if kind not in {"LWPOLYLINE", "POLYLINE", "LINE", "CIRCLE", "ARC", "POINT"}:
                 if layer == OUTLINE:
@@ -141,8 +143,10 @@ def finite(value):
     return type(value) in (float, int) and abs(value) <= 10 ** 6
 
 
-def rotation(point, angle):
+def rotation(point, angle, mirror=False):
     x, y = point
+    if mirror:
+        x = -x
     if angle == 90:
         return -y, x
     if angle == 180:
@@ -165,15 +169,18 @@ def placed_pieces(model, placements):
         x, y, angle = (placement.get(key) for key in ("x", "y", "angle"))
         if not finite(x) or not finite(y) or min(x, y) < 0 or type(angle) is not int or angle not in (0, 90, 180, 270):
             raise ValueError("Position ou rotation invalide.")
+        mirror = placement.get("mirror", False)
+        if type(mirror) is not bool:
+            raise ValueError("Symétrie miroir invalide.")
         piece = by_id[identifier]
-        rotated = [rotation(p, angle) for p in piece["outline"]]
+        rotated = [rotation(p, angle, mirror) for p in piece["outline"]]
         a, b, _, _ = bounds(rotated)
 
         def transform(u, v):
             return round(x + u - a, 6), round(y + v - b, 6)
 
         yield {"label": piece["label"], "outline": [transform(*p) for p in rotated],
-               "marks": [{"layer": mark["layer"], "points": [transform(*rotation(p, angle)) for p in mark["points"]]}
+               "marks": [{"layer": mark["layer"], "points": [transform(*rotation(p, angle, mirror)) for p in mark["points"]]}
                          for mark in piece["marks"]]}
 
 
@@ -247,7 +254,7 @@ def validate_nesting(model, placements, width, length, margin, gap):
         raise ValueError("Dimensions, marge ou espacement invalides.")
     roll = 0, 0, width, length
     checked = []
-    used = 0
+    used_x = used_y = 0
     for piece in placed_pieces(model, placements):
         polygon = piece["outline"]
         box = bounds(polygon)
@@ -257,8 +264,22 @@ def validate_nesting(model, placements, width, length, margin, gap):
             if near_boxes(box, other_box, gap) and collision(polygon, other_polygon, gap):
                 raise ValueError(f"{piece['label']} chevauche une pièce ou ne respecte pas l’espacement.")
         checked.append((polygon, box))
-        used = max(used, box[3])
-    return {"used_length": round(used + margin, 6)}
+        used_x, used_y = max(used_x, box[2]), max(used_y, box[3])
+    return {"used_length": round(used_y + margin, 6),
+            "used_x": min(width, round(used_x + margin, 6))}
+
+
+def finishing_path(mode, *, used_x, length, margin):
+    if mode not in ("none", "roll", "frame"):
+        raise ValueError("Finition de planche invalide.")
+    if mode == "none":
+        return ()
+    if margin <= EPSILON:
+        raise ValueError("Prévois une marge périphérique positive pour la finition.")
+    right, top = (used_x, 0), (used_x, length)
+    if mode == "roll":
+        return right, top
+    return (0, 0), right, top, (0, length), (0, 0)
 
 
 def selection(model, layers):
@@ -268,9 +289,11 @@ def selection(model, layers):
     return set(layers)
 
 
-def nesting_dxf(model, placements, layers):
+def nesting_dxf(model, placements, layers, *, finish=()):
     chosen = selection(model, layers)
-    layer_names = sorted(chosen | {OUTLINE, "0"})
+    layer_names = chosen | {OUTLINE, "0"}
+    if finish:
+        layer_names.add(FINISH_LAYER)
     lines = []
 
     def emit(*values):
@@ -281,30 +304,35 @@ def nesting_dxf(model, placements, layers):
 
     emit(0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1015", 9, "$INSUNITS", 70, 4, 0, "ENDSEC")
     emit(0, "SECTION", 2, "TABLES", 0, "TABLE", 2, "LAYER", 70, len(layer_names))
-    for layer in layer_names:
+    for layer in sorted(layer_names):
         emit(0, "LAYER", 100, "AcDbSymbolTableRecord", 100, "AcDbLayerTableRecord",
              2, layer_text(layer), 70, 0, 62, 7, 6, "CONTINUOUS")
     emit(0, "ENDTAB", 0, "ENDSEC", 0, "SECTION", 2, "ENTITIES")
+    def write_geometry(layer, points):
+        if len(points) == 1:
+            x, y = points[0]
+            emit(0, "POINT", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPoint",
+                 10, numeric(x), 20, numeric(y), 30, 0)
+            return
+        closed = points[0] == points[-1]
+        vertices = points[:-1] if closed else points
+        emit(0, "LWPOLYLINE", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPolyline",
+             90, len(vertices), 70, int(closed))
+        for x, y in vertices:
+            emit(10, numeric(x), 20, numeric(y))
+
     for piece in placed_pieces(model, placements):
-        geometry = [(OUTLINE, piece["outline"]), *((mark["layer"], mark["points"]) for mark in piece["marks"]
-                                                   if mark["layer"] in chosen)]
-        for layer, points in geometry:
-            if len(points) == 1:
-                x, y = points[0]
-                emit(0, "POINT", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPoint",
-                     10, numeric(x), 20, numeric(y), 30, 0)
-                continue
-            closed = points[0] == points[-1]
-            vertices = points[:-1] if closed else points
-            emit(0, "LWPOLYLINE", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPolyline",
-                 90, len(vertices), 70, int(closed))
-            for x, y in vertices:
-                emit(10, numeric(x), 20, numeric(y))
+        write_geometry(OUTLINE, piece["outline"])
+        for mark in piece["marks"]:
+            if mark["layer"] in chosen:
+                write_geometry(mark["layer"], mark["points"])
+    if finish:
+        write_geometry(FINISH_LAYER, finish)
     emit(0, "ENDSEC", 0, "EOF")
     return ("\n".join(lines) + "\n").encode("ascii")
 
 
-def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel, *, power_cap=None):
+def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel, *, power_cap=None, finish=()):
     chosen = selection(model, layers)
     positive(feed, "Vitesse de coupe")
     positive(travel, "Vitesse à vide")
@@ -337,4 +365,6 @@ def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power,
         for points in sorted(holes, key=lambda p: abs(signed_area(p))):
             write_path(points, cut, feed)
         write_path(piece["outline"], cut, feed)
+    if finish:
+        write_path(finish, cut, feed)
     return ("\n".join(lines) + "\n").encode("ascii")

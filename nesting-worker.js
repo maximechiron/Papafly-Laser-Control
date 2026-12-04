@@ -62,10 +62,10 @@ function mergeRanges(ranges) {
   return merged;
 }
 
-function rotatedOutline(outline, angle, transpose) {
+function rotatedOutline(outline, angle, transpose, mirror = false) {
   const rotation = ROTATIONS.get(angle);
   const points = outline.map(([x, y]) => {
-    const [a, b] = rotation(x, y);
+    const [a, b] = rotation(mirror ? -x : x, y);
     return transpose ? [b, a] : [a, b];
   });
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -213,7 +213,7 @@ function placePieces(order, limits, direction, deadline) {
 
 function tablePosition(piece, position, limits) {
   return {id: piece.id, x: limits.margin + position.y, y: limits.margin + position.x,
-    angle: position.variant.angle};
+    angle: position.variant.angle, ...(piece.mirror ? {mirror:true} : {})};
 }
 
 function tableResult(tables, unplaced, margin) {
@@ -263,10 +263,14 @@ function shelfLayout(order, limits) {
   return tableResult(tables,unplaced,limits.margin);
 }
 
+function orientationKey({id, mirror}) {
+  return JSON.stringify([id, Boolean(mirror)]);
+}
+
 function compactSingletons(result, byId, limits) {
   const singletons=result.sheets.filter(sheet=>sheet.placements.length===1);
   if(singletons.length<2)return result;
-  const order=singletons.map(sheet=>byId.get(sheet.placements[0].id))
+  const order=singletons.map(sheet=>byId.get(orientationKey(sheet.placements[0])))
     .sort((a,b)=>b.longest-a.longest);
   const compact=shelfLayout(order,limits);
   const priorLength=singletons.reduce((length,sheet)=>length+sheet.usedLength,0);
@@ -336,16 +340,19 @@ function runNesting(input, update) {
   const limits = {width: usableWidth, length: usableLength, margin, gap, step, gapCells: Math.ceil(gap / step)};
   const order = [];
   for (const piece of pieces) {
-    const variants = angles.map(angle => ({...rotatedOutline(piece.outline,angle,multiTable),angle}))
-      .filter(variant => fits(variant,usableWidth,usableLength));
     let area = 0;
     for (let i = 0; i < piece.outline.length; i++) {
       const [x, y] = piece.outline[i], [a, b] = piece.outline[(i + 1) % piece.outline.length];
       area += x * b - y * a;
     }
-    const longest = variants[0] ? Math.max(variants[0].width, variants[0].height) : 0;
-    const square = variants[0] ? variants[0].width * variants[0].height : 0;
-    for (let i = 0; i < piece.quantity; i++) order.push({id: piece.id, variants, area: Math.abs(area), longest, square});
+    const orientations = (multiTable && piece.quantity > 1 ? [false, true] : [false]).map(mirror => {
+      const variants = angles.map(angle => ({...rotatedOutline(piece.outline, angle, multiTable, mirror), angle}))
+        .filter(variant => fits(variant, usableWidth, usableLength));
+      const longest = variants[0] ? Math.max(variants[0].width, variants[0].height) : 0;
+      const square = variants[0] ? variants[0].width * variants[0].height : 0;
+      return {id: piece.id, mirror, variants, area: Math.abs(area), longest, square};
+    });
+    for (let i = 0; i < piece.quantity; i++) order.push(orientations[i % orientations.length]);
   }
   let best = {placements:[], unplaced:order.map(piece=>piece.id), usedLength:0};
   if(multiTable){
@@ -363,15 +370,15 @@ function runNesting(input, update) {
   }
   const masks=new Map();
   for(const piece of order){
-    if(masks.has(piece.id))continue;
+    if(masks.has(piece))continue;
     const variants=piece.variants.map(variant=>rasterize(variant,step,deadline));
     if(variants.some(variant=>variant===null)){
       return {type:'result',...best,elapsed:performance.now()-start,step,attempt:0};
     }
-    masks.set(piece.id,variants);
+    masks.set(piece,variants);
   }
-  for(const piece of order)piece.variants=masks.get(piece.id);
-  const byId=new Map(order.map(piece=>[piece.id,piece]));
+  for(const [piece,variants] of masks)piece.variants=variants;
+  const byId=new Map(order.map(piece=>[orientationKey(piece),piece]));
   let seed = 85423;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

@@ -1,8 +1,8 @@
 import unittest
 
 from dry_run import prepare
-from dxf_import import entity_records, sections
-from nesting import nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
+from dxf_import import FINISH_LAYER, convert_dxf, entity_records, sections
+from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
 
 
 def shape(layer, points):
@@ -55,7 +55,7 @@ class NestingTests(unittest.TestCase):
 
     def test_validates_overlap_gap_and_roll_bounds(self):
         self.assertEqual(validate_nesting(self.model, [place(3, 5), place(35, 5)], 100, 100, 2, 2),
-                         {"used_length": 27})
+                         {"used_length": 27, "used_x": 67})
         validate_nesting(self.model, [place(3, 5), place(33, 5)], 100, 100, 2, 0)
         with self.assertRaisesRegex(ValueError, "espacement"):
             validate_nesting(self.model, [place(3, 5), place(34.5, 5)], 100, 100, 2, 2)
@@ -94,3 +94,64 @@ class NestingTests(unittest.TestCase):
         self.assertEqual(result["pieces"][0]["marks"][0]["layer"], "CUT_INNER")
         self.assertEqual(result["layers"], [{"name": "CUT_OUTLINE", "count": 1, "unassigned": 0},
                                             {"name": "CUT_INNER", "count": 1, "unassigned": 0}])
+
+
+    def test_roll_finishing_cut_uses_actual_x_and_runs_last(self):
+        placement = [place(9, 6, 90)]
+        layout = validate_nesting(self.model, placement, 100, 80, 5, 5)
+        finish = finishing_path("roll", used_x=layout["used_x"], length=80, margin=5)
+        self.assertEqual(finish, ((34, 0), (34, 80)))
+        program = nesting_gcode(self.model, placement, ["CUT_INNER"], 810, 90, None, None, 3100,
+                               power_cap=18, finish=finish)
+        self.assertEqual(program.splitlines()[-4:], [b"G0 X34 Y0 F3100", b"M3 S45", b"G1 X34 Y80 F810", b"M5"])
+        self.assertIsNotNone(prepare(program, 100, 80, 600).sd_lines)
+
+    def test_frame_is_on_reserved_layer_and_preserves_its_cut_order_and_origin(self):
+        placement = [place(5, 6)]
+        finish = finishing_path("frame", used_x=40, length=80, margin=5)
+        self.assertEqual(finish, ((0, 0), (40, 0), (40, 80), (0, 80), (0, 0)))
+        drawing = nesting_dxf(self.model, placement, ["CUT_INNER"], finish=finish)
+        self.assertEqual([dict(fields)[8] for _, fields in entity_records(sections(drawing)["ENTITIES"])],
+                         ["CUT_OUTLINE", "CUT_INNER", FINISH_LAYER])
+        self.assertEqual([layer["name"] for layer in parse_nesting(drawing)["layers"]], ["CUT_OUTLINE", "CUT_INNER"])
+        converted = convert_dxf(drawing, 810, 50)
+        self.assertEqual(converted.splitlines()[-7:], [
+            b"G0 X0 Y0 F3000", b"M3 S127", b"G1 X40 Y0 F810", b"G1 X40 Y80 F810",
+            b"G1 X0 Y80 F810", b"G1 X0 Y0 F810", b"M5"])
+
+    def test_active_finishing_cut_requires_clearance(self):
+        with self.assertRaisesRegex(ValueError, "marge"):
+            finishing_path("roll", used_x=40, length=80, margin=0)
+        with self.assertRaisesRegex(ValueError, "Finition"):
+            finishing_path("other", used_x=40, length=80, margin=5)
+        self.assertEqual(finishing_path("none", used_x=40, length=80, margin=0), ())
+
+
+    def test_reflection_precedes_rotation_and_moves_marks_with_the_asymmetric_outline(self):
+        points = [(0, 0), (10, 0), (10, 3), (3, 3), (3, 10), (0, 10)]
+        model = parse_nesting(dxf(shape("CUT_OUTLINE", points), dot("MARK_LASER", 2, 7)))
+        placement = [dict(place(5, 6, 90), mirror=True)]
+        validate_nesting(model, placement, 30, 30, 3, 2)
+        drawing = nesting_dxf(model, placement, ["MARK_LASER"])
+        records = list(entity_records(sections(drawing)["ENTITIES"]))
+        outline = [(10, "15"), (20, "16"), (10, "15"), (20, "6"), (10, "12"), (20, "6"),
+                   (10, "12"), (20, "13"), (10, "5"), (20, "13"), (10, "5"), (20, "16")]
+        self.assertEqual([pair for pair in records[0][1] if pair[0] in (10, 20)], outline)
+        mark = dict(records[1][1])
+        self.assertEqual((mark[10], mark[20]), ("8", "14"))
+        gcode = nesting_gcode(model, placement, ["MARK_LASER"], 800, 40, 600, 5, 2500)
+        self.assertIn(b"G0 X8 Y14 F2500", gcode)
+        self.assertIn(b"G1 X12 Y13 F800", gcode)
+        self.assertIsNotNone(prepare(gcode, 30, 30, 600).sd_lines)
+
+    def test_placement_validation_accounts_for_reflected_notch(self):
+        points = [(0, 0), (10, 0), (10, 3), (3, 3), (3, 10), (0, 10)]
+        small = [(30, 0), (32, 0), (32, 2), (30, 2)]
+        model = parse_nesting(dxf(shape("CUT_OUTLINE", points), shape("CUT_OUTLINE", small)))
+        insert = place(2, 6, id="p2")
+        validate_nesting(model, [dict(place(1, 1), mirror=True), insert], 30, 30, 0, 1)
+        with self.assertRaisesRegex(ValueError, "chevauche"):
+            validate_nesting(model, [place(1, 1), insert], 30, 30, 0, 1)
+        with self.assertRaisesRegex(ValueError, "miroir"):
+            validate_nesting(model, [dict(place(1, 1), mirror=1)], 30, 30, 0, 1)
+

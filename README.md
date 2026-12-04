@@ -128,14 +128,18 @@ l’optimisation en arrière-plan sur ton ordinateur.
    Le clic droit permet d’appliquer une matière et un nombre de copies
    par pièce. Laisse la quantité vide pour la conserver ou saisis 0
    pour exclure les pièces sélectionnées. Le panneau de gauche offre
-   aussi ces commandes.
+   aussi ces commandes. Les copies alternent original et miroir
+   (deux copies donnent une paire). Le miroir est appliqué au contour,
+   aux trous et aux marquages avant les rotations de placement.
 3. Règle la **hauteur Y du tissu** (1 560 mm par défaut), la longueur
    maximale X d’une planche, la marge, l’espacement et les rotations.
    **Reprendre le X de la table** charge seulement la dimension X
-   enregistrée sur le Pi.
+   enregistrée sur le Pi. Les quarts de tour sont proposés par défaut.
 4. Clique sur **Optimiser**. Pour chaque matière, le moteur compare
    plusieurs répartitions des pièces sur l’ensemble de ses planches et
-   cherche à réduire la somme des longueurs X consommées. Il garde un
+   cherche à réduire la somme des longueurs X consommées, marges de
+   séparation comprises. Il peut retenir une planche moins dense si
+   la répartition économise du tissu au total. Il garde un
    premier placement complet des pièces compatibles même si le délai
    de recherche est écoulé. Les pièces hors dimensions sont signalées.
    **Toutes les
@@ -151,6 +155,14 @@ l’optimisation en arrière-plan sur ton ordinateur.
    Les autres calques choisis sont gravés avant la découpe. Les points
    sélectionnés sont marqués par un arrêt de 20 ms à la puissance de
    marquage saisie. Les éléments hors pièce restent hors placement.
+6. **Après chaque planche** propose une coupe droite sur toute la
+   hauteur Y du rouleau, à la fin de la longueur consommée sur X.
+   Tu peux choisir un cadre autour de la zone consommée ou aucune
+   coupe ajoutée. La coupe de finition est affichée en pointillés
+   dans Nesting et placée après les pièces dans le G-code. Prévois
+   une marge périphérique positive afin qu’elle soit séparée des pièces.
+   Si tu as armé la finition SD sur l’écran de l’Arduino, désactive-la
+   avant de lancer une planche qui inclut sa propre finition.
 
 Un placement sur un rouleau plus long que la table peut être téléchargé
 en DXF. Pour préparer directement une découpe, le lot doit tenir sur la
