@@ -367,7 +367,7 @@ function finishWorker(message,error=false){
 }
 $('cancel').onclick=()=>finishWorker(placements.length?'Meilleur placement conservé.':'Recherche arrêtée.');
 $('fit').onclick=fit;
-function location(event){
+function pointerWorldPosition(event){
   const bounds=canvas.getBoundingClientRect();
   return [(event.clientX-bounds.left-view.x)/view.scale,(view.y-event.clientY+bounds.top)/view.scale];
 }
@@ -378,7 +378,7 @@ function withinRoll(p, shape){
 }
 canvas.onpointerdown=event=>{
   if(worker||busy||event.button!==0)return;
-  const [x,y]=location(event);
+  const [x,y]=pointerWorldPosition(event);
   selected=-1;
   for(let i=placements.length-1;i>=0;i--){
     const p=placements[i], shape=geometry(p.id,p.angle);

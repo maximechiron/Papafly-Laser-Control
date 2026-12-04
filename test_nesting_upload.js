@@ -10,7 +10,26 @@ class Request {
   setRequestHeader() {}
 }
 
+function testPageStartup(){
+  const html=fs.readFileSync(require.resolve('./nesting.html'),'utf8');
+  assert.match(html,/<script type="module" src="\/nesting\.js"><\/script>/);
+  const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{
+    querySelectorAll:()=>[],addEventListener(){},getContext:()=>({}),classList:{toggle(){}}
+  }]));
+  const root={dataset:{}};
+  const globals={
+    document:{documentElement:root,getElementById:id=>elements[id],addEventListener(){}},
+    localStorage:{getItem:()=>null},requestAnimationFrame(){}
+  };
+  Object.defineProperty(globals,'location',{value:{href:'http://papafly.local:8080/nesting'}});
+  vm.runInNewContext(fs.readFileSync(require.resolve('./nesting.js'),'utf8'),globals);
+  assert.equal(root.dataset.nestingReady,'true');
+  assert.equal(elements['source-file'].disabled,false);
+  assert.equal(typeof elements['source-file'].onchange,'function');
+}
+
 async function test(){
+  testPageStartup();
   const nodes=Object.fromEntries(['source-meter','source-percent'].map(id=>[id,{
     removeAttribute(){delete this.value;}
   }]));
