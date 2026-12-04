@@ -24,6 +24,9 @@ h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
 .piece{grid-template-columns:44px minmax(0,1fr) 64px}.piece label{font-size:.83rem}.piece input{padding:4px 6px}
 .piece canvas{width:40px;height:30px}
 #source-file{width:100%;font-size:.85rem}
+.source-progress{display:flex;align-items:center;gap:8px;margin-top:8px;color:var(--muted);font-size:.8rem}
+.source-progress progress{width:100%;min-width:0;height:10px;accent-color:var(--green)}
+.source-progress span{white-space:nowrap}
 .plot{padding:0;overflow:hidden}.plot-head,.plot-foot{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.plot-head h2{margin:0}
 #preview{width:100%;height:clamp(370px,63vh,760px);display:block;touch-action:none;background:#101918;cursor:grab}
 #preview:active{cursor:grabbing}.plot-foot{border-top:1px solid var(--line)}
@@ -32,6 +35,14 @@ h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
 @media(max-width:780px){.shell{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <script src="/nesting.js" defer></script>
+<script>
+window.addEventListener('load',()=>{
+  if(document.documentElement.dataset.nestingReady)return;
+  const status=document.getElementById('source-status');
+  status.textContent='Le script de Nesting n’a pas démarré. Actualise la page après la mise à jour du service Papafly.';
+  status.classList.add('error');
+});
+</script>
 </head>
 <body>
 <main class="shell">
@@ -39,8 +50,13 @@ h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
   <div class="stack">
     <section class="panel">
       <h2>Patron DXF</h2>
-      <input id="source-file" type="file" accept=".dxf" aria-label="Importer un patron DXF">
-      <p class="compact status filename" id="source-status" role="status">L’import démarre dès que tu choisis un DXF.</p>
+      <input id="source-file" type="file" disabled accept=".dxf" aria-label="Importer un patron DXF">
+      <p class="compact status filename" id="source-status" role="status">Chargement de l’outil Nesting…</p>
+      <div id="source-progress" class="source-progress" hidden>
+        <progress id="source-meter" max="100" aria-label="Progression de l’import DXF"></progress>
+        <span id="source-percent" aria-hidden="true"></span>
+      </div>
+      <noscript><p class="error">Active JavaScript pour importer un patron.</p></noscript>
     </section>
     <section class="panel" id="selection" hidden>
       <h2>Pièces et quantités</h2>

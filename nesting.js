@@ -10,7 +10,7 @@ const storageKey = 'papafly:nesting-roll:v1';
 let model = null, source = null, piecesById = new Map(), quantities = new Map();
 let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
-let worker = null, dragging = null, busy = false, importSequence = 0;
+let worker = null, dragging = null, busy = false, importSequence = 0, activeUpload = null;
 const shapeCache = new Map();
 
 async function post(path, body, asBinary=false) {
@@ -226,11 +226,43 @@ function readBase64(file){
     reader.readAsDataURL(file);
   });
 }
+function uploadDXF(file, report) {
+  const request=new XMLHttpRequest();
+  request.open('POST','/api/nesting-import');
+  request.setRequestHeader('X-Papafly-Request','1');
+  request.responseType='json';
+  request.timeout=90000;
+  request.upload.onprogress=event=>{
+    if(event.lengthComputable&&event.total)report(Math.round(100*event.loaded/event.total));
+  };
+  request.upload.onload=()=>report(null);
+  const completed=new Promise((resolve,reject)=>{
+    request.onload=()=>{
+      if(request.status===200&&Array.isArray(request.response?.pieces)&&Array.isArray(request.response?.layers)){
+        resolve(request.response);
+      }else{
+        reject(new Error(request.response?.error||'Le Pi n’a pas renvoyé un résultat d’import valide.'));
+      }
+    };
+    request.onerror=()=>reject(new Error('Connexion au Pi interrompue pendant l’import.'));
+    request.ontimeout=()=>reject(new Error('Le Pi n’a pas terminé l’import dans le délai prévu.'));
+    request.onabort=()=>reject(new Error('Import annulé.'));
+  });
+  return {request,completed};
+}
+function importProgress(value){
+  const progress=$('source-meter');
+  if(value===null)progress.removeAttribute('value');
+  else progress.value=value;
+  $('source-percent').textContent=value===null?'':value+' %';
+}
 $('source-file').onchange=async()=>{
   const file=$('source-file').files[0];
   const sequence=++importSequence;
+  if(activeUpload)activeUpload.abort();
+  activeUpload=null;
   model=null;source=null;piecesById.clear();shapeCache.clear();
-  $('selection').hidden=true;clearLayout();
+  $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
   if(!file){
     status('source-status','L’import démarre dès que tu choisis un DXF.');
     return;
@@ -239,17 +271,32 @@ $('source-file').onchange=async()=>{
     status('source-status','Le DXF ne doit pas dépasser 8 Mio.',true);
     return;
   }
-  status('source-status','Lecture des pièces…');
+  $('source-progress').hidden=false;
+  importProgress(0);
+  status('source-status','Envoi de '+file.name+' au Pi…');
   try{
-    const [parsed,encoded]=await Promise.all([post('/api/nesting-import',file),readBase64(file)]);
+    const {request,completed}=uploadDXF(file,value=>{
+      if(sequence!==importSequence)return;
+      importProgress(value);
+      if(value===null)status('source-status','Analyse des calques et des contours de '+file.name+'…');
+    });
+    activeUpload=request;
+    request.send(file);
+    const parsed=await completed;
     if(sequence!==importSequence)return;
-    model=parsed;source=encoded;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
+    model=parsed;source=file;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
     quantities=new Map(model.pieces.map(piece=>[piece.id,1]));
     selectedLayers=new Set(model.layers.filter(layer=>layer.name==='CUT_INNER').map(layer=>layer.name));
     rebuildSelection();
-    status('source-status',file.name+' · '+model.pieces.length+' pièces');
+    importProgress(100);
+    status('source-status',file.name+' importé · '+model.pieces.length+' pièces');
     clearLayout();
-  }catch(error){if(sequence===importSequence)status('source-status',error.message,true);}
+  }catch(error){
+    if(sequence===importSequence){
+      $('source-progress').hidden=true;
+      status('source-status',error.message,true);
+    }
+  }finally{if(sequence===importSequence)activeUpload=null;}
 };
 for(const [id,value] of [['all-pieces',1],['no-pieces',0]]){
   $(id).onclick=()=>{
@@ -395,7 +442,7 @@ async function transfer(dxf){
   if(unplaced.length&&!confirm(unplaced.length+' pièces sont encore hors planche. Continuer avec les '+placements.length+' pièces placées ?'))return;
   const {width,length,margin,gap}=options();
   const layers=[...selectedLayers];
-  const job={source,placements,layers,width,length,margin,gap};
+  const job={placements,layers,width,length,margin,gap};
   if(!dxf){
     const hasMarks=layers.some(layer=>layer!=='CUT_INNER'&&layer!=='CUT_OUTLINE');
     const ids=['cut-feed','cut-power','travel',...(hasMarks?['mark-feed','mark-power']:[])];
@@ -410,6 +457,7 @@ async function transfer(dxf){
   }
   busy=true;updateButtons();status('export-status','Vérification de la planche…');
   try{
+    job.source=await readBase64(source);
     const result=await post(dxf?'/api/nesting-export':'/api/nesting-prepare',JSON.stringify(job),dxf);
     if(dxf){
       const url=URL.createObjectURL(result), link=document.createElement('a');
@@ -425,6 +473,9 @@ async function transfer(dxf){
 }
 $('export').onclick=()=>transfer(true);
 $('prepare').onclick=()=>transfer(false);
+document.documentElement.dataset.nestingReady='true';
+status('source-status','L’import démarre dès que tu choisis un DXF.');
+updateButtons();
 requestAnimationFrame(()=>{
   new ResizeObserver(resize).observe(canvas);
   updateButtons();
