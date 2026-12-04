@@ -128,7 +128,9 @@ l’optimisation en arrière-plan sur ton ordinateur.
    Le clic droit permet d’appliquer une matière et un nombre de copies
    par pièce. Laisse la quantité vide pour la conserver ou saisis 0
    pour exclure les pièces sélectionnées. Le panneau de gauche offre
-   aussi ces commandes. Les copies alternent original et miroir
+   aussi ces commandes. **Exclure la sélection** retire les pièces de
+   la composition. **Annuler l’exclusion** restaure le dernier lot retiré.
+   Les copies alternent original et miroir
    (deux copies donnent une paire). Le miroir est appliqué au contour,
    aux trous et aux marquages avant les rotations de placement.
 3. Règle la **hauteur Y du tissu** (1 560 mm par défaut), la longueur
@@ -141,7 +143,9 @@ l’optimisation en arrière-plan sur ton ordinateur.
    séparation comprises. Il peut retenir une planche moins dense si
    la répartition économise du tissu au total. Il garde un
    premier placement complet des pièces compatibles même si le délai
-   de recherche est écoulé. Les pièces hors dimensions sont signalées.
+   de recherche est écoulé. Pendant le calcul, la vue affiche les meilleures
+   planches trouvées, l’étape en cours, les essais et le temps de recherche
+   utilisé pour la matière. Les pièces hors dimensions sont signalées.
    **Toutes les
    planches** les affiche côte à côte par matière. Clique sur une
    planche pour la retoucher. Glisse une pièce pour la déplacer ou

@@ -6,7 +6,7 @@ const vm=require('node:vm');
 
 const html=fs.readFileSync(require.resolve('./nesting.html'),'utf8');
 const elements=Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(([,id])=>[id,{
-  value:'',dataset:{},add(){},replaceChildren(){},querySelectorAll:()=>[],addEventListener(){},setAttribute(){},
+  value:'',dataset:{},add(){},replaceChildren(){},querySelectorAll:()=>[],addEventListener(){},setAttribute(){},focus(){},
   getBoundingClientRect:()=>({left:0,top:0}),
   getContext:()=>({}),classList:{toggle(){}},checkValidity:()=>true
 }]));
@@ -27,6 +27,7 @@ class Option {constructor(text,value){Object.assign(this,{text,value});}}
 const app=vm.createContext({
   document:{documentElement:{dataset:{}},getElementById:id=>elements[id],addEventListener(){}},
   localStorage:{getItem:()=>null},requestAnimationFrame(){},Worker,Path2D,Option,
+  performance:{now:()=>200},setInterval:()=>1,clearInterval(){},
   fetch:async()=>({ok:true,json:async()=>({materials:[]})})
 });
 vm.runInContext(fs.readFileSync(require.resolve('./nesting.js'),'utf8'),app);
@@ -43,6 +44,14 @@ vm.runInContext(`
 assert.equal(workers.length,1);
 assert.equal(workers[0].job.mode,'tables-x');
 assert.deepEqual(Array.from(workers[0].job.pieces,p=>p.id),['p1','p2']);
+workers[0].onmessage({data:{type:'search',phase:'grid',done:1,total:2}});
+assert.match(elements['search-details'].textContent,/1 \/ 2 variantes/);
+workers[0].onmessage({data:{type:'progress',sheets:[
+  {placements:[{id:'p1',x:5,y:5,angle:0}]},
+  {placements:[{id:'p2',x:5,y:40,angle:0}]}
+],usedLength:40,attempt:1}});
+assert.equal(vm.runInContext('displayedSheets().length',app),2);
+assert.match(elements['search-details'].textContent,/Essai 1/);
 workers[0].result([
   {placements:[{id:'p1',x:5,y:5,angle:0}]},
   {placements:[{id:'p2',x:5,y:40,angle:0}]}
@@ -97,4 +106,10 @@ vm.runInContext(`
 `,app);
 assert.equal(vm.runInContext('JSON.stringify(geometry("asym",0,true).points)',app),'[[8,0],[0,0],[7,6],[8,0]]');
 assert.equal(vm.runInContext('JSON.stringify(geometry("asym",90,true).marks[0].points)',app),'[[5,7]]');
+elements['exclude-selection'].onclick();
+assert.equal(vm.runInContext('quantities.get("p1")',app),0);
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(activeSourcePlacements().map(p=>p.id))',app)),['p3']);
+elements['restore-exclusion'].onclick();
+assert.equal(vm.runInContext('quantities.get("p1")',app),3);
+assert.equal(vm.runInContext('quantities.get("p2")',app),3);
 console.log('Nesting : matières séparées, consommation sur X, glisser, rectangle et quantités groupées vérifiés.');

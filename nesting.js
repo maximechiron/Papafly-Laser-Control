@@ -14,7 +14,7 @@ let worker = null, dragging = null, busy = false, importSequence = 0, activeUplo
 const shapeCache = new Map();
 let profiles=[], assignments=new Map(), overviewSelection=new Set();
 let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null, exportMaterial=null;
-let pointerMode='direct';
+let pointerMode='direct', excludedSelection=null, searchTimer=0;
 
 async function post(path, body, asBinary=false) {
   const response = await fetch(path, {method:'POST', headers:{'X-Papafly-Request':'1'}, body});
@@ -67,6 +67,9 @@ function updateButtons(){
   $('sheet').disabled=Boolean(worker)||busy;
   $('assign-selected').disabled=busy||Boolean(worker)||!overviewSelection.size;
   $('select-shapes').disabled=busy||Boolean(worker)||!model;
+  $('exclude-selection').disabled=busy||Boolean(worker)||![...overviewSelection].some(id=>quantities.get(id)>0);
+  $('restore-exclusion').hidden=!excludedSelection;
+  $('restore-exclusion').disabled=busy||Boolean(worker);
   $('pan-tool').disabled=!model||busy||Boolean(worker);
   $('lasso-tool').disabled=!model||!overviewMode||busy||Boolean(worker);
   for(const id of [...settingIds,'source-file','all-pieces','no-pieces','use-table'])$(id).disabled=busy||Boolean(worker);
@@ -171,6 +174,30 @@ function selectSourcePiece(id, extend){
 function sourcePlacements(){
   return (model?.pieces||[]).map(piece=>({id:piece.id,x:piece.origin?.[0]??0,y:piece.origin?.[1]??0,angle:0}));
 }
+function activeSourcePlacements(){
+  return sourcePlacements().filter(piece=>quantities.get(piece.id)>0);
+}
+function excludeSelection(){
+  if(worker||busy)return;
+  const removed=[...overviewSelection].filter(id=>quantities.get(id)>0).map(id=>[id,quantities.get(id)]);
+  if(!removed.length)return;
+  excludedSelection=removed;
+  for(const [id] of removed){
+    quantities.set(id,0);$('quantity-'+id).value=0;
+    overviewSelection.delete(id);
+  }
+  closeMaterialMenu();
+  clearLayout();
+  status('material-assign-status',removed.length+' pièce(s) exclue(s) de la composition.');
+}
+$('exclude-selection').onclick=excludeSelection;
+$('restore-exclusion').onclick=()=>{
+  if(!excludedSelection||worker||busy)return;
+  for(const [id,quantity] of excludedSelection){
+    if(quantities.get(id)===0){quantities.set(id,quantity);$('quantity-'+id).value=quantity;}
+  }
+  excludedSelection=null;clearLayout();
+};
 function colorFor(id){
   const color=profiles.find(profile=>profile.name===assignments.get(id))?.color;
   return /^#[a-f0-9]{6}$/i.test(color||'')?color:'#7eb58c';
@@ -239,12 +266,12 @@ function drawFinish(used,height){
 function sheetTiles(){
   const {length}=options();
   const gap=Math.max(24,length*.075), groups=new Map();
-  sheets.forEach((sheet,index)=>{
+  displayedSheets().forEach((sheet,index)=>{
     const material=sheet.material;
     if(!groups.has(material))groups.set(material,[]);
     const row=groups.get(material);
     const previous=row.at(-1), x=previous?previous.x+previous.width+gap:0;
-    row.push({index,x,width:usedLength(sheet.placements),height:length});
+    row.push({index,sheet,x,width:usedLength(sheet.placements),height:length});
   });
   return [...groups.values()].flatMap((row,line)=>row.map(tile=>({
     ...tile,y:(groups.size-1-line)*(length+gap*2)
@@ -253,9 +280,15 @@ function sheetTiles(){
 function metres(length){
   return (length/1000).toLocaleString('fr-FR',{maximumFractionDigits:2})+' m';
 }
+function displayedSheets(){
+  if(!batch?.best?.sheets?.length)return sheets;
+  return [...sheets,...batch.best.sheets.map((plan,index)=>({
+    material:batch.current.material,number:index+1,placements:plan.placements
+  }))];
+}
 function materialUsage(){
   const usage=new Map();
-  for(const sheet of sheets){
+  for(const sheet of displayedSheets()){
     const material=sheet.material||'Sans profil';
     usage.set(material,(usage.get(material)||0)+usedLength(sheet.placements));
   }
@@ -275,7 +308,7 @@ function showAllSheets(){
 $('all-sheets').onclick=showAllSheets;
 function updateMetrics(){
   const length=usedLength();
-  $('metrics').textContent=allSheetsMode?sheets.length+' planche(s) · '+materialUsage():overviewMode?(model?model.pieces.length+' pièces · '+totalCopies()+' copies actives':'Aucun patron importé'):placements.length
+  $('metrics').textContent=allSheetsMode?displayedSheets().length+' planche(s) · '+materialUsage():overviewMode?(model?model.pieces.length+' pièces · '+totalCopies()+' copies actives':'Aucun patron importé'):placements.length
     ?placements.length+' placées · '+placements.filter(piece=>piece.mirror).length+' en miroir · '+length.toFixed(1)+' mm de tissu'
     :'Aucune pièce placée';
   $('material-usage').textContent=materialUsage();
@@ -413,7 +446,7 @@ function draw(){
       ctx.save();ctx.translate(tile.x,tile.y);
       ctx.fillStyle='#182722';ctx.fillRect(0,0,tile.width,tile.height);
       ctx.strokeStyle='#637c70';ctx.lineWidth=1/view.scale;ctx.strokeRect(0,0,tile.width,tile.height);
-      for(const placement of sheets[tile.index].placements)drawPiece(placement,false,true);
+      for(const placement of tile.sheet.placements)drawPiece(placement,false,true);
       if(margin>0)drawFinish(tile.width,tile.height);
       ctx.restore();
     }
@@ -424,7 +457,7 @@ function draw(){
       ctx.strokeStyle='#40594f';ctx.setLineDash([5/view.scale,4/view.scale]);
       ctx.strokeRect(margin,margin,width-2*margin,length-2*margin);ctx.setLineDash([]);
     }
-    const displayed=overviewMode?sourcePlacements():placements;
+    const displayed=overviewMode?activeSourcePlacements():placements;
     for(const [index,placement] of displayed.entries()){
       drawPiece(placement,overviewMode?overviewSelection.has(placement.id):index===selected);
     }
@@ -439,8 +472,8 @@ function draw(){
   ctx.restore();
   if(allSheetsMode){
     ctx.fillStyle='#c9e6d2';ctx.font='12px system-ui, sans-serif';
-    for(const {index,x,y,width,height} of tiles){
-      const {material,number}=sheets[index];
+    for(const {sheet,x,y,width,height} of tiles){
+      const {material,number}=sheet;
       const label=width*view.scale>=110?(material||'Sans profil')+' · '+number+' · '+metres(width):String(number);
       ctx.fillText(label,view.x+x*view.scale+3,view.y-(y+height)*view.scale-6,Math.max(12,width*view.scale-4));
     }
@@ -502,7 +535,7 @@ $('source-file').onchange=async()=>{
   const sequence=++importSequence;
   if(activeUpload)activeUpload.abort();
   activeUpload=null;
-  model=null;source=null;piecesById.clear();shapeCache.clear();assignments=new Map();overviewSelection=new Set();
+  model=null;source=null;piecesById.clear();shapeCache.clear();assignments=new Map();overviewSelection=new Set();excludedSelection=null;
   $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
   if(!file){
     status('source-status','L’import démarre dès que tu choisis un DXF.');
@@ -603,12 +636,34 @@ function storeSheets(task,result){
     sheets.push({material:task.material,number:index+1,placements:sheet.placements});
   }
 }
+function updateSearchTime(){
+  if(!batch?.current)return;
+  const limit=batch.options.effort, elapsed=(performance.now()-batch.started)/1000;
+  $('search-meter').max=limit;
+  $('search-meter').value=Math.min(limit,elapsed);
+  $('search-time').textContent=elapsed.toFixed(1)+' / '+limit+' s';
+}
+function showSearchDetails(event){
+  const stages={outline:'Préparation des contours',grid:'Construction de la grille',search:'Comparaison des placements'};
+  const details=[stages[event.phase]||'Recherche'];
+  if(event.phase==='grid'&&event.total)details.push(event.done+' / '+event.total+' variantes');
+  if(event.attempt>0)details.push('Essai '+event.attempt);
+  if(batch.best){
+    const count=batch.best.sheets.reduce((total,sheet)=>total+sheet.placements.length,0);
+    details.push('Meilleur : '+count+' pièces · '+metres(batch.best.usedLength));
+  }
+  $('search-details').textContent=details.join(' · ');
+}
 function runNextMaterial(){
   if(!batch.queue.length){
     finishBatch('');return;
   }
   const task=batch.current=batch.queue.shift();
-  batch.best=null;placements=[];
+  batch.best=null;placements=[];batch.started=performance.now();
+  allSheetsMode=Boolean(sheets.length);
+  $('search-live').hidden=false;updateSearchTime();
+  clearInterval(searchTimer);searchTimer=setInterval(updateSearchTime,200);
+  showSearchDetails({phase:'outline'});
   try{worker=new Worker('/nesting-worker.js');}
   catch(error){finishBatch(error.message);return;}
   const running=worker;
@@ -619,9 +674,11 @@ function runNextMaterial(){
   running.onmessage=({data})=>{
     if(worker!==running)return;
     if(data.type==='error'){finishBatch(data.message);return;}
+    if(data.type==='search'){showSearchDetails(data);return;}
     if(data.type!=='progress'&&data.type!=='result')return;
     if(Array.isArray(data.sheets)){
-      batch.best=data;placements=data.sheets[0]?.placements||[];updateMetrics();fit();
+      batch.best=data;allSheetsMode=Boolean(displayedSheets().length);updateMetrics();fit();
+      showSearchDetails({phase:data.attempt?'search':'grid',attempt:data.attempt});
       status('run-status','Optimisation · '+title+' · '+data.sheets.length+' planche(s) · '+metres(data.usedLength));
     }
     if(data.type==='result'){
@@ -640,6 +697,8 @@ function reportedUnplaced(result){
 }
 function finishBatch(error, stopped=false){
   if(worker){worker.terminate();worker=null;}
+  clearInterval(searchTimer);searchTimer=0;
+  $('search-live').hidden=true;$('search-details').textContent='';
   const {current,best,queue,missed}=batch;
   if(current&&best)storeSheets(current,best);
   unplaced=[...missed,...queue.flatMap(taskIds),...(current?(best?reportedUnplaced(best):taskIds(current)):[])];
@@ -719,7 +778,7 @@ function closeMaterialMenu(){
 canvas.oncontextmenu=event=>{
   if(!overviewMode||!model||worker||busy)return;
   event.preventDefault();
-  const items=sourcePlacements(), index=pickPiece(items,...pointerWorldPosition(event));
+  const items=activeSourcePlacements(), index=pickPiece(items,...pointerWorldPosition(event));
   if(index>=0&&!overviewSelection.has(items[index].id))selectSourcePiece(items[index].id,false);
   if(!overviewSelection.size)return;
   const menu=$('material-menu');
@@ -735,6 +794,9 @@ canvas.oncontextmenu=event=>{
     button.onclick=()=>applySelection(value,quantity);
     menu.append(button);
   }
+  const exclude=row('button','error','Exclure la sélection');
+  exclude.type='button';exclude.setAttribute('role','menuitem');exclude.onclick=excludeSelection;
+  menu.append(exclude);
   menu.hidden=false;
   menu.style.left=Math.max(8,Math.min(event.clientX,window.innerWidth-menu.offsetWidth-8))+'px';
   menu.style.top=Math.max(8,Math.min(event.clientY,window.innerHeight-menu.offsetHeight-8))+'px';
@@ -745,9 +807,10 @@ document.addEventListener('pointerdown',event=>{
 });
 canvas.onpointerdown=event=>{
   if(worker||busy||event.button!==0||dragging)return;
+  canvas.focus({preventScroll:true});
   const point=pointerWorldPosition(event);
   const [x,y]=point;
-  const displayed=overviewMode?sourcePlacements():placements;
+  const displayed=overviewMode?activeSourcePlacements():placements;
   const index=allSheetsMode?-1:pickPiece(displayed,x,y);
   const tile=allSheetsMode?sheetTiles().find(item=>x>=item.x&&x<=item.x+item.width&&y>=item.y&&y<=item.y+item.height):null;
   if(pointerMode==='pan'||(!overviewMode&&pointerMode==='direct'&&index<0&&!tile)){
@@ -795,7 +858,7 @@ canvas.onpointerup=event=>{
     if(!gesture.moved){selectSourcePiece(gesture.hit,gesture.extend);return;}
     if(!gesture.extend)overviewSelection.clear();
     const rect=selectionRect(gesture.start,pointerWorldPosition(event));
-    for(const id of piecesInSelection(sourcePlacements(),rect))overviewSelection.add(id);
+    for(const id of piecesInSelection(activeSourcePlacements(),rect))overviewSelection.add(id);
     displaySelection();
   }else if(gesture.kind==='piece'){
     previous={index:gesture.index,placement:gesture.before};
@@ -821,6 +884,10 @@ $('rotate').onclick=()=>{
   placements[selected]=rotated;updateMetrics();draw();
 };
 document.addEventListener('keydown',event=>{
+  if((event.key==='Delete'||event.key==='Backspace')&&overviewMode&&
+     document.activeElement===canvas&&overviewSelection.size){
+    event.preventDefault();excludeSelection();
+  }
   if(event.key==='Escape'){
     if(dragging)canvas.onpointercancel();
     closeMaterialMenu();

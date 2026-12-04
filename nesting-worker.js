@@ -339,6 +339,7 @@ function runNesting(input, update) {
   const deadline = start + effort * 1000;
   const limits = {width: usableWidth, length: usableLength, margin, gap, step, gapCells: Math.ceil(gap / step)};
   const order = [];
+  if(multiTable)update({type:'search',phase:'outline'});
   for (const piece of pieces) {
     let area = 0;
     for (let i = 0; i < piece.outline.length; i++) {
@@ -368,9 +369,13 @@ function runNesting(input, update) {
       }
     }
   }
-  const masks=new Map();
-  for(const piece of order){
-    if(masks.has(piece))continue;
+  const masks=new Map(), variations=[...new Set(order)];
+  let lastReport=0;
+  for(const [index,piece] of variations.entries()){
+    if(multiTable&&(index===0||performance.now()-lastReport>=180)){
+      update({type:'search',phase:'grid',done:index,total:variations.length});
+      lastReport=performance.now();
+    }
     const variants=piece.variants.map(variant=>rasterize(variant,step,deadline));
     if(variants.some(variant=>variant===null)){
       return {type:'result',...best,elapsed:performance.now()-start,step,attempt:0};
@@ -386,6 +391,10 @@ function runNesting(input, update) {
   };
   let attempt = 0;
   for (; attempt < 64 && performance.now() < deadline; attempt++) {
+    if(multiTable&&(attempt===0||performance.now()-lastReport>=180)){
+      update({type:'search',phase:'search',attempt:attempt+1});
+      lastReport=performance.now();
+    }
     const metric = ['area', 'longest', 'square'][Math.floor(attempt / 2) % 3];
     const priority = order.map(piece => ({piece, score: piece[metric] * (attempt < 6 ? 1 : 0.65 + random() * 0.7)}));
     priority.sort((a, b) => b.score - a.score);

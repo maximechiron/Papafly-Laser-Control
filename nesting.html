@@ -71,7 +71,7 @@ window.addEventListener('load',()=>{
         <label>Matière<select id="assign-material"><option value="">Conserver la matière</option><option value="profile:">Sans profil</option></select></label>
         <label>Copies par pièce<input id="assign-quantity" type="number" min="0" max="99" step="1" placeholder="Conserver"></label>
       </div>
-      <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button></div>
+      <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button><button id="exclude-selection" type="button" class="error" disabled>Exclure la sélection</button><button id="restore-exclusion" type="button" hidden>Annuler l’exclusion</button></div>
       <p class="compact status" id="material-assign-status" role="status"></p>
       <p class="compact">Deux copies donnent une pièce d’origine et sa version miroir.</p>
       <h2 class="section-note">Calques à conserver</h2>
@@ -103,6 +103,11 @@ window.addEventListener('load',()=>{
       </div>
       <div class="actions"><button id="use-table" type="button">Reprendre le X de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
       <p class="compact status" id="run-status" role="status"></p>
+      <div id="search-live" class="source-progress" hidden>
+        <progress id="search-meter" max="1" value="0" aria-label="Temps de recherche consommé pour cette matière"></progress>
+        <span id="search-time"></span>
+      </div>
+      <p class="compact" id="search-details"></p>
       <p class="compact" id="material-usage"></p>
     </section>
     <section class="panel">
@@ -134,7 +139,7 @@ window.addEventListener('load',()=>{
       <button id="pan-tool" type="button" aria-pressed="false" disabled>Déplacer la vue</button>
       <button id="lasso-tool" type="button" aria-pressed="false" disabled>Sélection rectangle</button><button id="rotate" type="button" disabled>Tourner la pièce</button>
     </div></div>
-    <canvas id="preview" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
+    <canvas id="preview" tabindex="0" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
     <div class="plot-foot">
       <span id="metrics">Aucune pièce placée</span>
       <span class="compact" id="plot-help">Glisse pour sélectionner · Clic droit pour choisir matière et quantité</span>
