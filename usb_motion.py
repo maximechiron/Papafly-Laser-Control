@@ -50,13 +50,13 @@ class MotionRejected(ValueError):
 class MotionTest:
     def __init__(self):
         self.device = None
-        self.focus_pulse = False
+        self.focus_pulse = 0
         self.position = None
         self.active_move = None
 
     def close(self):
         device, self.device = self.device, None
-        self.focus_pulse = False
+        self.focus_pulse = 0
         self.position = None
         self.active_move = None
         if device is not None:
@@ -75,17 +75,26 @@ class MotionTest:
         except (ValueError, OSError):
             device.close()
             raise
-        self.focus_pulse = "PAPAFLY_FOCUS:1" in firmware.split()
+        capabilities = firmware.split()
+        self.focus_pulse = 2 if "PAPAFLY_FOCUS:2" in capabilities else int("PAPAFLY_FOCUS:1" in capabilities)
         self.device = device
 
-    def pulse_focus(self, percent):
+    def pulse_focus(self, percent, duration=100):
         if not self.focus_pulse:
             raise MotionRejected("Le firmware Arduino ne propose pas le pointage Web.")
-        if type(percent) is not int or not 1 <= percent <= 5:
-            raise MotionRejected("Saisis une puissance de pointage entière de 1 à 5 %.")
+        maximum = 100 if self.focus_pulse >= 2 else 5
+        if type(percent) is not int or not 1 <= percent <= maximum:
+            raise MotionRejected(f"Saisis une puissance d’impulsion entière de 1 à {maximum} %.")
+        if self.focus_pulse >= 2:
+            if type(duration) is not int or not 10 <= duration <= 1000:
+                raise MotionRejected("Saisis une durée d’impulsion entière de 10 à 1 000 ms.")
+        elif type(duration) is not int or duration != 100:
+            raise MotionRejected("Ce firmware prend en charge les impulsions de 100 ms.")
         self.check_idle()
-        pwm = percent * 255 // 100
-        if "Papafly focus pulse ended" not in self.command(f"M799 S{pwm}", timeout=None):
+        command = f"M799 S{percent * 255 // 100}"
+        if self.focus_pulse >= 2:
+            command += f" P{duration}"
+        if "Papafly focus pulse ended" not in self.command(command, timeout=None):
             raise MotionRejected("Marlin n’a pas confirmé la fin de l’impulsion.")
 
     def command(self, command, timeout=15):

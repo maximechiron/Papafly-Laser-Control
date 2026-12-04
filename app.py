@@ -368,7 +368,7 @@ class Handler(BaseHTTPRequestHandler):
                         command = json.loads(data)
                         if not isinstance(command, dict) or command.get("confirm") is not True:
                             raise ValueError("Confirme la demande d’impulsion.")
-                        motion.pulse_focus(command.get("power"))
+                        motion.pulse_focus(command.get("power"), command.get("duration", 100))
                         result = {"ok": True}
                     elif data == b"read":
                         result = read_settings(motion)

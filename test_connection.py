@@ -29,7 +29,7 @@ class ConnectionTests(unittest.TestCase):
 
         open_usb.assert_called_once()
         self.assertEqual(sent, [b"M115\n"])
-        self.assertEqual(responses, [(200, {"connected": True, "port": "/dev/ttyUSB0", "focus_pulse": False})] * 2)
+        self.assertEqual(responses, [(200, {"connected": True, "port": "/dev/ttyUSB0", "focus_pulse": 0})] * 2)
         self.assertIsNone(motion.position)
         self.assertTrue(server.sd_monitor)
         self.assertFalse(server.usb_lock.locked())
@@ -80,7 +80,7 @@ class ConnectionTests(unittest.TestCase):
         with patch.object(motion, "command", side_effect=lambda command, **kw: sent.append(command)):
             with self.assertRaisesRegex(ValueError, "firmware"):
                 motion.pulse_focus(2)
-            motion.focus_pulse = True
+            motion.focus_pulse = 1
             with self.assertRaisesRegex(ValueError, "1 à 5"):
                 motion.pulse_focus(6)
         self.assertEqual(sent, [])
@@ -100,6 +100,21 @@ class ConnectionTests(unittest.TestCase):
             self.assertEqual([entry.args[0] for entry in command.call_args_list], ["M27", "M799 S12"])
         motion.close()
         self.assertFalse(motion.focus_pulse)
+
+
+    def test_configurable_firmware_accepts_full_power_with_a_bounded_duration(self):
+        motion = MotionTest()
+        device = SimpleNamespace(close=lambda: None)
+        firmware = "FIRMWARE_NAME:Marlin bugfix MACHINE_TYPE:MarlinLaser AXIS_COUNT:2 PAPAFLY_FOCUS:2 UUID:example"
+        with patch("usb_motion.open_usb", return_value=device), patch("usb_motion.identify_connection", return_value=firmware):
+            motion.connect()
+        with patch.object(motion, "command", side_effect=[["Not SD printing"], ["Papafly focus pulse ended"]]) as command:
+            with self.assertRaisesRegex(ValueError, "durée"):
+                motion.pulse_focus(100, 1001)
+            with self.assertRaisesRegex(ValueError, "durée"):
+                motion.pulse_focus(100, 0)
+            motion.pulse_focus(100, 350)
+            self.assertEqual([entry.args[0] for entry in command.call_args_list], ["M27", "M799 S255 P350"])
 
 
 if __name__ == "__main__":

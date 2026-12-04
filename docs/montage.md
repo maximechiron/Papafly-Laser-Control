@@ -146,7 +146,8 @@ Compile avec **Vérifier**. Si tu montes un nouveau contrôleur, téléverse
 le firmware après avoir coupé l’alimentation laser et validé son brochage.
 Une machine déjà configurée peut continuer avec son firmware installé.
 Le [correctif pointage](firmware/papafly-pointage.patch) ajoute M799 et
-l’identification de cette fonction. Il est requis uniquement pour le
+l’identification de cette fonction. La version 2 permet de régler la
+puissance et la durée de l’impulsion. Il est requis uniquement pour le
 pointage Web. Vérifie le signal de commande avec l’alimentation laser
 coupée avant d’utiliser une impulsion sur la machine.
 

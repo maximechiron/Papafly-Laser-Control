@@ -71,11 +71,14 @@ disposition. Les commandes d’annulation et de réinitialisation se trouvent
 dans **Parcours XY → Disposition**.
 
 Les blocs **Étalonnage des vitesses** et **Profils matière** sont en haut
-par défaut. Dans **Positionnement → Laser**, **Impulsion** envoie un
-pointage de 100 ms à une puissance de 1 à 5 % lorsque la machine est à
-l’arrêt. Le bouton s’active avec le
+par défaut. Dans **Positionnement → Laser**, **Envoyer l’impulsion**
+permet de choisir une puissance de 1 à 100 % et une durée de 10 à
+1 000 ms, lorsque la machine est à l’arrêt. Cette option complète
+demande la version 2 du
 [firmware Papafly compatible](docs/montage.md#6-préparer-le-firmware-et-le-pi).
-L’Arduino coupe lui-même le signal à la fin de l’impulsion.
+L’Arduino coupe le signal à la fin de l’impulsion. La version 1 conserve
+son impulsion de 100 ms entre 1 et 5 %.
+
 
 ### Préparer une découpe
 

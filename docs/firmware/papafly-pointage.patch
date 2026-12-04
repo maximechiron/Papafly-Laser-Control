@@ -40,7 +40,7 @@
      " KINEMATICS:" MACHINE_KINEMATICS
      " EXTRUDER_COUNT:" STRINGIFY(EXTRUDERS)
 +    #if ENABLED(PAPAFLY_FOCUS_PULSE)
-+      " PAPAFLY_FOCUS:1"
++      " PAPAFLY_FOCUS:2"
 +    #endif
      #if NUM_AXES != 3
        " AXIS_COUNT:" STRINGIFY(NUM_AXES)
@@ -60,19 +60,28 @@
   * Laser:
 --- a/Marlin/src/gcode/control/M3-M5.cpp
 +++ b/Marlin/src/gcode/control/M3-M5.cpp
-@@ -166,4 +166,29 @@
+@@ -166,4 +166,38 @@
    cutter.set_enabled(false);                      // Disable enable output setting
  }
  
 +#if ENABLED(PAPAFLY_FOCUS_PULSE)
 +  void GcodeSuite::M799() {
 +    if (!parser.seenval('S')) {
-+      SERIAL_ECHOLNPGM("Papafly focus needs S2..12.");
++      SERIAL_ECHOLNPGM("Papafly focus needs integer S2..255 and P10..1000.");
 +      return;
 +    }
 +    const float pwm = parser.value_float();
-+    if (!(pwm >= 2 && pwm <= 12) || pwm != uint8_t(pwm)) {
-+      SERIAL_ECHOLNPGM("Papafly focus needs S2..12.");
++    if (!(pwm >= 2 && pwm <= 255) || pwm != uint8_t(pwm)) {
++      SERIAL_ECHOLNPGM("Papafly focus needs integer S2..255 and P10..1000.");
++      return;
++    }
++    if (!parser.seenval('P')) {
++      SERIAL_ECHOLNPGM("Papafly focus needs a duration.");
++      return;
++    }
++    const float duration = parser.value_float();
++    if (!(duration >= 10 && duration <= 1000) || duration != uint16_t(duration)) {
++      SERIAL_ECHOLNPGM("Papafly focus needs integer P10..1000.");
 +      return;
 +    }
 +    if (marlin.printingIsActive() || card.isFileOpen() || planner.has_blocks_queued()
@@ -83,7 +92,7 @@
 +
 +    // The Mega owns the pulse length even if the serial link is lost.
 +    cutter.set_ocr(uint8_t(pwm));
-+    delay(100);
++    delay(uint16_t(duration));
 +    cutter.ocr_off();
 +    SERIAL_ECHOLNPGM("Papafly focus pulse ended");
 +  }
