@@ -83,6 +83,14 @@ class ApplicationHTTPTests(unittest.TestCase):
             self.assertTrue(all(font["É"][1] for font in fonts.values()))
 
 
+    def test_console_and_nesting_embed_the_same_sidebar_styles(self):
+        for path in ("/", "/nesting"):
+            status, _, page = self.request("GET", path)
+            self.assertEqual(status, 200)
+            stylesheet = page.split(b'<style id="navigation-style">\n', 1)[1].split(b"</style>", 1)[0]
+            self.assertEqual(stylesheet, Path(__file__).with_name("navigation.css").read_bytes())
+            self.assertNotIn(b'href="/navigation.css"', page)
+
     def test_nesting_page_and_assets_remain_authenticated(self):
         for path in ("/nesting", "/nesting.js", "/nesting-worker.js"):
             self.assertEqual(self.request("GET", path, authenticated=False)[0], 401)

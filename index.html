@@ -182,7 +182,31 @@ details[open] summary{margin-bottom:8px}
 }
 @media(max-width:640px){.app-status .chip{display:none}}
 </style>
-<link rel="stylesheet" href="/navigation.css">
+<style id="navigation-style">
+:root{--sidebar-width:224px}
+.app-frame{display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);max-width:1800px;margin:auto;min-height:100vh}
+.app-sidebar{position:sticky;top:0;align-self:start;height:100vh;height:100dvh;overflow:auto;padding:16px 15px;
+  background:#141c19;border-right:1px solid var(--line);z-index:10}
+.app-brand{display:flex;align-items:center;gap:11px;padding:0 6px;margin-bottom:24px;
+  text-decoration:none;font-size:1.28rem;font-weight:750;letter-spacing:-.04em}
+.app-brand b{display:grid;place-items:center;flex:none;width:37px;height:37px;border-radius:10px;background:var(--green);color:#14291c}
+.app-menu{display:grid;gap:4px}
+.app-menu a{min-height:36px;display:flex;align-items:center;padding:8px 10px;border-radius:8px;
+  color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:650;white-space:nowrap}
+.app-menu a:hover,.app-menu a[aria-current=page]{background:#263b32;color:var(--green)}
+.menu-toggle,.menu-trigger,.menu-backdrop{display:none}
+@media(max-width:640px){
+  .app-frame{display:block}
+  .menu-toggle{display:block;position:fixed;opacity:0;width:1px;height:1px;left:8px;top:8px}
+  .menu-trigger{display:inline-flex;align-items:center;min-height:34px;padding:5px 8px;flex:none;
+    border:1px solid var(--line);border-radius:8px;color:var(--green);cursor:pointer}
+  .menu-toggle:focus-visible~.app-workspace .menu-trigger{outline:2px solid var(--green)}
+  .app-sidebar{display:none;position:fixed;inset:0 auto 0 0;width:var(--sidebar-width);height:auto;padding-top:56px}
+  .menu-toggle:checked~.app-sidebar{display:block}
+  .menu-toggle:checked~.menu-backdrop{display:block;position:fixed;inset:0;z-index:9;background:#07100db8}
+  .app-sidebar .menu-trigger{position:absolute;top:10px;left:15px;}
+}
+</style>
 </head>
 <body>
 <div class="app-frame">
