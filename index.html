@@ -1596,8 +1596,67 @@ function simplifyGlyph(points,tolerance){
   return [...simplifyGlyph(points.slice(0,split+1),tolerance).slice(0,-1),
     ...simplifyGlyph(points.slice(split),tolerance)];
 }
+function traceGlyphAlpha(pixels,width,height){
+  // Marching squares on the alpha field. Each shared grid edge gets one
+  // interpolated point, so adjacent cells join without pixel-sized steps.
+  const level=127.5, nodes=new Map();
+  function connect(a,b){
+    a.links.push(b);b.links.push(a);
+  }
+  for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){
+    const index=y*width+x;
+    const topLeft=pixels[4*index+3], topRight=pixels[4*(index+1)+3];
+    const bottomLeft=pixels[4*(index+width)+3], bottomRight=pixels[4*(index+width+1)+3];
+    const inside=topLeft>level;
+    if((topRight>level)===inside&&(bottomLeft>level)===inside&&(bottomRight>level)===inside)continue;
+
+    const crossings=[];
+    function cross(key,first,last,sx,sy,dx,dy){
+      if((first>level)===(last>level))return;
+      if(!nodes.has(key)){
+        const ratio=(level-first)/(last-first);
+        nodes.set(key,{point:[sx+dx*ratio,-(sy+dy*ratio)],links:[],seen:false});
+      }
+      crossings.push(nodes.get(key));
+    }
+    cross(2*index,topLeft,topRight,x,y,1,0);
+    cross(2*(index+1)+1,topRight,bottomRight,x+1,y,0,1);
+    cross(2*(index+width),bottomLeft,bottomRight,x,y+1,1,0);
+    cross(2*index+1,topLeft,bottomLeft,x,y,0,1);
+    if(crossings.length===2){
+      connect(crossings[0],crossings[1]);
+    }else if(crossings.length===4){
+      const center=(topLeft+topRight+bottomLeft+bottomRight)/4>level;
+      const offset=inside===center?0:1;
+      connect(crossings[offset],crossings[offset+1]);
+      connect(crossings[(offset+2)%4],crossings[(offset+3)%4]);
+    }
+  }
+
+  const contours=[];
+  for(const start of nodes.values()){
+    if(start.seen)continue;
+    const points=[];
+    let cursor=start;
+    while(cursor&&!cursor.seen){
+      points.push(cursor.point);cursor.seen=true;
+      if(cursor.links.includes(start)&&points.length>2){cursor=start;break;}
+      cursor=cursor.links.find(node=>!node.seen);
+    }
+    if(cursor!==start||points.length<4)continue;
+    // Put the seam at a corner or a strong extremum for simplification.
+    let seam=0;
+    for(let i=1;i<points.length;i++){
+      if(points[i][0]+points[i][1]<points[seam][0]+points[seam][1])seam=i;
+    }
+    const closed=[...points.slice(seam),...points.slice(0,seam+1)];
+    const path=simplifyGlyph(closed,0.65).slice(0,-1);
+    if(path.length>=3)contours.push(path);
+  }
+  return contours;
+}
 function textContours(text,font){
-  const raster=document.createElement('canvas'), sample=128;
+  const raster=document.createElement('canvas'), sample=320;
   const brush=raster.getContext('2d',{willReadFrequently:true});
   const style=sample+'px '+font;
   brush.font=style;
@@ -1606,42 +1665,8 @@ function textContours(text,font){
   raster.height=sample*2+8;
   brush.font=style;brush.textBaseline='middle';
   brush.fillText(text,4+left,raster.height/2);
-  const {width,height}=raster, pixels=brush.getImageData(0,0,width,height).data;
-  const filled=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&pixels[4*(y*width+x)+3]>=128;
-  const stride=width+1, edges=new Map();
-  function edge(x,y,dx,dy){
-    const from=y*stride+x, to=(y+dy)*stride+x+dx;
-    if(!edges.has(from))edges.set(from,[]);
-    edges.get(from).push(to);
-  }
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    if(!filled(x,y))continue;
-    if(!filled(x,y-1))edge(x,y,1,0);
-    if(!filled(x+1,y))edge(x+1,y,0,1);
-    if(!filled(x,y+1))edge(x+1,y+1,-1,0);
-    if(!filled(x-1,y))edge(x,y+1,0,-1);
-  }
-  const contours=[];
-  while(edges.size){
-    const start=edges.keys().next().value, vertices=[];
-    let cursor=start, previousDirection=null;
-    do{
-      const candidates=edges.get(cursor);
-      const turn=[1,stride,-1,-stride];
-      const right=turn[(turn.indexOf(previousDirection)+1)%4];
-      const corner=candidates.indexOf(cursor+right);
-      const [next]=candidates.splice(corner<0?0:corner,1);
-      if(!candidates.length)edges.delete(cursor);
-      const direction=next-cursor;
-      if(previousDirection!==direction)vertices.push([cursor%stride,-Math.floor(cursor/stride)]);
-      previousDirection=direction;cursor=next;
-    }while(cursor!==start);
-    if(vertices.length>=4){
-      const simplified=simplifyGlyph([...vertices,vertices[0]],0.85).slice(0,-1);
-      if(simplified.length>=3)contours.push(simplified);
-    }
-  }
-  return contours;
+  const {width,height}=raster;
+  return traceGlyphAlpha(brush.getImageData(0,0,width,height).data,width,height);
 }
 $('cut-text-form').onsubmit=async event=>{
   event.preventDefault();
