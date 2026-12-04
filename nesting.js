@@ -150,7 +150,7 @@ function rebuildSelection(){
   $('layer-note').textContent=outside
     ?outside+' éléments hors des pièces ou de référence restent hors placement.'
     :'Les calques sélectionnés suivent les pièces.';
-  $('selection').hidden=false;
+  $('selection').hidden=$('step-pattern').getAttribute?.('aria-pressed')==='false';
   displaySelection();
 }
 function displaySelection(){
@@ -987,49 +987,18 @@ $('project-save').onclick=async()=>{
   }catch(error){status('project-status',error.message,true);}
   finally{busy=false;$('project-save').disabled=false;updateButtons();}
 };
-function setupPanelOrder(){
-  const zones=[$('nesting-panels'),$('nesting-preview-panels')];
-  const panels=zones.flatMap(zone=>[...zone.children]), key='papafly:nesting-panels:v2';
-  let moving=null;
-  try{
-    const order=JSON.parse(localStorage.getItem(key)||'{}');
-    for(const zone of zones)for(const id of order[zone.id]??[]){
-      const panel=panels.find(entry=>entry.id===id);if(panel)zone.append(panel);
-    }
-  }catch(error){}
-  const persist=()=>{
-    try{localStorage.setItem(key,JSON.stringify(Object.fromEntries(zones.map(zone=>[zone.id,[...zone.children].map(panel=>panel.id)]))));}
-    catch(error){}
-  };
-  for(const zone of zones){
-    zone.ondragover=event=>{if(moving&&event.target===zone)event.preventDefault();};
-    zone.ondrop=event=>{if(moving&&event.target===zone){event.preventDefault();zone.append(moving);persist();}};
-  }
-  for(const panel of panels){
-    const grip=document.createElement('button');
-    grip.type='button';grip.className='panel-grip';grip.textContent='⠿';grip.draggable=true;
-    grip.setAttribute('aria-label','Déplacer le bloc avec les flèches haut et bas');
-    grip.ondragstart=event=>{moving=panel;event.dataTransfer.setData('text/plain',panel.id);};
-    grip.ondragend=()=>{moving=null;panels.forEach(entry=>entry.classList.remove('drag-target'));};
-    grip.onkeydown=event=>{
-      if(!['ArrowUp','ArrowDown'].includes(event.key))return;
-      event.preventDefault();
-      const direction=event.key==='ArrowUp', siblings=[...panel.parentElement.children].filter(entry=>!entry.hidden);
-      const adjacent=siblings[siblings.indexOf(panel)+(direction?-1:1)];
-      if(adjacent){adjacent[direction?'before':'after'](panel);persist();grip.focus();}
-    };
-    panel.prepend(grip);
-    panel.ondragover=event=>{if(moving&&moving!==panel){event.preventDefault();panel.classList.add('drag-target');}};
-    panel.ondragleave=event=>{if(!panel.contains(event.relatedTarget))panel.classList.remove('drag-target');};
-    panel.ondrop=event=>{
-      if(!moving||moving===panel)return;
-      event.preventDefault();
-      const rect=panel.getBoundingClientRect();
-      panel[event.clientY<rect.top+rect.height/2?'before':'after'](moving);
-      panel.classList.remove('drag-target');persist();
-    };
+const steps={
+  pattern:['source-panel','selection'],
+  layout:['roll-panel'],
+  production:['export-panel','project-panel'],
+};
+function showNestingStep(step){
+  for(const [key,panels] of Object.entries(steps)){
+    $(`step-${key}`).setAttribute('aria-pressed',String(key===step));
+    for(const panel of panels)$(panel).hidden=key!==step||(panel==='selection'&&!model);
   }
 }
+for(const step of Object.keys(steps))$(`step-${step}`).onclick=()=>showNestingStep(step);
 $('export').onclick=()=>transfer(true);
 $('prepare').onclick=()=>transfer(false);
 document.documentElement.dataset.nestingReady='true';
@@ -1037,8 +1006,6 @@ status('source-status','L’import démarre dès que tu choisis un DXF.');
 updateButtons();
 loadProfiles();
 requestAnimationFrame(()=>{
-  const panels=$('nesting-panels');
-  if(panels?.children&&panels.children.length)setupPanelOrder();
   new ResizeObserver(resize).observe(canvas);
   updateButtons();
 });

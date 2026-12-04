@@ -65,13 +65,13 @@ Les réglages et la bibliothèque sont dans
 | **Profils matière** | Enregistrer une couleur, les avances de coupe et à vide, et le plafond de puissance |
 | **Étalonnage des vitesses** | Générer les marques de comparaison avec plage, pas, axe, puissance et échelle |
 
-Glisse le coin supérieur gauche d’un bloc pour le déplacer et le coin
-inférieur droit pour le redimensionner. Le navigateur conserve la
-disposition. Les commandes d’annulation et de réinitialisation se trouvent
-dans **Parcours XY → Disposition**.
+Le menu **Production** rassemble **Découpe**, **Positionnement**,
+**Projets** et **Fichiers**. Le menu **Atelier** donne accès à Nesting,
+au texte, à l’étalonnage, aux matières et aux réglages machine.
+La connexion et l’arrêt de la découpe restent disponibles dans l’en-tête
+de la console.
 
-Les blocs **Étalonnage des vitesses** et **Profils matière** sont en haut
-par défaut. Dans **Positionnement → Laser**, **Envoyer l’impulsion**
+Dans **Positionnement → Laser**, **Envoyer l’impulsion**
 permet de choisir une puissance de 1 à 100 % et une durée de 10 à
 1 000 ms, lorsque la machine est à l’arrêt. Cette option complète
 demande la version 2 du
@@ -134,7 +134,7 @@ logiciel de dessin pour être reprises comme repères.
 Après avoir optimisé les planches dans Nesting, renseigne le nom du projet et
 le nombre de coupes de chaque planche. **Enregistrer toutes les planches**
 vérifie chaque parcours puis stocke les fichiers et leurs paramètres sur le Pi.
-La poignée en haut de chaque bloc permet de le déplacer dans la vue Nesting.
+La page Nesting sépare le patron, le placement et l’export en trois étapes.
 
 Dans **Projets de découpe**, la console indique la matière, la longueur X à
 dérouler et le passage en cours. Prépare et transfère la planche vers la SD,
@@ -143,13 +143,16 @@ confirme la planche pour avancer. La progression est conservée sur le Pi.
 La liste **Fichiers des planches** donne aussi accès aux G-code séparés.
 
 **Découper du texte** transforme le texte saisi en contours, avec la police,
-la hauteur réelle avant rotation et l’orientation choisies. Les contours
-intérieurs sont préparés en premier. Contrôle le résultat dans **Parcours XY**
-avant le transfert. Le rendu peut varier avec les polices du navigateur.
+la hauteur réelle avant rotation et l’orientation choisies. Les courbes
+vectorielles des polices intégrées sont subdivisées selon la taille de sortie.
+Le profil matière renseigne la vitesse, l’avance à vide, le plafond de
+puissance et l’impulsion à l’allumage. Les contours intérieurs sont
+préparés en premier. Contrôle le résultat dans **Parcours XY** avant le transfert.
+Les notices des polices sont dans [docs/fonts](docs/fonts).
 
 ## Nesting textile
 
-Dans la console, ouvre **Parcours XY → Nesting**. La page de travail est
+Dans le menu Atelier, ouvre **Nesting textile**. La page de travail est
 séparée. Le Pi lit le DXF et vérifie l’export. Ton navigateur effectue
 l’optimisation en arrière-plan sur ton ordinateur.
 

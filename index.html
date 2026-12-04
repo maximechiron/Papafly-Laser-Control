@@ -40,28 +40,17 @@ button.primary:hover:enabled{background:#cbf0c9}
 input[type=number]{font-family:var(--mono)}
 input[type=file]{min-width:0;width:100%;color:var(--muted);font-size:.84rem}
 input[type=file]::file-selector-button{background:var(--raised);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:9px;margin-right:8px;cursor:pointer}
-.shell{max-width:1536px;margin:auto;padding:20px 24px 24px}
 .chip{justify-self:end}
-.brand{display:flex;align-items:center;gap:12px}
 .brandmark{width:37px;height:37px;display:grid;place-items:center;background:var(--green);color:#14291c;border-radius:10px;font:800 22px var(--mono)}
-.brand h1{font-size:1.3rem;letter-spacing:-.04em}
-.brand small{display:block;color:var(--muted)}
-.section-nav{display:flex;align-items:center;gap:4px}
-.section-nav a{padding:7px 10px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:.86rem}
-.section-nav a:hover,.section-nav a:focus-visible{background:var(--raised);color:var(--text)}
 .chip{display:inline-flex;gap:7px;align-items:center;border:1px solid var(--line);border-radius:100px;padding:6px 9px;color:var(--muted);font:11px var(--mono);white-space:nowrap}
 .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:#697c74;flex:none}
 .chip[data-live="true"]::before{background:var(--green)}
-.dashboard{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:16px;align-items:start}
-.stack,.storage-grid{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px;min-width:0}
-.storage-grid{grid-column:1/-1;--default-panel-width:50%;--default-gap-share:8px}
 .panel{container-type:inline-size;padding:17px;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:11px}
 .panel-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px}
 .panel h2{font-size:1.02rem;font-weight:680;letter-spacing:-.015em}
 .visual{padding:0;overflow:hidden}
 .visual .panel-header{padding:12px 15px;margin:0;border-bottom:1px solid var(--line)}
 .controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
-.controls .nesting-link{min-height:32px;padding:4px 8px;font-size:.78rem}
 .controls button{min-height:32px;padding:4px 8px;font-size:.78rem}
 .control-group{display:inline-flex}
 .control-group button+button{margin-left:-1px}
@@ -72,7 +61,7 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .map canvas{display:block;width:100%;height:clamp(295px,48vh,570px);cursor:grab}
 .map canvas:active{cursor:grabbing}
 .map canvas[data-pointing=true]{cursor:crosshair}
-.layout-plan .visual #head-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.visual #head-overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #point-mode[aria-pressed=true]{color:var(--green);border-color:#789f80;background:#253c2e}
 #point-readout{font-family:var(--mono);color:var(--green)}
 .empty{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;text-align:center;padding:25px;color:var(--muted);background:#101918aa;font-size:.85rem}
@@ -146,52 +135,12 @@ details[open] summary{margin-bottom:8px}
 .file-row .actions>*{min-height:33px;padding:4px 7px;font-size:.76rem}
 .file-row[data-selected=true] .file-name{color:var(--green)}
 .transfer-progress{margin-top:8px}
-.workshop-grid{grid-row:1}
 .focus-controls{align-items:flex-end}
 .focus-controls label{display:grid;gap:4px;color:var(--muted);font-size:.77rem}
 .focus-controls input{width:7ch}
 #laser-controls-title{margin:0;font-size:.95rem}
 #focus-status:not(:empty){margin-top:5px}
-[data-layout-zone]{min-height:32px;align-content:start}
-.preview-column{grid-column:1}
-.command-column{grid-column:2}
-[data-layout-zone]:empty{display:none}
-.layout-moving [data-layout-zone]:empty{display:flex}
-.layout-moving [data-layout-zone]{outline:1px dashed var(--line);outline-offset:3px;border-radius:8px}
-.layout-plan .panel{position:relative;align-self:start;flex:none;width:calc(var(--panel-width,var(--default-panel-width,100%)) - var(--panel-gap-share,var(--default-gap-share,0px)));min-height:var(--panel-height,0);box-sizing:border-box}
-.layout-plan .visual canvas{height:var(--canvas-height,clamp(295px,48vh,570px))}
-.layout-grip{position:absolute;z-index:2;display:grid;place-items:center;width:30px;min-height:30px;
-  padding:0;border-color:transparent;background:transparent;color:var(--muted);
-  touch-action:none;user-select:none;line-height:1}
-.layout-grip:hover:enabled,.layout-grip:focus-visible{color:var(--text);border-color:var(--line)}
-.move-grip{top:7px;left:5px;cursor:grab!important;font-size:1.2rem}
-.resize-grip{right:3px;bottom:3px;cursor:nwse-resize!important;font-size:.95rem}
-.layout-plan .panel-header,.layout-plan #calibration-panel>details>summary,.layout-plan #materials-panel>details>summary{padding-left:23px}
-.layout-plan .visual .panel-header{padding-left:36px}
-.layout-plan .panel:not(.visual){padding-bottom:25px}
-.layout-plan .visual .sd-live{padding-right:36px}
-.layout-moving .preview-column,.layout-moving .command-column{align-self:stretch}
-.layout-moving .panel.layout-source{opacity:.42}
-.layout-options{position:relative;margin:0 36px 8px 15px}
-.layout-options>summary{font-size:.76rem;color:var(--muted)}
-.layout-options[open]>summary{margin-bottom:5px}
-.layout-options .actions{margin-top:0}
-.layout-options button{min-height:32px;padding:4px 8px;font-size:.76rem}
-.layout-options p:not(:empty){margin-top:6px}
-.layout-drag-preview,.layout-drop-marker{position:fixed;top:0;left:0;pointer-events:none;z-index:20}
-.layout-drag-preview{padding:9px 13px;border:1px solid var(--green);border-radius:8px;
-  max-width:calc(100vw - 24px);background:var(--surface);color:var(--text);box-shadow:0 6px 20px #0007}
-.layout-drop-marker{border-radius:4px;background:var(--green);box-shadow:0 0 0 2px var(--surface)}
-.layout-drop-marker[data-empty]{border:2px dashed var(--green);background:transparent;box-shadow:none}
-.layout-moving,.layout-moving .move-grip{cursor:grabbing!important;user-select:none}
-@media(max-width:900px){
-  .shell{padding:12px 12px 18px}
-}
 @media(max-width:720px){
-  .dashboard{grid-template-columns:1fr}
-  .preview-column,.command-column{grid-column:1}
-  .layout-plan .panel{width:100%}
-  .layout-plan .visual canvas{height:var(--canvas-height,clamp(250px,39vh,390px))}
   .map canvas{height:clamp(250px,39vh,390px)}.motion-controls{max-width:460px}
 }
 @media(max-width:530px){
@@ -207,77 +156,77 @@ details[open] summary{margin-bottom:8px}
   .file-row .file-name{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
+
+/* Application navigation */
+:root{--base:#111716;--surface:#18211e;--raised:#232f2a;--line:#354740;--green:#b7efc7;--muted:#a9bcb2}
+.app-frame{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:100vh;max-width:1800px;margin:auto}
+.app-sidebar{position:sticky;top:0;align-self:start;min-height:100vh;padding:23px 15px;background:#141c19;border-right:1px solid var(--line)}
+.app-brand{display:flex;align-items:center;gap:11px;padding:0 6px;margin-bottom:26px;text-decoration:none;font-size:1.28rem;letter-spacing:-.04em}
+.app-menu,.menu-group{display:grid;gap:4px}
+.app-menu{gap:20px}
+.menu-group>p{font-size:.72rem;color:var(--muted);padding:0 9px;margin-bottom:4px}
+.app-menu a{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 9px;border-radius:8px;
+  color:var(--muted);text-decoration:none;font-size:.88rem;font-weight:600;white-space:nowrap}
+.app-menu a span{display:inline-grid;place-items:center;min-width:21px;font:1rem var(--mono);color:var(--green)}
+.app-menu a:hover,.app-menu a[aria-current=page]{background:#263b32;color:var(--green)}
+.app-workspace{min-width:0}
+.app-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:13px clamp(13px,3vw,34px);background:#111716f5;border-bottom:1px solid var(--line)}
+.app-bar h1{font-size:clamp(1.2rem,2.1vw,1.75rem);letter-spacing:-.045em;line-height:1.1}
+.app-status{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
+.app-status button{font-size:.8rem;min-height:34px}
+.app-status #sd-stop:enabled{color:#fff2ef;background:#803b34;border-color:#bf6f62}
+.app-content{padding:clamp(13px,3vw,34px)}
+.workstation{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(325px,1fr);gap:clamp(12px,2vw,24px);align-items:start}
+.workstation .map canvas{height:clamp(290px,49vh,650px)}
+.page-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:18px;max-width:1240px;align-items:start}
+.page-panels:has(> .panel:only-child){max-width:880px}
+.panel{box-shadow:0 10px 24px #080f0b2b;border-radius:13px}
+.panel h2{letter-spacing:-.025em}
+.profile-picker{display:grid;gap:6px;max-width:330px;margin:12px 0}
+.cut-links{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;color:var(--green);font-size:.82rem}
+@media(max-width:1140px){.app-frame{grid-template-columns:184px minmax(0,1fr)}.app-sidebar{padding-inline:10px}}
+@media(max-width:980px){
+  .app-frame{display:block}
+  .app-sidebar{position:static;min-height:0;padding:13px;border-right:0;border-bottom:1px solid var(--line)}
+  .app-brand{margin-bottom:8px}
+  .app-menu{display:flex;overflow-x:auto;gap:6px;padding:3px}
+  .menu-group{display:flex;gap:3px}
+  .menu-group>p{display:none}
+}
+@media(max-width:720px){
+  .workstation{grid-template-columns:minmax(0,1fr)}
+  .workstation .map canvas{height:clamp(260px,43vh,430px)}
+  .app-status .chip{display:none}
+  .app-menu a{min-height:35px;font-size:.8rem}
+}
 </style>
 </head>
 <body>
-<div class="shell">
-<main class="dashboard layout-plan" id="dashboard" aria-label="Papafly · Console de découpe">
-<div class="storage-grid workshop-grid" data-layout-zone="workshop">
-  <section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
-    <details>
-      <summary>Étalonnage des vitesses</summary>
-      <form id="calibration-form">
-        <div class="fields">
-          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
-          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" step="1" value="1000" required></label>
-          <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
-          <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
-          <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
-          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
-          <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
-          <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
-        </div>
-        <button id="calibration-prepare" type="submit">Préparer la figure</button>
-        <p id="calibration-message" class="compact status" role="status"></p>
-      </form>
-    </details>
-    <details>
-      <summary>Étalonnage des points de marquage</summary>
-      <form id="point-calibration-form">
-        <div class="fields">
-          <label>Minimum (ms)<input name="minimum" type="number" min="1" max="1000" value="1" required></label>
-          <label>Maximum (ms)<input name="maximum" type="number" min="1" max="1000" value="12" required></label>
-          <label>Pas (ms)<input name="increment" type="number" min="1" max="1000" value="1" required></label>
-          <label>Espacement (mm)<input name="gap" type="number" min="1" value="10" required></label>
-          <label>Axe<select name="axis"><option>Y</option><option>X</option></select></label>
-          <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
-        </div>
-        <button id="point-calibration-prepare">Préparer la série</button>
-      </form>
-      <div id="point-calibration-result" class="fields" hidden>
-        <label>Durée retenue<select id="point-calibration-choice"></select></label>
-        <label>Profil matière<select id="point-material"></select></label>
-        <button id="point-calibration-save" type="button">Enregistrer la durée et la puissance</button>
-      </div>
-      <p id="point-calibration-message" class="compact status" role="status"></p>
-    </details>
-  </section>
-  <section class="panel" id="materials-panel" aria-label="Profils matière">
-    <details>
-      <summary>Profils matière</summary>
-      <div class="fields material-fields">
-        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
-        <label>Couleur<input id="material-color" type="color" value="#d3ad73"></label>
-        <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
-        <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
-        <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
-        <label>Marquage (mm/min)<input id="material-mark_feed" type="number" min="1"></label>
-        <label>Marquage (%)<input id="material-mark_power" type="number" min="1" max="100"></label>
-        <label>Impulsion à l’allumage (ms)<input id="material-mark_duration" type="number" min="1" max="1000"></label>
-      </div>
-      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
-      <p class="error" id="material-message" role="status"></p>
-    </details>
-  </section>
-</div>
-<div class="stack preview-column" data-layout-zone="preview">
-  <section class="panel visual" id="preview" aria-labelledby="visual-title">
+<div class="app-frame">
+<aside class="app-sidebar">
+  <a class="app-brand" href="#decoupe"><span class="brandmark" aria-hidden="true">P</span><strong>Papafly</strong></a>
+  <nav class="app-menu" aria-label="Navigation principale">
+    <div class="menu-group"><p>Production</p><a href="#decoupe" data-page-link="decoupe"><span aria-hidden="true">↗</span>Découpe</a><a href="#positionnement" data-page-link="positionnement"><span aria-hidden="true">✥</span>Positionnement</a><a href="#projets" data-page-link="projets"><span aria-hidden="true">▤</span>Projets</a><a href="#fichiers" data-page-link="fichiers"><span aria-hidden="true">▱</span>Fichiers</a></div><div class="menu-group"><p>Atelier</p>
+    <a href="/nesting"><span aria-hidden="true">◫</span>Nesting textile</a><a href="#texte" data-page-link="texte"><span aria-hidden="true">Aa</span>Découper du texte</a><a href="#etalonnage" data-page-link="etalonnage"><span aria-hidden="true">≋</span>Étalonnage</a><a href="#matieres" data-page-link="matieres"><span aria-hidden="true">◈</span>Profils matière</a><a href="#machine" data-page-link="machine"><span aria-hidden="true">⚙</span>Réglages machine</a></div></nav>
+</aside>
+<div class="app-workspace">
+  <header class="app-bar">
+    <h1 id="page-title" tabindex="-1">Découpe</h1>
+    <div class="app-status">
+      <span class="chip" id="link-state" data-live="false" role="status">USB à connecter</span>
+      <button id="connection-open" class="connection-button" type="button" aria-haspopup="dialog">Connexion</button>
+      <button id="sd-stop" class="danger" disabled>Arrêter la découpe</button>
+    </div>
+  </header>
+  <main id="dashboard" class="app-content">
+    <div id="workstation" class="workstation">
+      <section class="panel visual" id="preview" aria-labelledby="visual-title">
     <div class="panel-header"><h2 id="visual-title">Parcours XY</h2><div class="controls">
       <div class="control-group" role="group" aria-label="Zoom">
         <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button>
       </div>
       <button id="fit" title="Cadrer le parcours">Cadrer</button><button id="fit-table">Table</button>
-      <a class="button nesting-link" href="/nesting">Nesting</a>
       <button id="point-mode" aria-pressed="false" disabled>Pointer</button>
     </div></div>
     <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><canvas id="head-overlay" aria-hidden="true"></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong></div></div>
@@ -298,19 +247,8 @@ details[open] summary{margin-bottom:8px}
     <p id="sd-info" class="compact">Progression du fichier sur la carte.</p>
     <p id="piece-status" class="compact"></p>
   </div>
-    <details class="layout-options">
-      <summary>Disposition</summary>
-      <div class="actions">
-        <button id="layout-undo" disabled>Annuler le déplacement</button>
-        <button id="layout-reset">Disposition d’origine</button>
-      </div>
-      <p id="layout-help" class="compact" role="status"></p>
-    </details>
   </section>
-  
-</div>
-<aside class="stack command-column" data-layout-zone="controls">
-  <section class="panel" id="job-panel">
+      <section class="panel" id="job-panel">
     <div class="panel-header"><h2>Préparer et lancer</h2></div>
     <div class="file-input"><label for="dry-file">Fichier G-code ou DXF</label><input type="file" id="dry-file" accept=".gcode,.gco,.g,.nc,.dxf"></div>
     <div id="dxf-options" class="fields" hidden>
@@ -331,18 +269,18 @@ details[open] summary{margin-bottom:8px}
       <button id="sd-upload" disabled>Envoyer sur la carte SD</button>
       <button id="dry-start" class="primary" disabled>Lancer la découpe</button>
     </div>
+    <div class="cut-links"><a href="#positionnement">Faire l’origine</a><a href="#projets">Ouvrir les projets</a></div>
     <p class="compact status" id="launch-reason" role="status">Choisis un fichier G-code.</p>
     <div class="transfer-progress" id="transfer-progress" hidden><progress id="transfer-meter" max="1" value="0" aria-label="Écriture sur la carte SD"></progress><p id="transfer-count" class="compact"></p></div>
     
   </section>
-
-  <section class="panel machine-panel" id="machine" aria-labelledby="machine-title">
+      <section class="panel machine-panel" id="machine" aria-labelledby="machine-title">
     <div class="panel-header">
     <div><h2 id="machine-title">Positionnement</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
     <div class="machine-status">
-      <span class="chip" id="link-state" data-live="false" role="status">USB à connecter</span>
+      
       <span class="chip" id="motion-ready">À référencer</span>
-      <button id="connection-open" class="connection-button" type="button" aria-haspopup="dialog">Connexion Arduino</button>
+      
     </div>
   </div>
   <div class="motion-controls">
@@ -390,29 +328,14 @@ details[open] summary{margin-bottom:8px}
       <p class="compact" id="focus-status">Connecte l’Arduino pour vérifier le pointage.</p>
       <div class="actions">
         <button id="laser-off" disabled>Couper le faisceau à l’arrêt</button>
-        <button id="sd-stop" class="danger" disabled>Arrêter la découpe</button>
+        
       </div>
       <p id="laser-message" class="compact" role="status"></p>
     </div>
   </section>
-</aside>
-<div class="storage-grid" data-layout-zone="files">
-  <section class="panel" id="cut-text-panel">
-    <h2>Découper du texte</h2>
-    <form id="cut-text-form">
-      <div class="fields">
-        <label>Texte<input name="text" maxlength="40" required></label>
-        <label>Police<select name="font"><option value="sans-serif">Sans sérif</option><option value="serif">Avec sérifs</option><option value="monospace">Monospace</option></select></label>
-        <label>Hauteur (mm)<input name="height" type="number" min="1" value="20" required></label>
-        <label>Orientation (°)<input name="angle" type="number" step="any" value="0" required></label>
-        <label>Coupe (mm/min)<input name="feed" type="number" min="1" required></label>
-        <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
-      </div>
-      <button>Préparer le texte</button>
-    </form>
-    <p id="cut-text-message" class="compact status" role="status"></p>
-  </section>
-  <section class="panel" id="production-projects">
+    </div>
+<div class="page-panels" data-app-page="projets" aria-label="Projets" hidden>
+<section class="panel" id="production-projects">
     <h2>Projets de découpe</h2>
     <div class="fields"><label>Projet<select id="projects"></select></label></div>
     <details><summary>Fichiers des planches</summary><div id="project-files" class="actions"></div></details>
@@ -424,23 +347,107 @@ details[open] summary{margin-bottom:8px}
       <button id="project-reset">Repartir du début</button>
       <button id="project-delete" class="danger">Supprimer le projet</button>
     </div>
+    <div class="cut-links"><a href="#decoupe">Voir le parcours et lancer</a></div>
     <p id="project-message" class="compact status" role="status"></p>
   </section>
-
-  <section class="panel" id="library">
+</div>
+<div class="page-panels" data-app-page="fichiers" aria-label="Fichiers" hidden>
+<section class="panel" id="library">
     <div class="panel-header"><h2>Bibliothèque du Pi</h2><span id="library-count" class="chip">0 fichier</span></div>
     <input class="search" type="search" id="library-search" placeholder="Rechercher un fichier" aria-label="Rechercher dans la bibliothèque">
     <div id="library-list" class="library-list"></div>
     <p id="library-message" class="error" role="status"></p>
   </section>
-  <section class="panel" id="sd-card">
+<section class="panel" id="sd-card">
     <div class="panel-header"><h2>Carte SD de l’Arduino</h2></div>
     <div class="actions"><a class="button" href="/api/sd-download" id="sd-download" hidden>Télécharger le G-code préparé</a><button id="sd-list">Afficher les fichiers</button></div>
     <div id="sd-directory" class="status" aria-label="Fichiers à la racine de la carte"></div>
   </section>
-  <section class="panel" id="marlin-panel">
-    <div class="panel-header"><h2>Réglages machine</h2></div>
+</div>
+<div class="page-panels" data-app-page="texte" aria-label="Découper du texte" hidden>
+<section class="panel" id="cut-text-panel">
+    <h2>Découper du texte</h2>
+    <form id="cut-text-form">
+      <div class="fields">
+        <label>Texte<input name="text" maxlength="40" required></label>
+        <label>Police<select name="font"><option value="sans-serif">Inter</option><option value="serif">Source Serif 4</option><option value="monospace">IBM Plex Mono</option></select></label>
+        <label>Hauteur (mm)<input name="height" type="number" min="1" value="20" required></label>
+        <label>Orientation (°)<input name="angle" type="number" step="any" value="0" required></label>
+        <label>Matière<select id="text-material" name="material"></select></label>
+        <label>Coupe (mm/min)<input name="feed" type="number" min="1" required></label>
+        <label>À vide (mm/min)<input name="travel" type="number" min="1" value="3000" required></label>
+        <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
+      </div>
+      <button>Préparer le texte</button>
+    </form>
+    <p id="cut-text-message" class="compact status" role="status"></p>
+  </section>
+</div>
+<div class="page-panels" data-app-page="etalonnage" aria-label="Étalonnage" hidden>
+<section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
+    <details open>
+      <summary>Étalonnage des vitesses</summary>
+      <form id="calibration-form">
+        <div class="fields">
+          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
+          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" step="1" value="1000" required></label>
+          <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
+          <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
+          <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
+          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
+          <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
+          <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
+        </div>
+        <button id="calibration-prepare" type="submit">Préparer la figure</button>
+        <p id="calibration-message" class="compact status" role="status"></p>
+      </form>
+    </details>
     <details>
+      <summary>Étalonnage des points de marquage</summary>
+      <form id="point-calibration-form">
+        <div class="fields">
+          <label>Minimum (ms)<input name="minimum" type="number" min="1" max="1000" value="1" required></label>
+          <label>Maximum (ms)<input name="maximum" type="number" min="1" max="1000" value="12" required></label>
+          <label>Pas (ms)<input name="increment" type="number" min="1" max="1000" value="1" required></label>
+          <label>Espacement (mm)<input name="gap" type="number" min="1" value="10" required></label>
+          <label>Axe<select name="axis"><option>Y</option><option>X</option></select></label>
+          <label>Puissance (%)<input name="power" type="number" min="1" max="100" required></label>
+        </div>
+        <button id="point-calibration-prepare">Préparer la série</button>
+      </form>
+      <div id="point-calibration-result" class="fields" hidden>
+        <label>Durée retenue<select id="point-calibration-choice"></select></label>
+        <label>Profil matière<select id="point-material"></select></label>
+        <button id="point-calibration-save" type="button">Enregistrer la durée et la puissance</button>
+      </div>
+      <p id="point-calibration-message" class="compact status" role="status"></p>
+    </details>
+  </section>
+</div>
+<div class="page-panels" data-app-page="matieres" aria-label="Profils matière" hidden>
+<section class="panel" id="materials-panel" aria-label="Profils matière">
+    <details open>
+      <summary>Profils matière</summary>
+      <label class="profile-picker">Profil à modifier<select id="profile-editor"></select></label>
+      <div class="fields material-fields">
+        <label>Nom<input id="material-name" type="text" maxlength="48"></label>
+        <label>Couleur<input id="material-color" type="color" value="#d3ad73"></label>
+        <label>Plafond laser (%)<input id="material-power-cap" type="number" min="1" max="100" step="1" placeholder="Fichier"></label>
+        <label>Coupe (mm/min)<input id="material-feed" type="number" min="1" step="1" placeholder="Fichier"></label>
+        <label>À vide (mm/min)<input id="material-travel" type="number" min="1" step="1" placeholder="Fichier"></label>
+        <label>Marquage (mm/min)<input id="material-mark_feed" type="number" min="1"></label>
+        <label>Marquage (%)<input id="material-mark_power" type="number" min="1" max="100"></label>
+        <label>Impulsion à l’allumage (ms)<input id="material-mark_duration" type="number" min="1" max="1000"></label>
+      </div>
+      <div class="actions"><button id="material-new">Nouveau</button><button id="material-save">Enregistrer</button><button id="material-delete" class="danger">Supprimer le profil</button></div>
+      <p class="error" id="material-message" role="status"></p>
+    </details>
+  </section>
+</div>
+<div class="page-panels" data-app-page="machine" aria-label="Réglages machine" hidden>
+<section class="panel" id="marlin-panel">
+    <div class="panel-header"><h2>Réglages machine</h2></div>
+    <details open>
       <summary>Table et déplacements</summary>
       <div class="fields">
         <label>Table X (mm)<input id="table-x" type="number" min="1" max="2500" value="1930"></label>
@@ -466,10 +473,9 @@ details[open] summary{margin-bottom:8px}
       <p id="marlin-message" class="compact" role="status"></p>
     </details>
   </section>
-
-
 </div>
 </main>
+</div>
 </div>
 <dialog id="connection-dialog" class="connection-dialog" aria-labelledby="connection-title">
   <h2 id="connection-title">Connexion Arduino</h2>
@@ -1000,7 +1006,10 @@ async function verifySelected(){
         if(handled===changeNumber){
           verified=true;stopSDHead();sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
           librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;await showDry(state);
-          if(figure)calibrationMessage.textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
+          if(figure){
+            calibrationMessage.textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
+            location.hash='decoupe';
+          }
           else loadLibrary();
         }
       } catch(error) {
@@ -1043,10 +1052,19 @@ function refreshMaterials(selected=''){
   $('material').replaceChildren(new Option('Sans profil matière',''));
   for(const entry of materials)$('material').add(new Option(entry.name,entry.name));
   $('material').value=selected;
+  const editor=$('profile-editor');
+  editor.replaceChildren(new Option('Nouveau profil',''),...materials.map(entry=>new Option(entry.name,entry.name)));
+  editor.value=editing??selected;
+  const textMaterial=$('text-material'), previous=textMaterial.value;
+  textMaterial.replaceChildren(new Option('Sans profil matière',''),...materials.map(entry=>new Option(entry.name,entry.name)));
+  textMaterial.value=materials.some(entry=>entry.name===previous)?previous:selected;
+  applyTextMaterial();
+
 }
 function editMaterial(name){
   const entry=materials.find(p=>p.name===name);
   editing=entry?entry.name:null;
+  $('profile-editor').value=editing??'';
   $('material-name').value=entry?.name||'';
   $('material-color').value=entry?.color??defaultMaterialColor;
   $('material-power-cap').value=entry?.power_cap??'';
@@ -1055,6 +1073,7 @@ function editMaterial(name){
   for(const key of markSettings)$('material-'+key).value=entry?.[key]??'';
   $('material-delete').disabled=!entry;
 }
+$('profile-editor').onchange=event=>editMaterial(event.target.value);
 function applyProfile(name){
   const entry=materials.find(p=>p.name===name);
   const cut=String(entry?.feed??''), travel=String(entry?.travel??'');
@@ -1564,7 +1583,7 @@ function renderLibrary(){
     actions.className='actions';
     const open=document.createElement('button');open.textContent='Préparer';open.onclick=()=>{
       if(activeDry()||sdBusy()){$('library-message').textContent='Attends que la machine soit disponible.';return;}
-      $('dry-file').value='';$('dxf-options').hidden=true;calibrationSource=null;librarySource=file.id;verifySelected();renderLibrary();
+      $('dry-file').value='';$('dxf-options').hidden=true;calibrationSource=null;librarySource=file.id;verifySelected();renderLibrary();location.hash='decoupe';
     };
     const download=document.createElement('a');download.className='button';download.textContent='Télécharger';
     download.href='/api/library-file/'+encodeURIComponent(file.id);
@@ -1582,91 +1601,70 @@ function renderLibrary(){
   }
 }
 $('library-search').oninput=renderLibrary;
-function simplifyGlyph(points,tolerance){
-  const first=points[0], last=points.at(-1), dx=last[0]-first[0], dy=last[1]-first[1];
-  const span=dx*dx+dy*dy;
-  let split=-1, farthest=tolerance*tolerance;
-  for(let i=1;i<points.length-1;i++){
-    const x=points[i][0]-first[0], y=points[i][1]-first[1];
-    const factor=span?Math.max(0,Math.min(1,(x*dx+y*dy)/span)):0;
-    const distance=(x-factor*dx)**2+(y-factor*dy)**2;
-    if(distance>farthest){split=i;farthest=distance;}
-  }
-  if(split<0)return [first,last];
-  return [...simplifyGlyph(points.slice(0,split+1),tolerance).slice(0,-1),
-    ...simplifyGlyph(points.slice(split),tolerance)];
+function applyTextMaterial(){
+  const profile=materials.find(entry=>entry.name===$('text-material').value);
+  const fields=$('cut-text-form').elements;
+  fields.namedItem('feed').value=profile?.feed??'';
+  fields.namedItem('travel').value=profile?.travel??3000;
+  fields.namedItem('power').value=profile?.power_cap??'';
 }
-function traceGlyphAlpha(pixels,width,height){
-  // Marching squares on the alpha field. Each shared grid edge gets one
-  // interpolated point, so adjacent cells join without pixel-sized steps.
-  const level=127.5, nodes=new Map();
-  function connect(a,b){
-    a.links.push(b);b.links.push(a);
+$('text-material').onchange=applyTextMaterial;
+let vectorFonts;
+async function loadVectorFonts(){
+  if(!vectorFonts)vectorFonts=await request('/text-fonts.json');
+  return vectorFonts;
+}
+function curveDistance(point,start,end){
+  const [dx,dy]=[end[0]-start[0],end[1]-start[1]], length=dx*dx+dy*dy;
+  const [x,y]=[point[0]-start[0],point[1]-start[1]];
+  const fraction=length?Math.max(0,Math.min(1,(x*dx+y*dy)/length)):0;
+  return Math.hypot(x-fraction*dx,y-fraction*dy);
+}
+function flattenGlyphCurve(points,path,tolerance,depth=0){
+  const first=points[0],last=points.at(-1);
+  if(depth===18||points.slice(1,-1).every(point=>curveDistance(point,first,last)<=tolerance)){
+    path.push(last);
+    return;
   }
-  for(let y=0;y<height-1;y++)for(let x=0;x<width-1;x++){
-    const index=y*width+x;
-    const topLeft=pixels[4*index+3], topRight=pixels[4*(index+1)+3];
-    const bottomLeft=pixels[4*(index+width)+3], bottomRight=pixels[4*(index+width+1)+3];
-    const inside=topLeft>level;
-    if((topRight>level)===inside&&(bottomLeft>level)===inside&&(bottomRight>level)===inside)continue;
-
-    const crossings=[];
-    function cross(key,first,last,sx,sy,dx,dy){
-      if((first>level)===(last>level))return;
-      if(!nodes.has(key)){
-        const ratio=(level-first)/(last-first);
-        nodes.set(key,{point:[sx+dx*ratio,-(sy+dy*ratio)],links:[],seen:false});
+  let level=points;
+  const left=[first],right=[last];
+  while(level.length>1){
+    level=level.slice(1).map(([x,y],i)=>[(x+level[i][0])/2,(y+level[i][1])/2]);
+    left.push(level[0]);right.push(level.at(-1));
+  }
+  flattenGlyphCurve(left,path,tolerance,depth+1);
+  flattenGlyphCurve(right.reverse(),path,tolerance,depth+1);
+}
+function vectorTextContours(text,glyphs,height){
+  let x=0, minY=Infinity, maxY=-Infinity;
+  const commands=[];
+  for(const char of text.normalize('NFC')){
+    const glyph=glyphs[char];
+    if(!glyph)throw Error('Cette police ne contient pas le caractère « '+char+' ».');
+    const [advance,outline]=glyph;
+    for(const [kind,...coordinates] of outline){
+      const points=[];
+      for(let i=0;i<coordinates.length;i+=2){
+        const y=coordinates[i+1];
+        minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+        points.push([coordinates[i]+x,y]);
       }
-      crossings.push(nodes.get(key));
+      commands.push({kind,points});
     }
-    cross(2*index,topLeft,topRight,x,y,1,0);
-    cross(2*(index+1)+1,topRight,bottomRight,x+1,y,0,1);
-    cross(2*(index+width),bottomLeft,bottomRight,x,y+1,1,0);
-    cross(2*index+1,topLeft,bottomLeft,x,y,0,1);
-    if(crossings.length===2){
-      connect(crossings[0],crossings[1]);
-    }else if(crossings.length===4){
-      const center=(topLeft+topRight+bottomLeft+bottomRight)/4>level;
-      const offset=inside===center?0:1;
-      connect(crossings[offset],crossings[offset+1]);
-      connect(crossings[(offset+2)%4],crossings[(offset+3)%4]);
-    }
+    x+=advance;
   }
-
+  const tolerance=(maxY-minY)/height*0.015;
   const contours=[];
-  for(const start of nodes.values()){
-    if(start.seen)continue;
-    const points=[];
-    let cursor=start;
-    while(cursor&&!cursor.seen){
-      points.push(cursor.point);cursor.seen=true;
-      if(cursor.links.includes(start)&&points.length>2){cursor=start;break;}
-      cursor=cursor.links.find(node=>!node.seen);
-    }
-    if(cursor!==start||points.length<4)continue;
-    // Put the seam at a corner or a strong extremum for simplification.
-    let seam=0;
-    for(let i=1;i<points.length;i++){
-      if(points[i][0]+points[i][1]<points[seam][0]+points[seam][1])seam=i;
-    }
-    const closed=[...points.slice(seam),...points.slice(0,seam+1)];
-    const path=simplifyGlyph(closed,0.65).slice(0,-1);
-    if(path.length>=3)contours.push(path);
+  let path=[];
+  for(const {kind,points} of commands){
+    if(kind===0)path=[points[0]];
+    else if(kind===1)path.push(points[0]);
+    else if(kind===4){
+      if(path.length>1&&path[0].every((value,i)=>value===path.at(-1)[i]))path.pop();
+      if(path.length>=3)contours.push(path);
+    }else flattenGlyphCurve([path.at(-1),...points],path,tolerance);
   }
   return contours;
-}
-function textContours(text,font){
-  const raster=document.createElement('canvas'), sample=320;
-  const brush=raster.getContext('2d',{willReadFrequently:true});
-  const style=sample+'px '+font;
-  brush.font=style;
-  const metrics=brush.measureText(text), left=Math.max(0,metrics.actualBoundingBoxLeft??0);
-  raster.width=Math.ceil(Math.max(metrics.width,metrics.actualBoundingBoxRight??0)+left)+8;
-  raster.height=sample*2+8;
-  brush.font=style;brush.textBaseline='middle';
-  brush.fillText(text,4+left,raster.height/2);
-  const {width,height}=raster;
-  return traceGlyphAlpha(brush.getImageData(0,0,width,height).data,width,height);
 }
 $('cut-text-form').onsubmit=async event=>{
   event.preventDefault();
@@ -1675,7 +1673,8 @@ $('cut-text-form').onsubmit=async event=>{
   const message=$('cut-text-message');
   button.disabled=true;projectWorking=true;updateLaunch();
   try{
-    const contours=textContours(String(values.get('text')).trim(),values.get('font'));
+    const fonts=await loadVectorFonts();
+    const contours=vectorTextContours(String(values.get('text')).trim(),fonts[values.get('font')],Number(values.get('height')));
     const vertices=contours.flat();
     if(!vertices.length)throw Error('Saisis un texte visible.');
     if(vertices.length>14000)throw Error('Ce texte contient trop de détails. Raccourcis-le ou change de police.');
@@ -1689,8 +1688,8 @@ $('cut-text-form').onsubmit=async event=>{
     const area=path=>Math.abs(path.reduce((sum,[x,y],i)=>{
       const [a,b]=path[(i+1)%path.length];return sum+x*b-y*a;
     },0));
-    const profile=materials.find(entry=>entry.name===$('material').value);
-    const feed=Number(values.get('feed')), travel=profile?.travel??3000;
+    const profile=materials.find(entry=>entry.name===values.get('material'));
+    const feed=Number(values.get('feed')), travel=Number(values.get('travel'));
     const pwm=Math.floor(Math.min(Number(values.get('power')),profile?.power_cap??100)*255/100);
     const xy=([x,y])=>'X'+(x-minX+5).toFixed(3)+' Y'+(y-minY+5).toFixed(3);
     const lines=['G21','G90','M5'];
@@ -1704,8 +1703,10 @@ $('cut-text-form').onsubmit=async event=>{
       'X-Height':String(savedTable.y),'X-Speed':'600','X-Filename':'Texte-Papafly.gcode'});
     resetBoard();calibrationSource=null;librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
+    $('material').value=profile?.name??'';
     verified=true;stopSDHead();sdView=null;sdRead=0;await showDry(state,true);loadLibrary();
     message.textContent='Texte préparé. Vérifie le parcours XY avant l’envoi SD.';
+    location.hash='decoupe';
   }catch(error){message.textContent=error.message;}
   finally{button.disabled=false;projectWorking=false;updateLaunch();}
 };
@@ -1863,256 +1864,35 @@ async function initialize(){
   refresh();
   refreshTransfer();
 }
-function layoutSlot(items,x,y,remainingWidth,gap){
-  const firstInNextRow=items.findIndex(({rect})=>y<rect.top);
-  const preceding=firstInNextRow<0?items:items.slice(0,firstInNextRow);
-  const last=preceding.at(-1);
-  const nextRow=items[firstInNextRow];
-  if(!last)return {before:nextRow?.item??null,reference:nextRow?.rect};
-  const row=preceding.filter(({rect})=>Math.abs(rect.top-last.rect.top)<2);
-  if(y<=Math.max(...row.map(({rect})=>rect.bottom))){
-    const next=row.find(({rect})=>x<rect.left+rect.width/2);
-    const used=row.reduce((total,{rect})=>total+rect.width,0)+gap*(row.length-1);
-    // Compare against the zone width, passed in as the space remaining
-    // after allocating the dragged panel and its gap.
-    if(row.length>1||used<=remainingWidth+0.5){
-      return {before:next?.item??nextRow?.item??null,reference:next?.rect??last.rect,
-        side:next?'left':'right'};
-    }
-    const first=row[0];
-    if(y<first.rect.top+first.rect.height/2)return {before:first.item,reference:first.rect};
+const pageLinks=[...document.querySelectorAll('[data-page-link]')];
+const pageAliases={'production-projects':'projets',library:'fichiers','sd-card':'fichiers',
+  preview:'decoupe','job-panel':'decoupe','calibration-panel':'etalonnage','materials-panel':'matieres',
+  'cut-text-panel':'texte','marlin-panel':'machine'};
+function showPage(){
+  const requested=location.hash.slice(1);
+  const page=pageAliases[requested]??requested;
+  const active=pageLinks.find(link=>link.dataset.pageLink===page)??pageLinks[0];
+  const selected=active.dataset.pageLink, onMachine=selected==='positionnement';
+  $('page-title').textContent=active.lastChild.textContent.trim();
+  document.title='Papafly · '+$('page-title').textContent;
+  for(const link of pageLinks){
+    if(link===active)link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
   }
-  return {before:nextRow?.item??null,reference:nextRow?.rect??last.rect,side:nextRow?'top':'bottom'};
-}
-function setupLayout(){
-  const dashboard=$('dashboard'), zones=[...dashboard.querySelectorAll('[data-layout-zone]')];
-  const panels=[...dashboard.querySelectorAll('.panel')];
-  const original=zones.map(zone=>[...zone.children]);
-  const key='papafly:layout:v1', sizes={};
-  let gesture=null, previousMove=null;
-  const preview=document.createElement('div'), marker=document.createElement('div');
-  preview.className='layout-drag-preview';marker.className='layout-drop-marker';
-  for(const item of [preview,marker]){
-    item.hidden=true;
-    item.setAttribute('aria-hidden','true');
-    dashboard.append(item);
-  }
-  function place(panel,zone,before){
-    if(panel.parentElement===zone&&panel.nextElementSibling===before)return;
-    previousMove={panel,zone:panel.parentElement,before:panel.nextElementSibling};
-    zone.insertBefore(panel,before);
-    applySize(panel);
-    $('layout-undo').disabled=false;
-    persist();
-  }
-  function persist(){
-    try{
-      localStorage.setItem(key,JSON.stringify({
-        order:zones.map(zone=>[...zone.children].map(panel=>panel.id)),sizes
-      }));
-    }catch(error){$('layout-help').textContent='Ce navigateur ne permet pas de conserver la disposition.';}
-  }
-  function applySize(panel){
-    const size=sizes[panel.id], style=panel.style;
-    if(!size){
-      for(const name of ['--panel-width','--panel-gap-share','--panel-height','--canvas-height'])style.removeProperty(name);
-      return;
-    }
-    style.setProperty('--panel-width',size.width+'%');
-    style.setProperty('--panel-gap-share',gapShare(panel.parentElement,size.width)+'px');
-    style.setProperty('--panel-height',size.height+'px');
-    if(panel.contains(canvas))style.setProperty('--canvas-height',size.canvas+'px');
-  }
-  try{
-    const saved=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved?.order)&&[zones.length,zones.length-1].includes(saved.order.length)){
-      const migrating=saved.order.length===zones.length-1;
-      const orders=migrating?[original[0].map(panel=>panel.id),...saved.order]:saved.order;
-      const byId=new Map(panels.map(panel=>[panel.id,panel])), restored=new Set();
-      orders.forEach((ids,index)=>{
-        if(!Array.isArray(ids))return;
-        for(const id of ids){
-          if(!byId.has(id)||restored.has(id))continue;
-          zones[index].append(byId.get(id));
-          restored.add(id);
-        }
-      });
-      original.forEach((defaults,index)=>{
-        for(const panel of defaults)if(!restored.has(panel.id))zones[index].append(panel);
-      });
-    }
-    for(const panel of panels){
-      const size=saved?.sizes?.[panel.id];
-      if(size&&Number.isFinite(size.width)&&size.width>=45&&size.width<=100&&
-         Number.isFinite(size.height)&&size.height>=0&&size.height<=4000&&
-         Number.isFinite(size.canvas)&&size.canvas>=180&&size.canvas<=4000){
-        sizes[panel.id]=size;
-        applySize(panel);
-      }
-    }
-  }catch(error){/* Disposition d’origine si le stockage est indisponible. */}
-  function zoneGap(zone){
-    return parseFloat(getComputedStyle(zone).columnGap)||0;
-  }
-  function gapShare(zone,width){
-    return zoneGap(zone)*(1-width/100);
-  }
-  function panelWidth(panel,zone){
-    return sizes[panel.id]?.width??(zone.dataset.layoutZone==='files'?50:100);
-  }
-  function begin(event,panel,kind){
-    if(gesture||event.button!==0)return;
-    const rect=panel.getBoundingClientRect();
-    const zone=panel.parentElement, gap=zoneGap(zone), available=zone.clientWidth+gap;
-    gesture={kind,panel,x:event.clientX,y:event.clientY,width:rect.width,height:rect.height,
-      available,gap,canvas:panel.contains(canvas)?canvas.offsetHeight:180,pointer:event.pointerId,
-      before:sizes[panel.id]};
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function updateDrop(){
-    const {panel,clientX:x,clientY:y}=gesture;
-    preview.style.transform='translate('+Math.max(8,Math.min(x+14,innerWidth-preview.offsetWidth-8))+'px,'+
-      Math.max(8,Math.min(y+19,innerHeight-preview.offsetHeight-8))+'px)';
-    const zone=document.elementFromPoint(x,y)?.closest('[data-layout-zone]');
-    marker.hidden=true;
-    gesture.drop=null;
-    if(!zone)return;
-    const items=[...zone.children].filter(item=>item!==panel)
-      .map(item=>({item,rect:item.getBoundingClientRect()}));
-    const bounds=zone.getBoundingClientRect(), gap=zoneGap(zone);
-    const width=matchMedia('(max-width:720px)').matches?100:panelWidth(panel,zone);
-    const remaining=(bounds.width+gap)*(1-width/100)-gap;
-    const {before,reference=bounds,side}=layoutSlot(items,x,y,remaining,gap);
-    if(zone===panel.parentElement&&before===panel.nextElementSibling)return;
-    gesture.drop={zone,before};
-    marker.toggleAttribute('data-empty',!items.length);
-    const vertical=side==='left'||side==='right';
-    const left=side==='left'?reference.left-5:side==='right'?reference.right+4:bounds.left;
-    const top=vertical?reference.top:side==='bottom'?reference.bottom+4:reference.top-(items.length?5:0);
-    marker.style.transform='translate('+left+'px,'+top+'px)';
-    marker.style.width=(vertical?3:bounds.width)+'px';
-    marker.style.height=(vertical||!items.length?reference.height:3)+'px';
-    marker.hidden=false;
-  }
-  function dragFrame(){
-    const edge=72, y=gesture.clientY;
-    const direction=y<edge?-1:y>innerHeight-edge?1:0;
-    if(direction){
-      const distance=direction<0?edge-y:y-(innerHeight-edge);
-      document.scrollingElement.scrollTop+=direction*Math.ceil(Math.min(edge,distance)/4);
-    }
-    updateDrop();
-    gesture.frame=requestAnimationFrame(dragFrame);
-  }
-  function move(event){
-    if(!gesture||gesture.pointer!==event.pointerId)return;
-    const {panel,kind,x,y,available,gap,width,height}=gesture;
-    if(kind==='resize'){
-      if(!gesture.resizing&&Math.hypot(event.clientX-x,event.clientY-y)<5)return;
-      gesture.resizing=true;
-      sizes[panel.id]={
-        width:matchMedia('(max-width:720px)').matches?panelWidth(panel,panel.parentElement):
-          Math.max(45,Math.min(100,100*(width+gap+event.clientX-x)/available)),
-        height:Math.max(0,Math.min(4000,height+event.clientY-y)),
-        canvas:Math.max(180,Math.min(4000,gesture.canvas+event.clientY-y))
-      };
-      applySize(panel);
-      return;
-    }
-    gesture.clientX=event.clientX;gesture.clientY=event.clientY;
-    if(!gesture.moving&&Math.hypot(event.clientX-x,event.clientY-y)>=5){
-      gesture.moving=true;
-      panel.classList.add('layout-source');
-      dashboard.classList.add('layout-moving');
-      preview.textContent=panel.querySelector('h2,summary').textContent;
-      preview.hidden=false;
-      dragFrame();
-    }
-  }
-  function finish(event){
-    if(!gesture||gesture.pointer!==event.pointerId)return;
-    const cancelled=event.type!=='pointerup';
-    if(gesture.moving&&!cancelled){
-      gesture.clientX=event.clientX;gesture.clientY=event.clientY;
-      updateDrop();
-    }
-    const {panel,drop,before,frame,resizing}=gesture;
-    gesture=null;
-    cancelAnimationFrame(frame);
-    preview.hidden=marker.hidden=true;
-    panel.classList.remove('layout-source');
-    dashboard.classList.remove('layout-moving');
-    if(cancelled){
-      if(resizing){
-        if(before)sizes[panel.id]=before;else delete sizes[panel.id];
-        applySize(panel);
-      }
-    }else if(drop){
-      place(panel,drop.zone,drop.before);
-    }else if(resizing){
-      persist();
-    }
-  }
-  dashboard.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&gesture){
-      event.preventDefault();
-      finish({type:'cancel',pointerId:gesture.pointer});
-    }
+  $('workstation').hidden=selected!=='decoupe'&&!onMachine;
+  $('job-panel').hidden=onMachine;
+  $('machine').hidden=!onMachine;
+  for(const view of document.querySelectorAll('[data-app-page]'))view.hidden=view.dataset.appPage!==selected;
+  if(!$('workstation').hidden)requestAnimationFrame(()=>{
+    if(!view.width||canvas.width===0)resize();
   });
-  function makeGrip(panel,kind,title,text){
-    const grip=document.createElement('button');
-    grip.type='button';grip.className='layout-grip '+kind+'-grip';
-    grip.textContent=text;grip.title=title;grip.setAttribute('aria-label',title);
-    grip.onpointerdown=event=>begin(event,panel,kind);
-    grip.onpointermove=move;grip.onpointerup=finish;grip.onpointercancel=finish;grip.onlostpointercapture=finish;
-    grip.onkeydown=event=>{
-      const key=event.key;
-      if(!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key))return;
-      event.preventDefault();
-      if(kind==='move'){
-        if(key==='ArrowUp'&&panel.previousElementSibling)place(panel,panel.parentElement,panel.previousElementSibling);
-        if(key==='ArrowDown'&&panel.nextElementSibling)place(panel,panel.parentElement,panel.nextElementSibling.nextElementSibling);
-        const index=zones.indexOf(panel.parentElement);
-        const neighbor=zones[index+(key==='ArrowLeft'?-1:key==='ArrowRight'?1:0)];
-        if(neighbor&&neighbor!==panel.parentElement)place(panel,neighbor,null);
-        grip.focus({preventScroll:true});
-        panel.scrollIntoView({block:'nearest'});
-      }else{
-        const size=sizes[panel.id]??{width:panelWidth(panel,panel.parentElement),height:panel.offsetHeight,canvas:panel.contains(canvas)?canvas.offsetHeight:180};
-        sizes[panel.id]={
-          width:Math.max(45,Math.min(100,size.width+(key==='ArrowLeft'?-5:key==='ArrowRight'?5:0))),
-          height:Math.max(0,Math.min(4000,size.height+(key==='ArrowUp'?-24:key==='ArrowDown'?24:0))),
-          canvas:Math.max(180,Math.min(4000,size.canvas+(key==='ArrowUp'?-24:key==='ArrowDown'?24:0)))
-        };
-        applySize(panel);
-      }
-      persist();
-    };
-    return grip;
-  }
-  for(const panel of panels){
-    const label=panel.querySelector('h2,summary').textContent;
-    panel.prepend(makeGrip(panel,'move','Déplacer '+label,'⠿'));
-    panel.append(makeGrip(panel,'resize','Redimensionner '+label,'↘'));
-  }
-  $('layout-undo').onclick=()=>{
-    if(!previousMove)return;
-    const {panel,zone,before}=previousMove;
-    zone.insertBefore(panel,before);
-    applySize(panel);
-    previousMove=null;$('layout-undo').disabled=true;persist();
-  };
-  $('layout-reset').onclick=()=>{
-    previousMove=null;$('layout-undo').disabled=true;
-    original.forEach((items,index)=>items.forEach(panel=>{
-      zones[index].append(panel);
-      delete sizes[panel.id];
-      applySize(panel);
-    }));
-    persist();
-  };
 }
-setupLayout();
+window.addEventListener('hashchange',()=>{
+  showPage();
+  window.scrollTo(0,0);
+  $('page-title').focus({preventScroll:true});
+});
+showPage();
 initialize();
 </script>
 </body>

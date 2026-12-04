@@ -110,6 +110,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/text-fonts.json":
+            self.respond(200, gzip.decompress(PAGE.with_name("text-fonts.json.gz").read_bytes()))
         elif self.path in NESTING_ASSETS:
             filename, content_type = NESTING_ASSETS[self.path]
             self.respond(200, PAGE.with_name(filename).read_bytes(), content_type)
