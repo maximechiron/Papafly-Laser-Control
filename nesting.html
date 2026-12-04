@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Papafly · Nesting textile</title>
+<style>
+:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#111615;color:#edf2eb;--surface:#191f1d;--line:#36413a;--raised:#222b27;--green:#b1e6b9;--muted:#a9b8ad;--danger:#ffb5ab}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}a{color:inherit}button:enabled,input[type=checkbox],input[type=file],summary{cursor:pointer}button:disabled{opacity:.42}
+button,input[type=number],select,.button,input::file-selector-button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:inherit}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,canvas:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+button.primary{color:#102518;background:var(--green);border-color:var(--green);font-weight:680}
+[hidden]{display:none!important}.compact{color:var(--muted);font-size:.82rem}.error{color:var(--danger)}.status{min-height:1.35em}
+.shell{max-width:1450px;margin:auto;padding:16px;display:grid;grid-template-columns:minmax(290px,350px) minmax(0,1fr);gap:14px;align-items:start}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,p{margin:0}h1{font-size:1.4rem}h2{font-size:1rem;margin-bottom:10px}
+.stack{display:grid;gap:12px;min-width:0}.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px;min-width:0}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.fields label{display:grid;gap:4px;font-size:.8rem;color:var(--muted)}input[type=number],select{width:100%;min-width:0}
+.actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.actions + p,.fields + p{margin-top:7px}
+.list{max-height:235px;overflow:auto;display:grid;gap:1px;margin-top:8px}
+.layer,.piece{display:grid;align-items:center;gap:6px;padding:4px 2px;border-bottom:1px solid var(--line)}
+.layer{grid-template-columns:auto minmax(0,1fr) auto;font-size:.85rem}.layer .compact{font-size:.73rem}
+.piece{grid-template-columns:44px minmax(0,1fr) 64px}.piece label{font-size:.83rem}.piece input{padding:4px 6px}
+.piece canvas{width:40px;height:30px}
+#source-file{width:100%;font-size:.85rem}
+.plot{padding:0;overflow:hidden}.plot-head,.plot-foot{padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.plot-head h2{margin:0}
+#preview{width:100%;height:clamp(370px,63vh,760px);display:block;touch-action:none;background:#101918;cursor:grab}
+#preview:active{cursor:grabbing}.plot-foot{border-top:1px solid var(--line)}
+#metrics{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--green)}
+.section-note{margin-top:7px}.filename{overflow-wrap:anywhere}
+@media(max-width:780px){.shell{grid-template-columns:minmax(0,1fr)}.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script src="/nesting.js" defer></script>
+</head>
+<body>
+<main class="shell">
+  <header><h1>Nesting textile</h1><a class="button" href="/">Console de découpe</a></header>
+  <div class="stack">
+    <section class="panel">
+      <h2>Patron DXF</h2>
+      <input id="source-file" type="file" accept=".dxf" aria-label="Importer un patron DXF">
+      <p class="compact status filename" id="source-status" role="status">Choisis un DXF pour afficher ses pièces.</p>
+    </section>
+    <section class="panel" id="selection" hidden>
+      <h2>Pièces et quantités</h2>
+      <div class="actions"><button id="all-pieces" type="button">Tout sélectionner</button><button id="no-pieces" type="button">Tout retirer</button></div>
+      <div id="pieces" class="list"></div>
+      <h2 class="section-note">Calques à conserver</h2>
+      <div id="layers" class="list"></div>
+      <p class="compact section-note" id="layer-note"></p>
+    </section>
+    <section class="panel">
+      <h2>Rouleau et placement</h2>
+      <div class="fields">
+        <label>Largeur X (mm)<input type="number" id="width" min="1" value="1930" required></label>
+        <label>Longueur Y max. (mm)<input type="number" id="length" min="1" value="1575" required></label>
+        <label>Marge périphérique (mm)<input type="number" id="margin" min="0" value="5" required></label>
+        <label>Écart entre pièces (mm)<input type="number" id="gap" min="0" value="5" required></label>
+        <label>Rotations autorisées
+          <select id="angles"><option value="0">0°</option><option value="0,180" selected>0° et 180°</option><option value="0,90,180,270">Quarts de tour</option></select>
+        </label>
+        <label>Recherche
+          <select id="effort"><option value="2">Rapide</option><option value="6" selected>Standard</option><option value="18">Approfondie</option></select>
+        </label>
+      </div>
+      <div class="actions"><button id="use-table" type="button">Dimensions de la table</button><button id="run" type="button" class="primary" disabled>Optimiser</button><button id="cancel" type="button" disabled>Garder le résultat actuel</button></div>
+      <p class="compact status" id="run-status" role="status"></p>
+    </section>
+    <section class="panel">
+      <h2>Exporter ou préparer</h2>
+      <div class="actions"><button id="export" type="button" disabled>Télécharger le DXF</button></div>
+      <details class="section-note">
+        <summary>Préparer le G-code pour la découpe</summary>
+        <div class="fields">
+          <label>Coupe (mm/min)<input type="number" id="cut-feed" min="1" placeholder="Vitesse" required></label>
+          <label>Coupe (%)<input type="number" id="cut-power" min="1" max="100" placeholder="Puissance" required></label>
+          <label>À vide (mm/min)<input type="number" id="travel" min="1" value="3000" required></label>
+          <label>Marquage (mm/min)<input type="number" id="mark-feed" min="1" placeholder="Si applicable"></label>
+          <label>Marquage (%)<input type="number" id="mark-power" min="1" max="100" placeholder="Si applicable"></label>
+        </div>
+        <button id="prepare" type="button" disabled>Préparer dans Papafly</button>
+      </details>
+      <p class="compact status" id="export-status" role="status"></p>
+    </section>
+  </div>
+  <section class="panel plot">
+    <div class="plot-head"><h2>Planche</h2><div class="actions">
+      <button id="fit" type="button">Cadrer</button><button id="rotate" type="button" disabled>Tourner la pièce</button>
+    </div></div>
+    <canvas id="preview" role="img" aria-label="Aperçu du placement des pièces sur le rouleau"></canvas>
+    <div class="plot-foot">
+      <span id="metrics">Aucune pièce placée</span>
+      <span class="compact">Glisse une pièce pour la déplacer · Molette pour zoomer</span>
+    </div>
+    <div class="plot-foot" id="remaining" hidden>
+      <p class="compact" id="remaining-list"></p>
+      <button id="remaining-next" type="button">Sélectionner les pièces restantes</button>
+    </div>
+  </section>
+</main>
+</body>
+</html>

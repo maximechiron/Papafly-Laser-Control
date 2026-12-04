@@ -61,6 +61,7 @@ input[type=file]::file-selector-button{background:var(--raised);color:var(--text
 .visual{padding:0;overflow:hidden}
 .visual .panel-header{padding:12px 15px;margin:0;border-bottom:1px solid var(--line)}
 .controls{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.controls .nesting-link{min-height:32px;padding:4px 8px;font-size:.78rem}
 .controls button{min-height:32px;padding:4px 8px;font-size:.78rem}
 .control-group{display:inline-flex}
 .control-group button+button{margin-left:-1px}
@@ -253,6 +254,7 @@ details[open] summary{margin-bottom:8px}
         <button id="zoom-out" aria-label="Réduire le zoom">−</button><button id="zoom-in" aria-label="Agrandir le zoom">+</button>
       </div>
       <button id="fit" title="Cadrer le parcours">Cadrer</button><button id="fit-table">Table</button>
+      <a class="button nesting-link" href="/nesting">Nesting</a>
       <button id="point-mode" aria-pressed="false" disabled>Pointer</button>
     </div></div>
     <div class="map"><canvas id="map" aria-label="Aperçu du parcours G-code. X vers la droite, Y vers le haut."></canvas><canvas id="head-overlay" aria-hidden="true"></canvas><div class="empty" id="empty"><strong>Charge un fichier G-code</strong></div></div>

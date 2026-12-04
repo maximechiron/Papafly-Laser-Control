@@ -1,0 +1,338 @@
+"""Read Papafly pattern pieces and export validated textile layouts."""
+
+from collections import Counter
+import math
+
+from dry_run import arc_geometry, numeric
+from dxf_import import UNIT_MM, entity_path, entity_records, group_number, inside, point, sections
+from workspace import bounded, positive
+
+
+OUTLINE = "CUT_OUTLINE"
+INNER = "CUT_INNER"
+EPSILON = 0.000001
+
+
+def bounds(points):
+    x, y = zip(*points)
+    return min(x), min(y), max(x), max(y)
+
+
+def encloses(outer, inner, gap=0):
+    a, b, c, d = outer
+    x, y, z, w = inner
+    return (a + gap - EPSILON <= x and b + gap - EPSILON <= y
+            and z <= c - gap + EPSILON and w <= d - gap + EPSILON)
+
+
+def signed_area(points):
+    x, y = points[0]
+    return sum((a - x) * (d - y) - (b - y) * (c - x)
+               for (a, b), (c, d) in zip(points, points[1:])) / 2
+
+
+def distance_to_edge_squared(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = dx * dx + dy * dy
+    t = max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) if length else 0
+    return (p[0] - a[0] - t * dx) ** 2 + (p[1] - a[1] - t * dy) ** 2
+
+
+def on_boundary(p, polygon):
+    return any(distance_to_edge_squared(p, a, b) <= EPSILON ** 2
+               for a, b in zip(polygon, polygon[1:]))
+
+
+def within(p, polygon):
+    return inside(p, polygon) or on_boundary(p, polygon)
+
+
+def flatten(path, factor):
+    """Sample curves to a maximum sagitta of 0.02 mm for the polygon model."""
+    points = [path[0][0]]
+    for start, end, center, clockwise in path:
+        if center is not None:
+            angle, direction, sweep, radius = arc_geometry(start, end, center, clockwise)
+            # sin(theta/4) is numerically stable at large radii.
+            step = 4 * math.asin(min(1, math.sqrt(0.01 / (radius * factor))))
+            count = max(4, math.ceil(sweep / step))
+            if count > 32768:
+                raise ValueError("Arc DXF trop grand pour le placement.")
+            x, y = center
+            points.extend((x + radius * math.cos(angle + direction * sweep * i / count),
+                           y + radius * math.sin(angle + direction * sweep * i / count))
+                          for i in range(1, count))
+        points.append(end)
+    return [(x * factor, y * factor) for x, y in points]
+
+
+def contour(data, kind, fields, factor):
+    if kind == "POINT":
+        if (group_number(data, 30, 0) != 0 or int(data.get(67, 0))
+                or tuple(group_number(data, code, default) for code, default in
+                         ((210, 0), (220, 0), (230, 1))) != (0, 0, 1)):
+            raise ValueError("POINT : le marquage doit être dans le plan XY de l’espace objet.")
+        return [tuple(n * factor for n in point(data, 10, 20))]
+    path = entity_path(kind, fields)
+    return flatten(path, factor) if path else []
+
+
+def local_points(points, origin):
+    x, y = origin
+    return [[round(a - x, 6), round(b - y, 6)] for a, b in points]
+
+
+def parse_nesting(raw):
+    try:
+        split = sections(raw)
+        header = split.get("HEADER", [])
+        units = next((int(header[i + 1][1]) for i, pair in enumerate(header[:-1])
+                      if pair == (9, "$INSUNITS") and header[i + 1][0] == 70), 0)
+        if units not in UNIT_MM:
+            raise ValueError("Unité DXF non prise en charge. Exporte le dessin en millimètres.")
+        factor = UNIT_MM[units]
+        piece_shapes, annotations = [], []
+        counts, unassigned = Counter(), Counter()
+        for kind, fields in entity_records(split["ENTITIES"]):
+            tags = dict(fields)
+            layer = tags.get(8, "0")
+            counts[layer] += 1
+            if kind not in {"LWPOLYLINE", "LINE", "CIRCLE", "ARC", "POINT"}:
+                if layer == OUTLINE:
+                    raise ValueError(f"{OUTLINE} : entité {kind} non prise en charge.")
+                unassigned[layer] += 1
+                continue
+            points = contour(tags, kind, fields, factor)
+            if not points or any(not math.isfinite(n) or abs(n) > 10 ** 9 for xy in points for n in xy):
+                raise ValueError(f"{layer} : tracé DXF dégénéré ou dimensions hors plage.")
+            if layer == OUTLINE:
+                if len(points) < 4 or points[0] != points[-1] or abs(signed_area(points)) <= EPSILON:
+                    raise ValueError(f"{OUTLINE} : chaque pièce doit avoir un contour fermé.")
+                if len(piece_shapes) >= 500:
+                    raise ValueError("Le fichier contient plus de 500 pièces.")
+                piece_shapes.append((points, bounds(points)))
+            else:
+                annotations.append((layer, points))
+    except (TypeError, OverflowError) as error:
+        raise ValueError("Géométrie DXF invalide.") from error
+    if not piece_shapes:
+        raise ValueError(f"Aucune pièce trouvée sur le calque {OUTLINE}.")
+    pieces = [{"id": f"p{i}", "label": f"Pièce {i}", "outline": local_points(polygon, box[:2]),
+               "marks": []} for i, (polygon, box) in enumerate(piece_shapes, 1)]
+    for layer, points in annotations:
+        box = bounds(points)
+        owners = [
+            i for i, (polygon, piece_box) in enumerate(piece_shapes)
+            if encloses(piece_box, box) and all(within(p, polygon) for p in points)
+            and not proper_crossing(points, polygon)
+        ]
+        if len(owners) != 1:
+            unassigned[layer] += 1
+            continue
+        i = owners[0]
+        pieces[i]["marks"].append({"layer": layer, "points": local_points(points, piece_shapes[i][1][:2])})
+    return {"pieces": pieces,
+            "layers": [{"name": layer, "count": count, "unassigned": unassigned[layer]}
+                       for layer, count in counts.items()]}
+
+
+def finite(value):
+    return type(value) in (float, int) and abs(value) <= 10 ** 6
+
+
+def rotation(point, angle):
+    x, y = point
+    if angle == 90:
+        return -y, x
+    if angle == 180:
+        return -x, -y
+    if angle == 270:
+        return y, -x
+    return x, y
+
+
+def placed_pieces(model, placements):
+    if not isinstance(placements, list) or not 1 <= len(placements) <= 500:
+        raise ValueError("Indique de 1 à 500 placements à exporter.")
+    by_id = {piece["id"]: piece for piece in model["pieces"]}
+    for placement in placements:
+        if not isinstance(placement, dict):
+            raise ValueError("Placement invalide.")
+        identifier = placement.get("id")
+        if not isinstance(identifier, str) or identifier not in by_id:
+            raise ValueError("Pièce inconnue dans le placement.")
+        x, y, angle = (placement.get(key) for key in ("x", "y", "angle"))
+        if not finite(x) or not finite(y) or min(x, y) < 0 or type(angle) is not int or angle not in (0, 90, 180, 270):
+            raise ValueError("Position ou rotation invalide.")
+        piece = by_id[identifier]
+        rotated = [rotation(p, angle) for p in piece["outline"]]
+        a, b, _, _ = bounds(rotated)
+
+        def transform(u, v):
+            return round(x + u - a, 6), round(y + v - b, 6)
+
+        yield {"label": piece["label"], "outline": [transform(*p) for p in rotated],
+               "marks": [{"layer": mark["layer"], "points": [transform(*rotation(p, angle)) for p in mark["points"]]}
+                         for mark in piece["marks"]]}
+
+
+def cross(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def opposite(a, b):
+    return a < -EPSILON and b > EPSILON or b < -EPSILON and a > EPSILON
+
+
+def near_boxes(a, b, gap):
+    return (a[0] <= b[2] + gap and b[0] <= a[2] + gap
+            and a[1] <= b[3] + gap and b[1] <= a[3] + gap)
+
+
+def proper_crossing(path, polygon):
+    edges = [(c, d, bounds((c, d))) for c, d in zip(polygon, polygon[1:])]
+    for a, b in zip(path, path[1:]):
+        box = bounds((a, b))
+        if any(near_boxes(box, edge_box, 0) and opposite(cross(a, b, c), cross(a, b, d))
+               and opposite(cross(c, d, a), cross(c, d, b)) for c, d, edge_box in edges):
+            return True
+    return False
+
+
+def collision(first, second, gap):
+    area_direction = signed_area(first) * signed_area(second)
+    squared = max(0, gap - EPSILON) ** 2
+    edges = [(c, d, bounds((c, d))) for c, d in zip(second, second[1:])]
+    for a, b in zip(first, first[1:]):
+        box = bounds((a, b))
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        axis = 0 if abs(dx) >= abs(dy) else 1
+        span = b[axis] - a[axis]
+        contacts = []
+        for c, d, edge_box in edges:
+            if not near_boxes(box, edge_box, gap):
+                continue
+            c_side, d_side = cross(a, b, c), cross(a, b, d)
+            if opposite(c_side, d_side) and opposite(cross(c, d, a), cross(c, d, b)):
+                return True
+            if squared and any(distance_to_edge_squared(p, start, end) < squared
+                               for p, start, end in ((c, a, b), (d, a, b), (a, c, d), (b, c, d))):
+                return True
+            if not squared and span:
+                for p, side in ((c, c_side), (d, d_side)):
+                    if abs(side) <= EPSILON and box[axis] < p[axis] < box[axis + 2]:
+                        contacts.append((p[axis] - a[axis]) / span)
+            if abs(c_side) <= EPSILON and abs(d_side) <= EPSILON:
+                common = min(box[axis + 2], edge_box[axis + 2]) - max(box[axis], edge_box[axis])
+                # Coincident edges can separate adjacent pieces. Interiors
+                # on the same side of a shared edge imply an overlap.
+                if common > EPSILON and (dx * (d[0] - c[0]) + dy * (d[1] - c[1])) * area_direction > 0:
+                    return True
+        if contacts:
+            # A segment can enter through the exact vertex of a second
+            # polygon without recording a proper edge crossing.
+            intervals = [0, *sorted(set(contacts)), 1]
+            for low, high in zip(intervals, intervals[1:]):
+                t = (low + high) / 2
+                p = (a[0] + dx * t, a[1] + dy * t)
+                if inside(p, second) and not on_boundary(p, second):
+                    return True
+    return (any(inside(p, second) and not on_boundary(p, second) for p in first[:-1])
+            or any(inside(p, first) and not on_boundary(p, first) for p in second[:-1]))
+
+
+def validate_nesting(model, placements, width, length, margin, gap):
+    if not all(finite(n) for n in (width, length, margin, gap)) or min(width, length) <= 0 or min(margin, gap) < 0:
+        raise ValueError("Dimensions, marge ou espacement invalides.")
+    roll = 0, 0, width, length
+    checked = []
+    used = 0
+    for piece in placed_pieces(model, placements):
+        polygon = piece["outline"]
+        box = bounds(polygon)
+        if not encloses(roll, box, margin):
+            raise ValueError(f"{piece['label']} dépasse la zone de placement.")
+        for other_polygon, other_box in checked:
+            if near_boxes(box, other_box, gap) and collision(polygon, other_polygon, gap):
+                raise ValueError(f"{piece['label']} chevauche une pièce ou ne respecte pas l’espacement.")
+        checked.append((polygon, box))
+        used = max(used, box[3])
+    return {"used_length": round(used + margin, 6)}
+
+
+def selection(model, layers):
+    names = {layer["name"] for layer in model["layers"]}
+    if not isinstance(layers, list) or any(not isinstance(layer, str) or layer not in names for layer in layers):
+        raise ValueError("Sélection de calques invalide.")
+    return set(layers)
+
+
+def nesting_dxf(model, placements, layers):
+    chosen = selection(model, layers)
+    layer_names = sorted(chosen | {OUTLINE, "0"})
+    lines = []
+
+    def emit(*values):
+        lines.extend(str(v) for v in values)
+
+    def layer_text(value):
+        return "".join(c if ord(c) < 128 else r"\U+%04X" % ord(c) for c in value)
+
+    emit(0, "SECTION", 2, "HEADER", 9, "$ACADVER", 1, "AC1015", 9, "$INSUNITS", 70, 4, 0, "ENDSEC")
+    emit(0, "SECTION", 2, "TABLES", 0, "TABLE", 2, "LAYER", 70, len(layer_names))
+    for layer in layer_names:
+        emit(0, "LAYER", 100, "AcDbSymbolTableRecord", 100, "AcDbLayerTableRecord",
+             2, layer_text(layer), 70, 0, 62, 7, 6, "CONTINUOUS")
+    emit(0, "ENDTAB", 0, "ENDSEC", 0, "SECTION", 2, "ENTITIES")
+    for piece in placed_pieces(model, placements):
+        geometry = [(OUTLINE, piece["outline"]), *((mark["layer"], mark["points"]) for mark in piece["marks"]
+                                                   if mark["layer"] in chosen)]
+        for layer, points in geometry:
+            if len(points) == 1:
+                x, y = points[0]
+                emit(0, "POINT", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPoint",
+                     10, numeric(x), 20, numeric(y), 30, 0)
+                continue
+            closed = points[0] == points[-1]
+            vertices = points[:-1] if closed else points
+            emit(0, "LWPOLYLINE", 100, "AcDbEntity", 8, layer_text(layer), 100, "AcDbPolyline",
+                 90, len(vertices), 70, int(closed))
+            for x, y in vertices:
+                emit(10, numeric(x), 20, numeric(y))
+    emit(0, "ENDSEC", 0, "EOF")
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
+def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power, travel):
+    chosen = selection(model, layers)
+    positive(feed, "Vitesse de coupe")
+    positive(travel, "Vitesse à vide")
+    cut = bounded(power, 1, 100, "Puissance de coupe (%)") * 255 // 100
+    marking = bool(chosen - {OUTLINE, INNER})
+    if marking:
+        positive(mark_feed, "Vitesse de marquage")
+        engrave = bounded(mark_power, 1, 100, "Puissance de marquage (%)") * 255 // 100
+    placed = list(placed_pieces(model, placements))
+    lines = ["G21", "G90", "M5"]
+
+    def xy(p):
+        return f"X{numeric(p[0])} Y{numeric(p[1])}"
+
+    def write_path(points, pwm, speed):
+        lines.extend((f"G0 {xy(points[0])} F{travel}", f"M3 S{pwm}"))
+        if len(points) == 1:
+            lines.append("G4 P20")
+        else:
+            lines.extend(f"G1 {xy(p)} F{speed}" for p in points[1:])
+        lines.append("M5")
+
+    for piece in placed:
+        for mark in piece["marks"]:
+            if mark["layer"] in chosen - {OUTLINE, INNER}:
+                write_path(mark["points"], engrave, mark_feed)
+    for piece in placed:
+        holes = [mark["points"] for mark in piece["marks"] if mark["layer"] == INNER and INNER in chosen]
+        for points in sorted(holes, key=lambda p: abs(signed_area(p))):
+            write_path(points, cut, feed)
+        write_path(piece["outline"], cut, feed)
+    return ("\n".join(lines) + "\n").encode("ascii")

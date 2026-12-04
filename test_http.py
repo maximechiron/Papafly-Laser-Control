@@ -32,7 +32,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.server = SimpleNamespace(authorization=b"Basic " + base64.b64encode(b"papafly:test-password"),
                                       workspace=Workspace(Path(directory.name) / "workspace.sqlite"),
-                                      dry_run=DryRun())
+                                      dry_run=DryRun(), sd_status_cache={"state":"offline"})
 
     def request(self, method, path, body=b"", headers=None, authenticated=True):
         request_headers = {"Content-Length": str(len(body)), **(headers or {})}
@@ -69,3 +69,31 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"M3 S76", program)
         self.assertEqual(program.splitlines()[-1], b"M5")
+
+
+    def test_nesting_page_and_assets_remain_authenticated(self):
+        for path in ("/nesting", "/nesting.js", "/nesting-worker.js"):
+            self.assertEqual(self.request("GET", path, authenticated=False)[0], 401)
+            status, headers, _ = self.request("GET", path)
+            self.assertEqual(status, 200)
+            self.assertIn(b"worker-src 'self'", headers)
+
+    def test_nesting_import_export_and_prepare_share_validated_placements(self):
+        points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
+        drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points)
+        headers = {"X-Papafly-Request": "1"}
+        status, _, reply = self.request("POST", "/api/nesting-import", drawing, headers)
+        self.assertEqual(status, 200)
+        piece_id = json.loads(reply)["pieces"][0]["id"]
+        payload = {"source": base64.b64encode(drawing).decode(), "placements": [
+            {"id": piece_id, "x": 5, "y": 5, "angle": 0}],
+            "width": 100, "length": 100, "margin": 5, "gap": 5, "layers": [],
+            "feed": 800, "power": 30, "travel": 3000}
+        status, _, result = self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertIn(b"CUT_OUTLINE", result)
+        status, _, result = self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)
+        self.assertEqual(status, 200)
+        self.assertTrue(json.loads(result)["can_download"])
+        payload["placements"].append(dict(payload["placements"][0]))
+        self.assertEqual(self.request("POST", "/api/nesting-export", json.dumps(payload).encode(), headers)[0], 400)

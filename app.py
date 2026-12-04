@@ -24,6 +24,13 @@ from usb_motion import POSITION, MotionRejected, MotionTest
 
 MAX_UPLOAD = 2 * 1024 * 1024
 PAGE = Path(__file__).with_name("index.html")
+NESTING_LIMIT = 12 * 1024 * 1024
+NESTING_ROUTES = {"/api/nesting-import", "/api/nesting-export", "/api/nesting-prepare"}
+NESTING_ASSETS = {
+    "/nesting": ("nesting.html", "text/html; charset=utf-8"),
+    "/nesting.js": ("nesting.js", "text/javascript; charset=utf-8"),
+    "/nesting-worker.js": ("nesting-worker.js", "text/javascript; charset=utf-8"),
+}
 
 
 class Simulator:
@@ -85,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
-                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'")
+                         "default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self'; frame-ancestors 'none'")
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
@@ -103,6 +110,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             self.respond(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path in NESTING_ASSETS:
+            filename, content_type = NESTING_ASSETS[self.path]
+            self.respond(200, PAGE.with_name(filename).read_bytes(), content_type)
         elif self.path == "/api/settings":
             self.respond(200, self.server.workspace.settings())
         elif self.path == "/api/library":
@@ -252,11 +262,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "-1"))
-            if not 0 < size <= MAX_UPLOAD:
-                raise ValueError("Taille de requête invalide (maximum 2 Mio).")
+            limit = NESTING_LIMIT if self.path in NESTING_ROUTES else MAX_UPLOAD
+            if not 0 < size <= limit:
+                raise ValueError(f"Taille de requête invalide (maximum {limit // (1024*1024)} Mio).")
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ValueError("Requête incomplète.")
+            if self.path in NESTING_ROUTES:
+                self.handle_nesting(data)
+                return
             if self.path == "/api/file":
                 filename = self.headers.get("X-Filename", "decoupe.gcode")
                 filename = unquote(filename)
@@ -512,6 +526,40 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(400, {"error": str(error)})
             return
         self.respond(200, {"ok": True})
+
+    def handle_nesting(self, data):
+        from nesting import nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
+
+        if self.path == "/api/nesting-import":
+            self.respond(200, parse_nesting(data))
+            return
+        job = json.loads(data)
+        if not isinstance(job, dict) or not isinstance(job.get("source"), str):
+            raise ValueError("Le projet de nesting est incomplet.")
+        model = parse_nesting(base64.b64decode(job["source"], validate=True))
+        placements, layers = job.get("placements"), job.get("layers")
+        if not isinstance(layers, list) or not all(isinstance(layer, str) for layer in layers):
+            raise ValueError("La liste des calques est invalide.")
+        if not isinstance(placements, list) or not placements:
+            raise ValueError("Place au moins une pièce avant de continuer.")
+        validate_nesting(model, placements, job.get("width"), job.get("length"), job.get("margin"), job.get("gap"))
+        if self.path == "/api/nesting-export":
+            content = nesting_dxf(model, placements, layers)
+            self.respond(200, content, "application/octet-stream",
+                         {"Content-Disposition": 'attachment; filename="Papafly-nesting.dxf"'})
+            return
+        if self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
+            raise ValueError("Attends la fin du travail SD avant de remplacer la préparation.")
+        content = nesting_gcode(model, placements, layers, job.get("feed"), job.get("power"),
+                                job.get("mark_feed"), job.get("mark_power"), job.get("travel"))
+        name = "Papafly-nesting.gcode"
+        table = self.server.workspace.settings()["table"]
+        plan = prepare(content, table["x"], table["y"], 600)
+        if plan.sd_lines is None:
+            raise ValueError("La planche ne peut pas être préparée pour la découpe SD.")
+        source = self.server.workspace.add(name, content)
+        self.server.dry_run.load(plan, name, source["id"])
+        self.respond(200, self.server.dry_run.status())
 
 
 if __name__ == "__main__":

@@ -114,9 +114,44 @@ chiffre est continu, le deuxième en tirets et les suivants en points.
 sont proposés par défaut. Le plafond laser du travail peut réduire la
 puissance. Le programme ramène la tête à X0 Y0, faisceau coupé.
 
+## Nesting textile
+
+Dans la console, ouvre **Parcours XY → Nesting**. La page de travail est
+séparée. Le Pi lit le DXF et vérifie l’export. Ton navigateur effectue
+l’optimisation en arrière-plan sur ton ordinateur.
+
+1. Importe un DXF texte dont les pièces sont des contours fermés sur
+   `CUT_OUTLINE`. Choisis les quantités et coche les calques à conserver.
+   Les trous, marquages et autres tracés attribués suivent leur pièce.
+2. Saisis la largeur X, la longueur Y disponible, la marge, l’espacement
+   et les rotations autorisées. Le bouton **Dimensions de la table**
+   reprend la taille de table enregistrée dans Papafly.
+3. Clique sur **Optimiser**. Garde le meilleur résultat en cours ou attends
+   la fin de la recherche. Tu peux déplacer et tourner les pièces.
+   `Ctrl+Z` ou `⌘Z` annule le dernier ajustement.
+4. Télécharge un DXF avec les calques choisis ou **Préparer dans Papafly**
+   avec des puissances et vitesses explicites. Le serveur vérifie les
+   limites et l’espacement au moment de l’export. Si des pièces restent
+   à placer, la console demande une confirmation avant d’exporter le lot.
+   Une fois ce lot exporté, **Sélectionner les pièces restantes** prépare
+   la sélection suivante.
+5. Le G-code découpe les trous sélectionnés avant le contour extérieur.
+   Les autres calques choisis sont gravés avant la découpe. Les points
+   sélectionnés sont marqués par un arrêt de 20 ms à la puissance de
+   marquage saisie. Les éléments hors pièce ne sont pas emportés dans
+   le placement.
+
+Un placement sur un rouleau plus long que la table peut être téléchargé
+en DXF. Pour préparer directement une découpe, le lot doit tenir sur la
+table enregistrée. Les courbes DXF sont converties en polylignes avec une
+tolérance de flèche de 0,02 mm pour le placement. Le moteur cherche des
+solutions sur une grille et peut laisser des pièces de côté même si un
+autre agencement les ferait tenir.
+
 ## Vérifier le code
 
 ```sh
 python3 -m unittest
+node test_nesting_worker.js
 bash -n installer-service.sh
 ```
