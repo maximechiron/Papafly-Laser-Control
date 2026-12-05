@@ -193,6 +193,14 @@ details[open] summary{margin-bottom:8px}
 .project-choice[aria-pressed=true]{border-color:#77ab8c;background:#253b31}
 .project-sheet-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
 .project-sheet-row .button{font-size:.75rem}
+.project-sheet-row:has(.project-sheet-material){grid-template-columns:minmax(0,1fr) minmax(125px,200px) auto}
+.project-sheet-material{display:grid;min-width:0;gap:3px;color:var(--muted);font-size:.73rem}
+.project-sheet-material select{width:100%;min-width:0;font-size:.83rem}
+@media(max-width:680px){
+  .project-sheet-row:has(.project-sheet-material){grid-template-columns:minmax(0,1fr) auto}
+  .project-sheet-row:has(.project-sheet-material) .project-choice{grid-column:1/-1}
+  .project-sheet-row:has(.project-sheet-material) .button{align-self:end}
+}
 .project-selection{margin-top:13px;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--base)}
 .project-selection .actions{margin-top:8px}
 .project-manage{margin-top:12px;font-size:.82rem;color:var(--muted)}
@@ -408,10 +416,6 @@ details[open] summary{margin-bottom:8px}
       <div id="project-files" class="project-list"></div>
       <div class="project-selection">
         <strong id="project-board-title">Planche sélectionnée</strong>
-      <label id="project-run-material-field" class="project-field" hidden>Matière de cette planche
-        <select id="project-run-material"></select>
-        <span class="compact" id="project-run-recipe"></span>
-      </label>
         <p id="project-instructions" class="compact"></p>
         <p id="project-message" class="compact status" role="status"></p>
         <div class="actions">
@@ -2119,11 +2123,10 @@ function updateProjects(){
   const project=currentProject(), board=selectedBoard(project), locked=projectLocked();
   const ticket=projectTicket, onPrepared=ticket&&projectRevision===dryState.revision&&verified;
   const canConfirm=projectStarted&&!locked&&sdState==='idle';
-  for(const button of document.querySelectorAll('[data-project-choice], [data-sheet-choice]')){
+  for(const button of document.querySelectorAll('[data-project-choice], [data-sheet-choice], [data-sheet-material]')){
     button.disabled=locked||projectStarted;
   }
   $('project-search').disabled=locked||projectStarted;
-  $('project-run-material').disabled=locked||projectStarted;
   $('project-create-open').disabled=locked||projectStarted;
   $('project-resume').disabled=locked||projectStarted||!project||nextSheet(project)<0;
   $('project-open').disabled=locked||projectStarted||!board;
@@ -2175,32 +2178,22 @@ function renderProjectList(){
   list.replaceChildren(...buttons);
   if(!buttons.length)list.textContent=filter?'Aucun projet trouvé.':'Aucun projet enregistré.';
 }
-function renderProjectRecipe(sheet){
-  const name=sheet.material||'';
-  const profile=materials.find(entry=>entry.name===name);
-  $('project-run-recipe').textContent=profile
-    ?'Coupe '+(profile.feed?profile.feed+' mm/min':'du fichier')+' · À vide '+
-      (profile.travel?profile.travel+' mm/min':'du fichier')+' · Puissance '+
-      (profile.power_cap?'plafonnée à '+profile.power_cap+' %':'du fichier')
-    :'Vitesses et puissance du fichier G-code.';
-  $('project-instructions').textContent='Déroule '+(name||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
-}
-$('project-run-material').onchange=async event=>{
-  const project=currentProject(), board=selectedBoard(project);
-  if(!board||projectLocked()||projectStarted)return;
-  const material=event.target.value;
+async function saveSheetMaterial(project,index,material){
+  if(projectLocked()||projectStarted)return;
   projectWorking=true;updateProjects();
   try{
-    const reply=await request('/api/project-material',JSON.stringify({id:project.id,sheet:board.index,material}));
-    resetBoard();
+    const reply=await request('/api/project-material',JSON.stringify({id:project.id,sheet:index,material}));
+    if(index===selectedSheet)resetBoard();
     projectList=reply.projects;
-    renderProjectBoards();
-    $('project-message').textContent='Matière enregistrée pour cette planche.';
+    $('project-message').textContent='Matière enregistrée pour la planche '+(index+1)+'.';
   }catch(error){
-    renderProjectBoards();
     $('project-message').textContent=error.message;
-  }finally{projectWorking=false;updateLaunch();}
-};
+  }finally{
+    projectWorking=false;
+    renderProjectBoards();updateLaunch();
+    $('project-files').querySelector('[data-sheet-material="'+index+'"]')?.focus();
+  }
+}
 function renderProjectBoards(){
   const project=currentProject(), selected=selectedBoard(project);
   $('project-empty').hidden=Boolean(project);
@@ -2223,18 +2216,25 @@ function renderProjectBoards(){
     download.className='button';download.textContent='G-code';
     download.href='/api/library-file/'+encodeURIComponent(sheet.id);
     download.setAttribute('aria-label','Télécharger le G-code de la planche '+(index+1));
-    row.append(button,download);
+    row.append(button);
+    if(sheet.source==='gcode'){
+      const label=document.createElement('label'), picker=document.createElement('select');
+      label.className='project-sheet-material';label.textContent='Matière';
+      picker.dataset.sheetMaterial=String(index);
+      picker.setAttribute('aria-label','Matière de la planche '+(index+1));
+      picker.replaceChildren(new Option('Réglages du fichier',''),
+        ...materials.map(profile=>new Option(profile.name,profile.name)));
+      picker.value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
+      picker.onchange=()=>saveSheetMaterial(project,index,picker.value);
+      label.append(picker);row.append(label);
+    }
+    row.append(download);
     return row;
   }));
   if(selected){
     const {sheet,done,index}=selected, complete=done>=sheet.copies;
     $('project-board-title').textContent='Planche '+(index+1)+' · '+(complete?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies);
-    $('project-run-material-field').hidden=sheet.source!=='gcode';
-    const picker=$('project-run-material');
-    picker.replaceChildren(new Option('Réglages du fichier G-code',''),
-      ...materials.map(profile=>new Option(profile.name,profile.name)));
-    picker.value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
-    renderProjectRecipe(sheet);
+    $('project-instructions').textContent='Déroule '+(sheet.material||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
     $('project-open').textContent=complete?'Préparer une recoupe':'Préparer cette planche';
   }
 }

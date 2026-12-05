@@ -138,8 +138,8 @@ bibliothèque. Donne un nom au projet puis indique l’ordre, la matière par
 défaut et le nombre de découpes de chaque planche. Le Pi vérifie les fichiers
 avant d’enregistrer le projet.
 
-Pour un projet G-code, sélectionne une planche et choisis **Matière de cette
-planche**. Le profil est enregistré et appliqué à la prochaine préparation. Les avances de coupe et à vide et le plafond
+Pour un projet G-code, choisis la **Matière** directement sur la ligne de la
+planche. Le profil est enregistré et appliqué à la prochaine préparation. Les avances de coupe et à vide et le plafond
 laser viennent du profil si ces valeurs sont renseignées. Les réglages
 manquants, les impulsions et les pauses restent ceux du fichier d’origine.
 Le fichier téléchargeable dans le projet conserve ses octets d’origine.
