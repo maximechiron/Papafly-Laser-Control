@@ -346,7 +346,7 @@ function runNesting(input, update) {
       const [x, y] = piece.outline[i], [a, b] = piece.outline[(i + 1) % piece.outline.length];
       area += x * b - y * a;
     }
-    const orientations = (multiTable && piece.quantity > 1 ? [false, true] : [false]).map(mirror => {
+    const orientations = (multiTable && input.mirrorCopies !== false && piece.quantity > 1 ? [false, true] : [false]).map(mirror => {
       const variants = angles.map(angle => ({...rotatedOutline(piece.outline, angle, multiTable, mirror), angle}))
         .filter(variant => fits(variant, usableWidth, usableLength));
       const longest = variants[0] ? Math.max(variants[0].width, variants[0].height) : 0;

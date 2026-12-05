@@ -34,10 +34,10 @@ async function test(){
     removeAttribute(){delete this.value;}
   }]));
   const source=fs.readFileSync(require.resolve('./nesting.js'),'utf8');
-  const handlers=source.slice(source.indexOf('function uploadDXF'),source.indexOf("$('source-file').onchange"));
+  const handlers=source.slice(source.indexOf('function uploadNesting'),source.indexOf("$('source-file').onchange"));
   const app=vm.createContext({XMLHttpRequest:Request,$:id=>nodes[id]});
   vm.runInContext(handlers,app);
-  const successful=app.uploadDXF({},app.importProgress);
+  const successful=app.uploadNesting(app.importProgress);
   assert.equal(successful.request.path,'/api/nesting-import');
   successful.request.upload.onprogress({lengthComputable:true,loaded:50,total:200});
   assert.equal(nodes['source-meter'].value,25);
@@ -49,12 +49,12 @@ async function test(){
   successful.request.response={pieces:[{id:'p1'}],layers:[]};
   successful.request.onload();
   assert.equal((await successful.completed).pieces[0].id,'p1');
-  const failed=app.uploadDXF({},()=>{});
+  const failed=app.uploadNesting(()=>{});
   failed.request.status=400;
   failed.request.response={error:'DXF invalide'};
   failed.request.onload();
   await assert.rejects(failed.completed,/DXF invalide/);
-  const stalled=app.uploadDXF({},()=>{});
+  const stalled=app.uploadNesting(()=>{});
   stalled.request.ontimeout();
   await assert.rejects(stalled.completed,/délai prévu/);
   console.log('Import DXF : progression mesurée, analyse, succès, refus et délai vérifiés.');

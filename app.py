@@ -601,17 +601,42 @@ class Handler(BaseHTTPRequestHandler):
         identifier = workspace.save_project(data.get("name"), prepared)
         self.respond(200, {"id": identifier, "projects": workspace.projects()})
 
+    @staticmethod
+    def nesting_sources(job):
+        from nesting import combine_nesting, parse_gcode_nesting, parse_nesting
+
+        sources = job.get("sources") if isinstance(job, dict) else None
+        if sources is None and isinstance(job, dict) and isinstance(job.get("source"), str):
+            return parse_nesting(base64.b64decode(job["source"], validate=True))
+        if not isinstance(sources, list) or not 1 <= len(sources) <= 24:
+            raise ValueError("Ajoute de 1 à 24 fichiers DXF ou G-code.")
+        models = []
+        for source in sources:
+            if not isinstance(source, dict) or not isinstance(source.get("name"), str) or not isinstance(source.get("content"), str):
+                raise ValueError("Fichier de projet incomplet.")
+            name = clean_filename(source["name"])
+            suffix = Path(name).suffix.lower()
+            if suffix not in {".dxf", ".gcode", ".gco", ".g", ".nc"}:
+                raise ValueError(f"{name} · format de fichier non pris en charge.")
+            try:
+                content = base64.b64decode(source["content"], validate=True)
+                parse = parse_nesting if suffix == ".dxf" else parse_gcode_nesting
+                models.append((name, parse(content)))
+            except ValueError as error:
+                raise ValueError(f"{name} · {error}") from error
+        return combine_nesting(models)
+
     def handle_nesting(self, data):
         from nesting import parse_nesting
 
         if self.path == "/api/nesting-import":
-            self.respond(200, parse_nesting(data))
+            model = (self.nesting_sources(json.loads(data)) if self.headers.get("Content-Type") == "application/json"
+                     else parse_nesting(data))
+            self.respond(200, model)
             return
         job = json.loads(data)
-        if not isinstance(job, dict) or not isinstance(job.get("source"), str):
-            raise ValueError("Le projet de nesting est incomplet.")
         settings = self.server.workspace.settings()
-        model = parse_nesting(base64.b64decode(job["source"], validate=True))
+        model = self.nesting_sources(job)
         if self.path == "/api/nesting-project":
             sheets = job.get("sheets")
             if not isinstance(sheets, list) or not 1 <= len(sheets) <= 100:

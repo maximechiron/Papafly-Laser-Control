@@ -110,14 +110,15 @@ window.addEventListener('load',()=>{
   </div>
   <div class="stack panel-zone" id="nesting-panels">
     <section class="panel" id="source-panel">
-      <h2>Patron DXF</h2>
-      <input id="source-file" type="file" disabled accept=".dxf" aria-label="Importer un patron DXF">
+      <h2>Fichiers du projet</h2>
+      <input id="source-file" type="file" disabled multiple accept=".dxf,.gcode,.gco,.g,.nc" aria-label="Ajouter des fichiers DXF ou G-code">
       <p class="compact status filename" id="source-status" role="status">Chargement de l’outil Nesting…</p>
       <div id="source-progress" class="source-progress" hidden>
-        <progress id="source-meter" max="100" aria-label="Progression de l’import DXF"></progress>
+        <progress id="source-meter" max="100" aria-label="Progression de l’import des fichiers"></progress>
         <span id="source-percent" aria-hidden="true"></span>
       </div>
-      <noscript><p class="error">Active JavaScript pour importer un patron.</p></noscript>
+      <button id="source-reset" type="button" disabled>Vider les fichiers</button>
+      <noscript><p class="error">Active JavaScript pour importer des fichiers.</p></noscript>
     </section>
     <section class="panel" id="selection" hidden>
       <h2>Pièces et quantités</h2>
@@ -129,7 +130,7 @@ window.addEventListener('load',()=>{
       </div>
       <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button><button id="exclude-selection" type="button" class="error" disabled>Exclure la sélection</button><button id="restore-exclusion" type="button" hidden>Annuler l’exclusion</button></div>
       <p class="compact status" id="material-assign-status" role="status"></p>
-      <p class="compact">Deux copies donnent une pièce d’origine et sa version miroir.</p>
+      <label class="compact"><input id="mirror-copies" type="checkbox" checked> Alterner les copies en miroir</label>
       <h2 class="section-note">Calques à conserver</h2>
       <div id="layers" class="list"></div>
       <p class="compact section-note" id="layer-note"></p>

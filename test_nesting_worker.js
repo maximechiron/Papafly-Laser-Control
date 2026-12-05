@@ -123,6 +123,9 @@ function pack(pieces, options = {}) {
   assert.equal(copies.filter(copy=>copy.mirror===true).length,2);
   assert.equal(copies.filter(copy=>!copy.mirror).length,3);
   assert.deepEqual(mirrored.unplaced,[]);
+  const identical=pack([asymmetric],{mode:'tables-x',width:12,length:10,margin:1,gap:1,angles:[0,90],mirrorCopies:false});
+  assert.equal(identical.sheets.flatMap(sheet=>sheet.placements).length,5);
+  assert.ok(identical.sheets.every(sheet=>sheet.placements.every(copy=>!copy.mirror)));
   const legacy=pack([asymmetric],{width:25,length:25,angles:[0,90]});
   assert.equal(legacy.placements.length,5);
   assert.ok(legacy.placements.every(copy=>!copy.mirror));

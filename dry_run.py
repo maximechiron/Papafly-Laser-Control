@@ -58,8 +58,16 @@ def numeric(value):
     return f"{value:.6f}".rstrip("0").rstrip(".")
 
 
-def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_cap=None):
-    if not (1 <= width <= 2500 and 1 <= height <= 1700):
+def arc_sample_count(radius, sweep, tolerance):
+    step = 4 * math.asin(min(1, math.sqrt(tolerance / (2 * radius))))
+    count = max(4, math.ceil(sweep / step))
+    if count > 32768:
+        raise ValueError("Arc trop grand pour le placement.")
+    return count
+
+
+def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_cap=None, *, geometry_paths=None):
+    if geometry_paths is None and not (1 <= width <= 2500 and 1 <= height <= 1700):
         raise ValueError("Dimensions de table hors plage. Saisis X de 1 à 2500 mm et Y de 1 à 1700 mm.")
     if not 60 <= speed <= 2400:
         raise ValueError("Vitesse d’essai hors plage.")
@@ -84,12 +92,25 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
     sd_valid = True
     sd_lines = ["M5", "G21", "G90"]
     sd_move_lines = []
+    stroke, dwell = [], None
+    geometry_points = 0
+
+    def close_stroke():
+        nonlocal stroke, dwell
+        if stroke:
+            geometry_paths.append(stroke)
+        elif dwell is not None:
+            geometry_paths.append([dwell])
+        stroke, dwell = [], None
+
     for line, _, code, args in read_commands(raw):
         if code == "G4":
             duration = dwell_milliseconds(line, args)
             sd_lines.append(f"G4 P{duration}")
             nominal_seconds += duration / 1000
             power_seen |= powered and duration > 0
+            if geometry_paths is not None and powered and duration:
+                dwell = tuple(position)
             continue
         if code in {"M3", "M5", "G17", "G21", "G90", "G91"}:
             if set(args) - ({"S"} if code == "M3" else set()):
@@ -101,9 +122,13 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
                 source_power = max(source_power, int(power))
                 power = min(int(power), max_pwm)
                 effective_power = max(effective_power, power)
+                if geometry_paths is not None and powered and not power:
+                    close_stroke()
                 powered = power > 0
                 sd_lines.append(f"M3 S{power}" if "S" in args or max_pwm < 255 else "M3")
             elif code == "M5":
+                if geometry_paths is not None:
+                    close_stroke()
                 powered = False
                 sd_lines.append("M5")
             if code in {"G90", "G91"}:
@@ -139,7 +164,8 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
             path_command = command
             initial, direction, sweep, radius = geometry
             distance = sweep * radius
-            count = max(2, min(32, math.ceil(sweep / (math.pi / 16))))
+            count = (arc_sample_count(radius, sweep, .02) if geometry_paths is not None and powered
+                     else max(2, min(32, math.ceil(sweep / (math.pi / 16)))))
             drawing = [position]
             for sample in range(1, count):
                 angle = initial + direction * sweep * sample / count
@@ -150,7 +176,10 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
             # Rounded I/J exports can put an arc extremum a fraction of a
             # motor step over a boundary. Programmed endpoints stay strict.
             tolerance = .001 if index else 0
-            if not (-tolerance <= x <= width + tolerance and -tolerance <= y <= height + tolerance):
+            if geometry_paths is not None:
+                if not all(math.isfinite(value) and abs(value) <= 10 ** 6 for value in (x, y)):
+                    raise ValueError(f"Ligne {line} : coordonnées hors plage.")
+            elif not (-tolerance <= x <= width + tolerance and -tolerance <= y <= height + tolerance):
                 raise ValueError(
                     f"Ligne {line} : X {numeric(x)} mm, Y {numeric(y)} mm "
                     f"hors de la table configurée ({width} × {height} mm)."
@@ -160,6 +189,23 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
         if len(commands) > 16000:
             raise ValueError("Ce fichier dépasse la limite de 16 000 segments.")
         preview.append([powered, drawing])
+        if geometry_paths is not None and powered:
+            if code == "G0":
+                raise ValueError(f"Ligne {line} : déplacement rapide avec le laser allumé.")
+            if not stroke:
+                stroke = [tuple(position)]
+            for sample in map(tuple, drawing[1:]):
+                if sample != stroke[-1]:
+                    stroke.append(sample)
+            geometry_points += len(drawing)
+            if geometry_points > 100000:
+                raise ValueError("Le fichier contient trop de points pour le placement.")
+            if len(stroke) > 3 and math.dist(stroke[0], stroke[-1]) <= .001:
+                stroke[-1] = stroke[0]
+                close_stroke()
+                # A pause at the start of a completed outline is not a point mark.
+                dwell = None
+
         override = cut_speed if powered else travel_speed
         sd_feed = original_feed if override is None else override
         if powered:
@@ -171,6 +217,10 @@ def prepare(raw, width, height, speed, cut_speed=None, travel_speed=None, power_
             nominal_seconds += distance * 60 / sd_feed
         sd_move_lines.append(len(sd_lines) - 1)
         position = target
+    if geometry_paths is not None:
+        if powered:
+            raise ValueError("Le fichier laisse le laser allumé en fin de programme.")
+        close_stroke()
     if not commands:
         raise ValueError("Aucun déplacement XY trouvé.")
     sd_lines.append("M5")

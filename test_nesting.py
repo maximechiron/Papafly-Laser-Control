@@ -2,7 +2,7 @@ import unittest
 
 from dry_run import prepare
 from dxf_import import FINISH_LAYER, convert_dxf, entity_records, sections
-from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_nesting, validate_nesting
+from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_gcode_nesting, parse_nesting, validate_nesting
 
 
 def shape(layer, points):
@@ -50,6 +50,22 @@ class NestingTests(unittest.TestCase):
         outline[-1] = (20, 0.1)
         with self.assertRaisesRegex(ValueError, "contour fermé"):
             parse_nesting(dxf(outline))
+
+    def test_gcode_import_extracts_arcs_holes_and_marks_without_travel(self):
+        raw = (b"G21\nG90\nG0 X-10 Y-10 F3000\nM3 S70\n"
+               b"G1 X20 Y-10 F800\nG1 X20 Y20\nG1 X-10 Y20\nG1 X-10 Y-10\nM5\n"
+               b"G0 X8 Y5\nM3 S70\nG3 X8 Y5 I-3 J0 F800\nM5\n"
+               b"G0 X0 Y5\nM3 S50\nG4 P2\nM5\nG0 X40 Y40\n")
+        model = parse_gcode_nesting(raw)
+        piece, = model["pieces"]
+        self.assertEqual(piece["origin"], [-10, -10])
+        self.assertEqual(piece["outline"][-1], [0, 0])
+        holes, points = piece["marks"]
+        self.assertEqual(holes["layer"], "CUT_INNER")
+        self.assertGreater(len(holes["points"]), 20)
+        self.assertEqual(points, {"layer": "MARK_GCODE", "points": [[10, 15]]})
+        with self.assertRaisesRegex(ValueError, "Aucun contour fermé"):
+            parse_gcode_nesting(b"G0 X10 F3000\nM3 S60\nG1 X20 F800\nM5\n")
 
     def test_imports_normalized_parts_and_keeps_track_of_unassigned_marks(self):
         self.assertEqual(len(self.model["pieces"]), 1)

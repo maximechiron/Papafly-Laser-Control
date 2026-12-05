@@ -182,6 +182,17 @@ Dans le menu Atelier, ouvre **Nesting textile**. La page de travail est
 séparée. Le Pi lit le DXF et vérifie l’export. Ton navigateur effectue
 l’optimisation en arrière-plan sur ton ordinateur.
 
+Ajoute plusieurs fichiers en une seule fois ou ajoute-les au fur et à mesure.
+Les pièces de tous les fichiers peuvent être placées ensemble. Pour répéter
+un motif, augmente la quantité. Décoche **Alterner les copies en miroir** pour
+obtenir des copies identiques.
+
+Nesting peut récupérer les contours d’un G-code 2D compatible Papafly
+(`M3/M5`, déplacements XY et arcs à centre I/J). Les déplacements laser éteint
+sont écartés. Les contours fermés définissent les pièces et leurs ouvertures.
+Les tracés ouverts à l’intérieur d’une pièce deviennent des repères facultatifs.
+Le G-code exporté utilise les réglages de l’atelier choisis dans Nesting.
+
 1. Choisis un DXF texte dont les pièces sont des contours fermés sur
    `CUT_OUTLINE` ou `cuts`. Sur `cuts`, les écarts de fermeture jusqu’à
    0,02 mm sont refermés. L’import démarre aussitôt et accepte les polylignes

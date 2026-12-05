@@ -3,7 +3,7 @@
 from collections import Counter
 import math
 
-from dry_run import arc_geometry, numeric
+from dry_run import arc_geometry, arc_sample_count, numeric, prepare
 from dxf_import import FINISH_LAYER, UNIT_MM, entity_path, geometry_records, group_number, inside, point, sections
 from workspace import bounded, positive
 
@@ -54,11 +54,7 @@ def flatten(path, factor):
     for start, end, center, clockwise in path:
         if center is not None:
             angle, direction, sweep, radius = arc_geometry(start, end, center, clockwise)
-            # sin(theta/4) is numerically stable at large radii.
-            step = 4 * math.asin(min(1, math.sqrt(0.01 / (radius * factor))))
-            count = max(4, math.ceil(sweep / step))
-            if count > 32768:
-                raise ValueError("Arc DXF trop grand pour le placement.")
+            count = arc_sample_count(radius * factor, sweep, .02)
             x, y = center
             points.extend((x + radius * math.cos(angle + direction * sweep * i / count),
                            y + radius * math.sin(angle + direction * sweep * i / count))
@@ -150,6 +146,91 @@ def parse_nesting(raw):
     return {"pieces": pieces, "outline_layer": outline_layer,
             "layers": [{"name": layer, "count": count, "unassigned": unassigned[layer]}
                        for layer, count in counts.items()]}
+
+
+GCODE_MARKS = "MARK_GCODE"
+
+
+def parse_gcode_nesting(raw):
+    paths = []
+    prepare(raw, 2500, 1700, 600, geometry_paths=paths)
+    for points in paths:
+        if len(points) >= 4 and math.dist(points[0], points[-1]) <= CUTS_CLOSURE_MM:
+            points[-1] = points[0]
+    rings = [(points, bounds(points), abs(signed_area(points))) for points in paths
+             if len(points) >= 4 and points[0] == points[-1] and abs(signed_area(points)) > EPSILON]
+    if not rings:
+        raise ValueError("Aucun contour fermé parcouru laser allumé dans ce G-code.")
+    if len(rings) > 500:
+        raise ValueError("Le fichier contient plus de 500 contours fermés.")
+
+    def contains(outer, inner, box):
+        return encloses(outer[1], box) and all(within(p, outer[0]) for p in inner) and not proper_crossing(inner, outer[0])
+
+    # The smallest enclosing ring is the parent. Odd levels are cutouts;
+    # shapes at even levels are individual pieces.
+    depths = {}
+    pieces, by_ring = [], {}
+    counts, unassigned = Counter(), Counter()
+    for index in sorted(range(len(rings)), key=lambda index: -rings[index][2]):
+        points, box, area = rings[index]
+        possible = [other for other in depths if rings[other][2] > area + EPSILON
+                    and contains(rings[other], points, box)]
+        parent = min(possible, key=lambda other: rings[other][2], default=None)
+        depth = depths[index] = 0 if parent is None else depths[parent] + 1
+        if depth % 2:
+            counts[INNER] += 1
+            owner = by_ring[parent]
+            owner["marks"].append({"layer": INNER, "points": local_points(points, owner["origin"])})
+        else:
+            counts[OUTLINE] += 1
+            piece = {"id": f"p{len(pieces) + 1}", "label": f"Pièce {len(pieces) + 1}",
+                     "origin": list(box[:2]), "outline": local_points(points, box[:2]), "marks": []}
+            by_ring[index] = piece
+            pieces.append(piece)
+
+    ring_ids = {id(points) for points, _, _ in rings}
+    for path in paths:
+        if id(path) in ring_ids:
+            continue
+        counts[GCODE_MARKS] += 1
+        box = bounds(path)
+        owners = [index for index in by_ring if contains(rings[index], path, box)]
+        if len(owners) != 1:
+            unassigned[GCODE_MARKS] += 1
+        else:
+            piece = by_ring[owners[0]]
+            piece["marks"].append({"layer": GCODE_MARKS, "points": local_points(path, piece["origin"])})
+    return {"pieces": pieces, "outline_layer": "Contours G-code",
+            "layers": [{"name": layer, "count": count, "unassigned": unassigned[layer]}
+                       for layer, count in counts.items()]}
+
+
+def combine_nesting(models):
+    if len(models) == 1:
+        return models[0][1]
+    result = {"pieces": [], "outline_layer": "Contours importés", "layers": []}
+    layers = {}
+    offset = 0
+    for source_index, (name, model) in enumerate(models, 1):
+        left = min(piece["origin"][0] for piece in model["pieces"])
+        bottom = min(piece["origin"][1] for piece in model["pieces"])
+        right = left
+        for piece in model["pieces"]:
+            x, y = piece["origin"]
+            right = max(right, x + max(px for px, _ in piece["outline"]))
+            identifier = piece["id"] if source_index == 1 else f"s{source_index}-{piece['id']}"
+            result["pieces"].append(dict(piece, id=identifier, label=f"{name} · {piece['label']}",
+                                         origin=[x - left + offset, y - bottom]))
+        offset += right - left + 30
+        for layer in model["layers"]:
+            entry = layers.setdefault(layer["name"], dict(name=layer["name"], count=0, unassigned=0))
+            entry["count"] += layer["count"]
+            entry["unassigned"] += layer["unassigned"]
+    if len(result["pieces"]) > 500:
+        raise ValueError("Les fichiers sélectionnés contiennent plus de 500 pièces.")
+    result["layers"] = list(layers.values())
+    return result
 
 
 def finite(value):

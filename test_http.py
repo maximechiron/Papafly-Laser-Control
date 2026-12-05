@@ -180,6 +180,26 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)[0], 400)
 
 
+    def test_mixed_nesting_sources_keep_distinct_pieces_through_export(self):
+        points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
+        drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points)
+        gcode = b"G90\nG0 X0 Y0 F3000\nM3 S30\nG1 X10 F800\nG1 Y10\nG1 X0\nG1 Y0\nM5\n"
+        sources = [{"name": name, "content": base64.b64encode(raw).decode()}
+                   for name, raw in (("A.dxf", drawing), ("B.nc", gcode))]
+        headers = {"X-Papafly-Request": "1", "Content-Type": "application/json"}
+        status, _, reply = self.request("POST", "/api/nesting-import", json.dumps(dict(sources=sources)).encode(), headers)
+        self.assertEqual(status, 200, reply)
+        model = json.loads(reply)
+        self.assertEqual([piece["id"] for piece in model["pieces"]], ["p1", "s2-p1"])
+        self.assertGreater(model["pieces"][1]["origin"][0], 10)
+        job = dict(sources=sources, placements=[{"id": piece["id"], "x": 5+i*20, "y": 5, "angle": 0}
+                   for i, piece in enumerate(model["pieces"])], layers=[], width=100, length=100, margin=5, gap=5,
+                   feed=900, power=30, travel=3000)
+        status, _, reply = self.request("POST", "/api/nesting-prepare", json.dumps(job).encode(), headers)
+        self.assertEqual(status, 200, reply)
+        self.assertTrue(json.loads(reply)["can_download"])
+        self.assertEqual(self.request("GET", "/api/sd-download")[2].count(b"M3 S76"), 2)
+
     def test_project_uses_saved_profile_and_freezes_generated_programs(self):
         points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
         drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points)

@@ -7,10 +7,10 @@ const view = {scale:1, x:0, y:0, width:0, height:0};
 const settingIds = ['width','length','margin','gap','angles','effort','finish'];
 const geometryIds = settingIds.slice(0,5);
 const storageKey = 'papafly:nesting-roll:v3';
-let model = null, source = null, piecesById = new Map(), quantities = new Map();
+let model = null, sources = [], piecesById = new Map(), quantities = new Map();
 let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
-let worker = null, dragging = null, busy = false, importSequence = 0, activeUpload = null;
+let worker = null, dragging = null, busy = false;
 const shapeCache = new Map();
 let profiles=[], assignments=new Map(), overviewSelection=new Set();
 let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null, exportMaterial=null;
@@ -38,7 +38,7 @@ function status(id, message, error=false) {
 function options() {
   const n=id=>$(id).valueAsNumber;
   return {width:n('width'),length:n('length'),margin:n('margin'),gap:n('gap'),
-    angles:$('angles').value.split(',').map(Number),effort:Number($('effort').value)};
+    angles:$('angles').value.split(',').map(Number),effort:Number($('effort').value),mirrorCopies:$('mirror-copies').checked!==false};
 }
 function validOptions(show=false) {
   for(const id of ['width','length','margin','gap']){
@@ -73,7 +73,8 @@ function updateButtons(){
   $('restore-exclusion').disabled=busy||Boolean(worker);
   $('pan-tool').disabled=!model||busy||Boolean(worker);
   $('lasso-tool').disabled=!model||!overviewMode||busy||Boolean(worker);
-  for(const id of [...settingIds,'source-file','all-pieces','no-pieces','use-table'])$(id).disabled=busy||Boolean(worker);
+  $('source-reset').disabled=busy||Boolean(worker)||!sources.length;
+  for(const id of [...settingIds,'source-file','all-pieces','no-pieces','use-table','mirror-copies'])$(id).disabled=busy||Boolean(worker);
   for(const input of $('pieces').querySelectorAll('input'))input.disabled=busy||Boolean(worker);
 }
 function outlinePath(points) {
@@ -513,10 +514,11 @@ function readBase64(file){
     reader.readAsDataURL(file);
   });
 }
-function uploadDXF(file, report) {
+function uploadNesting(report) {
   const request=new XMLHttpRequest();
   request.open('POST','/api/nesting-import');
   request.setRequestHeader('X-Papafly-Request','1');
+  request.setRequestHeader('Content-Type','application/json');
   request.responseType='json';
   request.timeout=90000;
   request.upload.onprogress=event=>{
@@ -543,48 +545,53 @@ function importProgress(value){
   else progress.value=value;
   $('source-percent').textContent=value===null?'':value+' %';
 }
+const sourceHelp='Ajoute un ou plusieurs DXF ou G-code.';
 $('source-file').onchange=async()=>{
-  const file=$('source-file').files[0];
-  const sequence=++importSequence;
-  if(activeUpload)activeUpload.abort();
-  activeUpload=null;
-  model=null;source=null;piecesById.clear();shapeCache.clear();assignments=new Map();overviewSelection=new Set();excludedSelection=null;
-  $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
-  if(!file){
-    status('source-status','L’import démarre dès que tu choisis un DXF.');
-    return;
-  }
-  if(file.size>8*1024*1024){
-    status('source-status','Le DXF ne doit pas dépasser 8 Mio.',true);
-    return;
-  }
+  const files=Array.from($('source-file').files);
+  $('source-file').value='';
+  if(!files.length||busy||worker)return;
+  busy=true;updateButtons();
   $('source-progress').hidden=false;
   importProgress(0);
-  status('source-status','Envoi de '+file.name+' au Pi…');
+  status('source-status','Lecture des fichiers…');
   try{
-    const {request,completed}=uploadDXF(file,value=>{
-      if(sequence!==importSequence)return;
+    if(sources.length+files.length>24)throw Error('Ajoute jusqu’à 24 fichiers par projet.');
+    const additions=[];
+    for(const file of files){
+      if(file.size>8*1024*1024)throw Error(file.name+' · fichier de plus de 8 Mio.');
+      additions.push({name:file.name,content:await readBase64(file)});
+    }
+    const candidate=[...sources,...additions], payload=JSON.stringify({sources:candidate});
+    if(new Blob([payload]).size>11*1024*1024)throw Error('Les fichiers dépassent la taille maximale du projet.');
+    status('source-status','Envoi de '+files.length+' fichier(s) au Pi…');
+    const {request,completed}=uploadNesting(value=>{
       importProgress(value);
-      if(value===null)status('source-status','Analyse des calques et des contours de '+file.name+'…');
+      if(value===null)status('source-status','Analyse des contours et des calques…');
     });
-    activeUpload=request;
-    request.send(file);
+    request.send(payload);
     const parsed=await completed;
-    if(sequence!==importSequence)return;
-    model=parsed;source=file;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
-    quantities=new Map(model.pieces.map(piece=>[piece.id,1]));
-    selectedLayers=new Set(model.layers.filter(layer=>layer.name==='CUT_INNER').map(layer=>layer.name));
+    if(!sources.length)$('mirror-copies').checked=files.every(file=>/\.dxf$/i.test(file.name));
+    model=parsed;sources=candidate;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
+    shapeCache.clear();excludedSelection=null;
+    quantities=new Map(model.pieces.map(piece=>[piece.id,quantities.get(piece.id)??1]));
+    if(model.layers.some(layer=>layer.name==='CUT_INNER'))selectedLayers.add('CUT_INNER');
     rebuildSelection();
     importProgress(100);
-    status('source-status',file.name+' importé · '+model.pieces.length+' pièces');
+    status('source-status',sources.map(file=>file.name).join(' · ')+' · '+model.pieces.length+' pièces');
     clearLayout();
   }catch(error){
-    if(sequence===importSequence){
-      $('source-progress').hidden=true;
-      status('source-status',error.message,true);
-    }
-  }finally{if(sequence===importSequence)activeUpload=null;}
+    $('source-progress').hidden=true;
+    status('source-status',error.message+(sources.length?' Les fichiers déjà importés sont conservés.':''),true);
+  }finally{busy=false;updateButtons();}
 };
+$('source-reset').onclick=()=>{
+  if(busy||worker)return;
+  model=null;sources=[];piecesById.clear();shapeCache.clear();quantities.clear();selectedLayers.clear();
+  assignments=new Map();overviewSelection=new Set();excludedSelection=null;
+  $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
+  status('source-status',sourceHelp);
+};
+$('mirror-copies').onchange=clearLayout;
 for(const [id,value] of [['all-pieces',1],['no-pieces',0]]){
   $(id).onclick=()=>{
     for(const piece of model.pieces){
@@ -945,7 +952,7 @@ async function transfer(dxf){
   }
   busy=true;updateButtons();$('open-prepared').hidden=true;status('export-status','Vérification de la planche…');
   try{
-    job.source=await readBase64(source);
+    job.sources=sources;
     const result=await post(dxf?'/api/nesting-export':'/api/nesting-prepare',JSON.stringify(job),dxf);
     if(dxf){
       const url=URL.createObjectURL(result), link=document.createElement('a');
@@ -971,7 +978,7 @@ $('project-save').onclick=async()=>{
   try{
     const options={width:config.width,length:config.length,margin:config.margin,gap:config.gap,
       layers:[...selectedLayers],finish:$('finish').value};
-    const payload={name,source:await readBase64(source),sheets:sheets.map(sheet=>{
+    const payload={name,sources,sheets:sheets.map(sheet=>{
       const profile=profiles.find(entry=>entry.name===sheet.material);
       const active=sheet.material===exportMaterial;
       return {...options,placements:sheet.placements,material:sheet.material,sheet:sheet.number,copies:sheet.copies??1,
@@ -1002,7 +1009,7 @@ for(const step of Object.keys(steps))$(`step-${step}`).onclick=()=>showNestingSt
 $('export').onclick=()=>transfer(true);
 $('prepare').onclick=()=>transfer(false);
 document.documentElement.dataset.nestingReady='true';
-status('source-status','L’import démarre dès que tu choisis un DXF.');
+status('source-status',sourceHelp);
 updateButtons();
 loadProfiles();
 requestAnimationFrame(()=>{
