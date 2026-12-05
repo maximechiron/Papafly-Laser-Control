@@ -185,7 +185,7 @@ def parse_gcode_nesting(raw):
         else:
             counts[OUTLINE] += 1
             piece = {"id": f"p{len(pieces) + 1}", "label": f"Pièce {len(pieces) + 1}",
-                     "origin": list(box[:2]), "outline": local_points(points, box[:2]), "marks": []}
+                     "origin": list(box[:2]), "outline": local_points(points, box[:2]), "marks": [], "gcode_source": 1}
             by_ring[index] = piece
             pieces.append(piece)
 
@@ -220,8 +220,11 @@ def combine_nesting(models):
             x, y = piece["origin"]
             right = max(right, x + max(px for px, _ in piece["outline"]))
             identifier = piece["id"] if source_index == 1 else f"s{source_index}-{piece['id']}"
-            result["pieces"].append(dict(piece, id=identifier, label=f"{name} · {piece['label']}",
-                                         origin=[x - left + offset, y - bottom]))
+            info = dict(piece, id=identifier, label=f"{name} · {piece['label']}",
+                        origin=[x - left + offset, y - bottom])
+            if "gcode_source" in piece:
+                info["gcode_source"] = source_index
+            result["pieces"].append(info)
         offset += right - left + 30
         for layer in model["layers"]:
             entry = layers.setdefault(layer["name"], dict(name=layer["name"], count=0, unassigned=0))
@@ -306,6 +309,7 @@ def placed_pieces(model, placements):
 
         outline = [transform(*p) for p in rotated]
         yield {"label": piece["label"], "outline": outline,
+               "gcode_source": piece.get("gcode_source"), "group_instance": "cut_outlines" in piece,
                "cut_outlines": [[transform(*rotation(p, angle, mirror)) for p in path]
                                 for path in piece["cut_outlines"]] if "cut_outlines" in piece else [outline],
                "marks": [{"layer": mark["layer"], "points": [transform(*rotation(p, angle, mirror)) for p in mark["points"]]}
@@ -514,13 +518,41 @@ def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power,
             index, start = min(choices, key=lambda pair: distance(pending[pair[0]][pair[1]]))
             write_path(begin_nearby(pending.pop(index), start), pwm, speed)
 
-    if marks:
-        write_group(marks, engrave, mark_feed)
-    holes = [mark["points"] for piece in placed for mark in piece["marks"]
-             if mark["layer"] == INNER and INNER in chosen]
-    for points in sorted(holes, key=lambda p: abs(signed_area(p))):
-        write_path(begin_nearby(points, entry(points)), cut, feed)
-    write_group((path for piece in placed for path in piece["cut_outlines"]), cut, feed)
+    blocks = {}
+    for index, piece in enumerate(placed):
+        if piece["group_instance"]:
+            # Several copies of the same motif are separate physical blocks.
+            key = ("group", index)
+        elif piece["gcode_source"] is not None:
+            key = ("gcode", piece["gcode_source"])
+        else:
+            key = ("dxf", None)
+        block = blocks.setdefault(key, ([], [], []))
+        for mark in piece["marks"]:
+            if mark["layer"] in chosen:
+                if mark["layer"] == INNER:
+                    block[1].append(mark["points"])
+                elif mark["layer"] != OUTLINE:
+                    block[0].append(mark["points"])
+        block[2].extend(piece["cut_outlines"])
+
+    pending = list(blocks.values())
+    for _, holes, _ in pending:
+        holes.sort(key=lambda points: abs(signed_area(points)))
+
+    def block_distance(block):
+        marking, holes, outlines = block
+        first = marking or holes[:1] or outlines
+        return min(distance(points[entry(points)]) for points in first)
+
+    while pending:
+        index = min(range(len(pending)), key=lambda index: block_distance(pending[index]))
+        marking, holes, outlines = pending.pop(index)
+        if marking:
+            write_group(marking, engrave, mark_feed)
+        for points in holes:
+            write_path(begin_nearby(points, entry(points)), cut, feed)
+        write_group(outlines, cut, feed)
     if finish:
         write_path(finish, cut, feed)
     return ("\n".join(lines) + "\n").encode("ascii")

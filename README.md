@@ -198,6 +198,9 @@ Nesting peut récupérer les contours d’un G-code 2D compatible Papafly
 sont écartés. Les contours fermés définissent les pièces et leurs ouvertures.
 Les tracés ouverts à l’intérieur d’une pièce deviennent des repères facultatifs.
 Le G-code exporté utilise les réglages de l’atelier choisis dans Nesting.
+Chaque fichier G-code ou copie d’un groupe est traité d’un bloc. Papafly y
+termine les repères et les trous avant les contours, puis choisit le bloc
+suivant en fonction de la distance à vide.
 
 1. Choisis un DXF texte dont les pièces sont des contours fermés sur
    `CUT_OUTLINE` ou `cuts`. Sur `cuts`, les écarts de fermeture jusqu’à
@@ -239,8 +242,8 @@ Le G-code exporté utilise les réglages de l’atelier choisis dans Nesting.
    Les autres calques choisis sont gravés avant la découpe. Les points
    sélectionnés sont marqués par un arrêt de 20 ms à la puissance de
    marquage saisie. Les éléments hors pièce restent hors placement.
-6. **Après chaque planche** propose une coupe droite sur toute la
-   hauteur Y du rouleau, à la fin de la longueur consommée sur X.
+6. **Après chaque planche** propose une coupe droite jusqu’au Y maximal
+   de la table enregistré sur le Pi, à la fin de la longueur consommée sur X.
    Tu peux choisir un cadre autour de la zone consommée ou aucune
    coupe ajoutée. La coupe de finition est affichée en pointillés
    dans Nesting et placée après les pièces dans le G-code. Prévois

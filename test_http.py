@@ -142,7 +142,7 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertIn(b"PAPAFLY_FINISH", result)
         status, _, result = self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)
         self.assertEqual(status, 200)
-        self.assertEqual(json.loads(result)["peak"], [20, 100])
+        self.assertEqual(json.loads(result)["peak"], [20, self.server.workspace.settings()["table"]["y"]])
         payload["length"] = 1700
         self.assertEqual(self.request("POST", "/api/nesting-prepare", json.dumps(payload).encode(), headers)[0], 400)
         payload["length"] = 100

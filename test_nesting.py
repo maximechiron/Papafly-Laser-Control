@@ -2,7 +2,7 @@ import unittest
 
 from dry_run import prepare
 from dxf_import import FINISH_LAYER, convert_dxf, entity_records, sections
-from nesting import finishing_path, group_nesting, nesting_dxf, nesting_gcode, parse_gcode_nesting, parse_nesting, validate_nesting
+from nesting import combine_nesting, finishing_path, group_nesting, nesting_dxf, nesting_gcode, parse_gcode_nesting, parse_nesting, validate_nesting
 
 
 def shape(layer, points):
@@ -66,6 +66,24 @@ class NestingTests(unittest.TestCase):
         self.assertEqual(points, {"layer": "MARK_GCODE", "points": [[10, 15]]})
         with self.assertRaisesRegex(ValueError, "Aucun contour fermé"):
             parse_gcode_nesting(b"G0 X10 F3000\nM3 S60\nG1 X20 F800\nM5\n")
+
+    def test_gcode_blocks_finish_before_moving_to_the_next_source(self):
+        raw = (b"G90\nG0 X2 Y2 F3000\nM3 S35\nG4 P2\nM5\n"
+               b"G0 X4 Y4\nM3 S80\nG2 X4 Y4 I1 J0 F800\nM5\n"
+               b"G0 X0 Y0\nM3 S80\nG1 X10 F800\nG1 Y10\nG1 X0\nG1 Y0\nM5\n")
+        model = combine_nesting([("A.nc", parse_gcode_nesting(raw)), ("B.nc", parse_gcode_nesting(raw))])
+        data = nesting_gcode(model, [place(30, 0, id="s2-p1"), place(0, 0)],
+                             ["MARK_GCODE", "CUT_INNER"], 1000, 35, None, 10, 2500,
+                             finish=[(45, 0), (45, 80)])
+        starts = [float(line.split()[1][1:]) for line in data.decode().splitlines() if line.startswith("G0 ")]
+        self.assertEqual(starts[0], 2)
+        self.assertTrue(4 <= starts[1] < 5)
+        self.assertEqual(starts[2], 0)
+        self.assertEqual(starts[3], 32)
+        self.assertTrue(34 <= starts[4] < 35)
+        self.assertEqual(starts[5], 30)
+        self.assertEqual(starts[6:], [45])
+        self.assertIn(b"G1 X45 Y80 F1000", data)
 
     def test_group_uses_one_footprint_but_exports_original_outlines(self):
         drawing = dxf(shape("CUT_OUTLINE", [(0, 0), (10, 0), (10, 10), (0, 10)]),

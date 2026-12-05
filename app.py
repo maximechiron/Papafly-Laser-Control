@@ -688,7 +688,12 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Place au moins une pièce avant de continuer.")
         width, length, margin = (job.get(key) for key in ("width", "length", "margin"))
         dimensions = validate_nesting(model, placements, width, length, margin, job.get("gap"))
-        finish = finishing_path(job.get("finish", "none"), used_x=dimensions["used_x"], length=length, margin=margin)
+        table = settings["table"]
+        mode = job.get("finish", "none")
+        if mode == "roll" and length > table["y"]:
+            raise ValueError("Le tissu est plus large que le Y maximal de la table.")
+        finish = finishing_path(mode, used_x=dimensions["used_x"],
+                                length=table["y"] if mode == "roll" else length, margin=margin)
         if dxf:
             return filename + ".dxf", nesting_dxf(model, placements, layers, finish=finish), None, dimensions["used_x"]
         profile = profile or {}
@@ -704,7 +709,6 @@ class Handler(BaseHTTPRequestHandler):
         if material or sheet is not None:
             # Keep separately named sheets distinct when their cutting instructions coincide.
             content = f"; {name}\n".encode() + content
-        table = settings["table"]
         plan = prepare(content, table["x"], table["y"], 600)
         if plan.sd_lines is None:
             raise ValueError("La planche ne peut pas être préparée pour la découpe SD.")

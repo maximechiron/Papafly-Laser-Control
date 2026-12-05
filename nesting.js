@@ -12,7 +12,7 @@ let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
 let worker = null, dragging = null, busy = false;
 const shapeCache = new Map();
-let profiles=[], assignments=new Map(), overviewSelection=new Set();
+let profiles=[], tableY=null, assignments=new Map(), overviewSelection=new Set();
 let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null, exportMaterial=null;
 let pointerMode='direct', excludedSelection=null, searchTimer=0;
 
@@ -245,7 +245,8 @@ async function loadProfiles(){
     const response=await fetch('/api/settings');
     if(!response.ok)throw new Error('Profils matière indisponibles.');
     const data=await response.json();
-    profiles=data.materials||[];
+    profiles=data.materials||[];tableY=data.table?.y??null;
+    updateMetrics();fit();
     for(const entry of profiles)$('assign-material').add(new Option(entry.name,'profile:'+entry.name));
   }catch(error){status('material-assign-status',error.message,true);}
 }
@@ -259,8 +260,11 @@ function finishPath(used,height,mode){
   if(mode==='frame')return [[0,0],[used,0],[used,height],[0,height],[0,0]];
   return [];
 }
+function finishHeight(fabricHeight){
+  return $('finish').value==='roll'?(tableY??fabricHeight):fabricHeight;
+}
 function drawFinish(used,height){
-  const points=finishPath(used,height,$('finish').value);
+  const points=finishPath(used,finishHeight(height),$('finish').value);
   if(!points.length)return;
   ctx.save();
   ctx.strokeStyle='#ffc779';ctx.lineWidth=2/view.scale;
@@ -271,6 +275,7 @@ function drawFinish(used,height){
 }
 function sheetTiles(){
   const {length}=options();
+  const extent=Math.max(length,finishHeight(length));
   const gap=Math.max(24,length*.075), groups=new Map();
   displayedSheets().forEach((sheet,index)=>{
     const material=sheet.material;
@@ -280,7 +285,7 @@ function sheetTiles(){
     row.push({index,sheet,x,width:usedLength(sheet.placements),height:length});
   });
   return [...groups.values()].flatMap((row,line)=>row.map(tile=>({
-    ...tile,y:(groups.size-1-line)*(length+gap*2)
+    ...tile,y:(groups.size-1-line)*(extent+gap*2)
   })));
 }
 function metres(length){
@@ -321,7 +326,7 @@ function updateMetrics(){
   const mode=$('finish').value;
   $('finish-status').textContent=sheetIndex<0||overviewMode||allSheetsMode||mode==='none'?''
     :options().margin<=0?'Une marge positive est nécessaire pour ajouter la finition.'
-    :(mode==='roll'?'Coupe droite':'Cadre')+' en fin de planche · X '+length.toFixed(1)+' mm';
+    :(mode==='roll'?'Coupe droite':'Cadre')+' en fin de planche · X '+length.toFixed(1)+' mm'+(mode==='roll'&&tableY?' · Y '+tableY+' mm (table)':'');
   showRemaining();
 }
 function dimensionReason(id){
@@ -402,7 +407,7 @@ function fit(){
   if(allSheetsMode){
     const tiles=sheetTiles();
     const width=Math.max(...tiles.map(tile=>tile.x+tile.width));
-    const height=Math.max(...tiles.map(tile=>tile.y+tile.height));
+    const height=Math.max(...tiles.map(tile=>tile.y+Math.max(tile.height,finishHeight(tile.height))));
     view.scale=Math.min(Math.max(1,view.width-36)/width,Math.max(1,view.height-70)/height);
     view.x=(view.width-width*view.scale)/2;
     view.y=(view.height+height*view.scale)/2+8;
@@ -422,7 +427,7 @@ function fit(){
   }
   const {width,length}=options();
   const rollWidth=Number.isFinite(width)&&width>0?width:1930;
-  const rollHeight=Number.isFinite(length)&&length>0?length:1560;
+  const rollHeight=Number.isFinite(length)&&length>0?Math.max(length,finishHeight(length)):1560;
   view.scale=Math.min(Math.max(1,view.width-36)/rollWidth,Math.max(1,view.height-36)/rollHeight);
   view.x=(view.width-rollWidth*view.scale)/2;
   view.y=(view.height+rollHeight*view.scale)/2;
@@ -499,7 +504,7 @@ function draw(){
     for(const {sheet,x,y,width,height} of tiles){
       const {material,number}=sheet;
       const label=width*view.scale>=110?(material||'Sans profil')+' · '+number+' · '+metres(width):String(number);
-      ctx.fillText(label,view.x+x*view.scale+3,view.y-(y+height)*view.scale-6,Math.max(12,width*view.scale-4));
+      ctx.fillText(label,view.x+x*view.scale+3,view.y-(y+Math.max(height,finishHeight(height)))*view.scale-6,Math.max(12,width*view.scale-4));
     }
   }
 }
@@ -661,7 +666,7 @@ for(const id of settingIds)$(id).onchange=()=>{
   try{localStorage.setItem(storageKey,JSON.stringify(Object.fromEntries(settingIds.map(key=>[key,$(key).value]))));}
   catch(error){}
   if(geometryIds.includes(id))clearLayout();
-  else if(id==='finish'){updateMetrics();draw();}
+  else if(id==='finish'){updateMetrics();fit();}
 };
 $('use-table').onclick=async()=>{
   busy=true;updateButtons();
