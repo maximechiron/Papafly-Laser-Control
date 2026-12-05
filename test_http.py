@@ -237,3 +237,22 @@ class ApplicationHTTPTests(unittest.TestCase):
         data["sheets"][1]["content"] = base64.b64encode(b"G1 X9000\n").decode()
         self.assertEqual(create()[0], 400)
         self.assertEqual(len(workspace.projects()), 1)
+
+    def test_change_material_for_one_gcode_project_sheet(self):
+        workspace = self.server.workspace
+        settings = workspace.settings()
+        settings["materials"] = [{"name": "Bleu", "feed": 1200}, {"name": "Rouge", "feed": 2400}]
+        workspace.save_settings(settings)
+        board = dict(name="Planche.gcode", copies=2, used=1300, material="Bleu", source="gcode")
+        project_id = workspace.save_project("Commande", [(board, b"M5\n"), (board, b"M5\nG90\n")])
+        workspace.change_project(project_id, sheet=1, expected=0)
+        headers = {"X-Papafly-Request": "1"}
+        body = json.dumps(dict(id=project_id, sheet=1, material="Rouge")).encode()
+        status, _, reply = self.request("POST", "/api/project-material", body, headers)
+        self.assertEqual(status, 200, reply)
+        project = Workspace(workspace.path).projects()[0]
+        self.assertEqual([sheet["material"] for sheet in project["sheets"]], ["Bleu", "Rouge"])
+        self.assertEqual(project["done"], [0, 1])
+        self.assertEqual(workspace.get(project["sheets"][1]["id"])[1], b"M5\nG90\n")
+        body = json.dumps(dict(id=project_id, sheet=1, material="Inconnu")).encode()
+        self.assertEqual(self.request("POST", "/api/project-material", body, headers)[0], 400)

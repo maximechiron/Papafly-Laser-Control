@@ -405,13 +405,13 @@ details[open] summary{margin-bottom:8px}
         <button id="project-resume" class="primary">Reprendre la prochaine coupe</button>
         <span id="project-overview" class="compact"></span>
       </div>
-      <label id="project-run-material-field" class="project-field" hidden>Matière pour cette série
-        <select id="project-run-material"></select>
-        <span class="compact" id="project-run-recipe"></span>
-      </label>
       <div id="project-files" class="project-list"></div>
       <div class="project-selection">
         <strong id="project-board-title">Planche sélectionnée</strong>
+      <label id="project-run-material-field" class="project-field" hidden>Matière de cette planche
+        <select id="project-run-material"></select>
+        <span class="compact" id="project-run-recipe"></span>
+      </label>
         <p id="project-instructions" class="compact"></p>
         <p id="project-message" class="compact status" role="status"></p>
         <div class="actions">
@@ -2091,7 +2091,6 @@ $('cut-text-form').onsubmit=async event=>{
   finally{button.disabled=false;projectWorking=false;updateLaunch();}
 };
 let projectList=[], selectedProjectId=null, selectedSheet=-1, projectTicket=null;
-const projectMaterialChoices=new Map();
 let projectRevision=null, projectHomed=false, projectStarted=false, projectWorking=false;
 function currentProject(){
   return projectList.find(project=>project.id===selectedProjectId);
@@ -2176,11 +2175,8 @@ function renderProjectList(){
   list.replaceChildren(...buttons);
   if(!buttons.length)list.textContent=filter?'Aucun projet trouvé.':'Aucun projet enregistré.';
 }
-function projectCutMaterial(project,sheet){
-  return sheet.source==='gcode'?(projectMaterialChoices.get(project.id)??sheet.material??''):(sheet.material??'');
-}
-function renderProjectRecipe(project,sheet){
-  const name=projectCutMaterial(project,sheet);
+function renderProjectRecipe(sheet){
+  const name=sheet.material||'';
   const profile=materials.find(entry=>entry.name===name);
   $('project-run-recipe').textContent=profile
     ?'Coupe '+(profile.feed?profile.feed+' mm/min':'du fichier')+' · À vide '+
@@ -2189,13 +2185,21 @@ function renderProjectRecipe(project,sheet){
     :'Vitesses et puissance du fichier G-code.';
   $('project-instructions').textContent='Déroule '+(name||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
 }
-$('project-run-material').onchange=event=>{
+$('project-run-material').onchange=async event=>{
   const project=currentProject(), board=selectedBoard(project);
-  if(!board)return;
-  const choice=event.target.value;
-  if(choice==='default')projectMaterialChoices.delete(project.id);
-  else projectMaterialChoices.set(project.id,choice.slice('profile:'.length));
-  resetBoard();renderProjectRecipe(project,board.sheet);updateLaunch();
+  if(!board||projectLocked()||projectStarted)return;
+  const material=event.target.value;
+  projectWorking=true;updateProjects();
+  try{
+    const reply=await request('/api/project-material',JSON.stringify({id:project.id,sheet:board.index,material}));
+    resetBoard();
+    projectList=reply.projects;
+    renderProjectBoards();
+    $('project-message').textContent='Matière enregistrée pour cette planche.';
+  }catch(error){
+    renderProjectBoards();
+    $('project-message').textContent=error.message;
+  }finally{projectWorking=false;updateLaunch();}
 };
 function renderProjectBoards(){
   const project=currentProject(), selected=selectedBoard(project);
@@ -2205,12 +2209,6 @@ function renderProjectBoards(){
   $('project-title').textContent=project?.name??'Planches';
   if(!project)return;
   const {done,total}=projectLabel(project), completed=completedCopies(project), next=nextSheet(project);
-  const materialField=$('project-run-material-field'), picker=$('project-run-material');
-  materialField.hidden=!project.sheets.some(sheet=>sheet.source==='gcode');
-  picker.replaceChildren(new Option('Matière enregistrée pour chaque planche','default'),
-    new Option('Réglages du fichier G-code','profile:'),
-    ...materials.map(profile=>new Option(profile.name,'profile:'+profile.name)));
-  picker.value=projectMaterialChoices.has(project.id)?'profile:'+projectMaterialChoices.get(project.id):'default';
   $('project-count').textContent=done+' / '+total+' coupes';
   $('project-overview').textContent=next<0?'Projet terminé':'Prochaine planche · '+(next+1);
   $('project-files').replaceChildren(...project.sheets.map((sheet,index)=>{
@@ -2231,7 +2229,12 @@ function renderProjectBoards(){
   if(selected){
     const {sheet,done,index}=selected, complete=done>=sheet.copies;
     $('project-board-title').textContent='Planche '+(index+1)+' · '+(complete?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies);
-    renderProjectRecipe(project,sheet);
+    $('project-run-material-field').hidden=sheet.source!=='gcode';
+    const picker=$('project-run-material');
+    picker.replaceChildren(new Option('Réglages du fichier G-code',''),
+      ...materials.map(profile=>new Option(profile.name,profile.name)));
+    picker.value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
+    renderProjectRecipe(sheet);
     $('project-open').textContent=complete?'Préparer une recoupe':'Préparer cette planche';
   }
 }
@@ -2265,7 +2268,7 @@ $('project-open').onclick=async()=>{
   const project=currentProject(), board=selectedBoard(project);
   if(!board||projectLocked()||projectStarted)return;
   const {sheet,done,index}=board;
-  const material=projectCutMaterial(project,sheet);
+  const material=sheet.material??'';
   const profile=sheet.source==='gcode'?materials.find(entry=>entry.name===material):undefined;
   const headers={'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600',
     'X-Material':encodeURIComponent(material)};

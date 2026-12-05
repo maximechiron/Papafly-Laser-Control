@@ -298,6 +298,13 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/project-create":
                 self.create_gcode_project(json.loads(data))
                 return
+            elif self.path == "/api/project-material":
+                change = json.loads(data)
+                if not isinstance(change, dict):
+                    raise ValueError("Planche invalide.")
+                self.server.workspace.set_project_material(change.get("id"), change.get("sheet"), change.get("material"))
+                self.respond(200, {"projects": self.server.workspace.projects()})
+                return
             elif self.path == "/api/project":
                 change = json.loads(data)
                 if not isinstance(change, dict) or type(change.get("id")) is not int:

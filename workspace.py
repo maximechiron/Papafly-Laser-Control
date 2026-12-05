@@ -226,6 +226,24 @@ class Workspace:
                                         (name.strip(), json.dumps(dict(sheets=entries, step=0))))
             return cursor.lastrowid
 
+    def set_project_material(self, identifier, sheet, material):
+        if type(identifier) is not int or type(sheet) is not int or not isinstance(material, str):
+            raise ValueError("Planche ou matière invalide.")
+        with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            project = next((p for p in self.projects(connection) if p["id"] == identifier), None)
+            if project is None or not 0 <= sheet < len(project["sheets"]):
+                raise ValueError("Cette planche n’existe plus.")
+            board = project["sheets"][sheet]
+            if board.get("source") != "gcode":
+                raise ValueError("Cette planche utilise les réglages enregistrés dans Nesting.")
+            settings = json.loads(connection.execute("SELECT payload FROM settings WHERE id=1").fetchone()[0])
+            if material and not any(entry["name"] == material for entry in settings["materials"]):
+                raise ValueError("Ce profil matière n’existe plus.")
+            board["material"] = material
+            payload = {key: project[key] for key in ("sheets", "step", "done")}
+            connection.execute("UPDATE project SET payload=? WHERE id=?", (json.dumps(payload), identifier))
+
     def change_project(self, identifier, step=None, delete=False, *, sheet=None, expected=None):
         with self.connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
