@@ -7,13 +7,14 @@ const view = {scale:1, x:0, y:0, width:0, height:0};
 const settingIds = ['width','length','margin','gap','angles','effort','finish'];
 const geometryIds = settingIds.slice(0,5);
 const storageKey = 'papafly:nesting-roll:v3';
+let editableProject=null;
 let model = null, sources = [], groups = [], nextGroup = 1, piecesById = new Map(), quantities = new Map();
 let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
 let worker = null, dragging = null, busy = false;
 const shapeCache = new Map();
 let profiles=[], tableY=null, assignments=new Map(), overviewSelection=new Set();
-let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null, exportMaterial=null;
+let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null;
 let pointerMode='direct', excludedSelection=null, searchTimer=0;
 
 async function post(path, body, asBinary=false) {
@@ -63,7 +64,11 @@ function updateButtons(){
   $('rotate').disabled=busy||Boolean(worker)||overviewMode||allSheetsMode||selected<0||options().angles.length<2;
   $('export').disabled=$('prepare').disabled=busy||Boolean(worker)||overviewMode||allSheetsMode||sheetIndex<0||!placements.length||!validOptions();
   $('overview').disabled=!model||Boolean(worker);
-  $('project-save').disabled=busy||Boolean(worker)||!sheets.length;
+  $('project-save').disabled=$('project-save-copy').disabled=busy||Boolean(worker)||!sheets.length;
+  $('project-save-copy').hidden=!editableProject;
+  $('project-save').textContent=editableProject?'Mettre à jour le projet':'Enregistrer toutes les planches';
+  $('nesting-project-picker').disabled=busy||Boolean(worker);
+  $('nesting-project-open').disabled=busy||Boolean(worker)||!$('nesting-project-picker').value;
   $('all-sheets').disabled=!sheets.length||Boolean(worker)||busy;
   $('sheet').disabled=Boolean(worker)||busy;
   $('assign-selected').disabled=busy||Boolean(worker)||!overviewSelection.size;
@@ -359,6 +364,19 @@ function showRemaining(){
     return material+' · '+label+(count>1?' × '+count:'')+' ('+detail+')';
   }).join(' / ');
 }
+const recipeFields={
+  feed:'cut-feed',power:'cut-power',travel:'travel',
+  mark_feed:'mark-feed',mark_power:'mark-power',mark_duration:'mark-duration',
+};
+function defaultSheetRecipe(sheet){
+  const profile=profiles.find(entry=>entry.name===sheet.material);
+  return {feed:profile?.feed,power:profile?.power_cap,travel:profile?.travel??3000,
+    mark_feed:profile?.mark_feed,mark_power:profile?.mark_power,mark_duration:profile?.mark_duration};
+}
+for(const id of Object.values(recipeFields))$(id).addEventListener('input',()=>{
+  const sheet=sheets[sheetIndex];
+  if(sheet)sheet.recipe=Object.fromEntries(Object.entries(recipeFields).map(([key,id])=>[key,$(id).value?$(id).valueAsNumber:null]));
+});
 function showSheet(index){
   const sheet=sheets[index];
   if(!sheet){showOverview();return;}
@@ -370,16 +388,8 @@ function showSheet(index){
   $('plot-help').textContent='Glisse une pièce pour la déplacer · Glisse le fond pour déplacer la vue';
   $('sheet-material').textContent=sheet.material||'Sans profil matière';
   $('open-prepared').hidden=true;
-  if(exportMaterial!==sheet.material){
-    const profile=profiles.find(entry=>entry.name===sheet.material);
-    $('cut-feed').value=profile?.feed??'';
-    $('cut-power').value=profile?.power_cap??'';
-    $('travel').value=profile?.travel??3000;
-    $('mark-feed').value=profile?.mark_feed??'';
-    $('mark-power').value=profile?.mark_power??'';
-    $('mark-duration').value=profile?.mark_duration??'';
-    exportMaterial=sheet.material;
-  }
+  const recipe=sheet.recipe??defaultSheetRecipe(sheet);
+  for(const [key,id] of Object.entries(recipeFields))$(id).value=recipe[key]??'';
   updateMetrics();fit();updateButtons();
 }
 function listSheets(){
@@ -599,6 +609,7 @@ $('source-file').onchange=async()=>{
 };
 $('source-reset').onclick=()=>{
   if(busy||worker)return;
+  editableProject=null;$('project-name').value='';
   model=null;sources=[];groups=[];nextGroup=1;piecesById.clear();shapeCache.clear();quantities.clear();selectedLayers.clear();
   assignments=new Map();overviewSelection=new Set();excludedSelection=null;
   $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
@@ -1025,34 +1036,91 @@ async function transfer(dxf){
   }catch(error){status('export-status',error.message,true);}
   finally{busy=false;updateButtons();}
 }
-$('project-save').onclick=async()=>{
+async function saveNestingProject(copy=false){
   if(busy||worker||!sheets.length||!validOptions(true))return;
   const name=$('project-name').value.trim(), config=options();
   if(!name){status('project-status','Saisis un nom de projet.',true);return;}
   if(!$('project-copies').querySelectorAll('input').length||
       [...$('project-copies').querySelectorAll('input')].some(input=>!input.reportValidity()))return;
   if(unplaced.length){status('project-status','Place les pièces restantes avant d’enregistrer le projet.',true);return;}
-  busy=true;$('project-save').disabled=true;updateButtons();
+  const existing=copy?null:editableProject;
+  const savedName=copy&&name===editableProject?.name?name.slice(0,92)+' (copie)':name;
+  busy=true;updateButtons();
   status('project-status','Vérification de toutes les planches…');
   try{
     const options={width:config.width,length:config.length,margin:config.margin,gap:config.gap,
       layers:[...selectedLayers],finish:$('finish').value};
-    const payload={name,sources,groups,sheets:sheets.map(sheet=>{
-      const profile=profiles.find(entry=>entry.name===sheet.material);
-      const active=sheet.material===exportMaterial;
-      return {...options,placements:sheet.placements,material:sheet.material,sheet:sheet.number,copies:sheet.copies??1,
-        feed:active&&$('cut-feed').value?$('cut-feed').valueAsNumber:profile?.feed,
-        power:active&&$('cut-power').value?$('cut-power').valueAsNumber:profile?.power_cap,
-        travel:active?$('travel').valueAsNumber:profile?.travel??3000,
-        mark_feed:active&&$('mark-feed').value?$('mark-feed').valueAsNumber:profile?.mark_feed,
-        mark_power:active&&$('mark-power').value?$('mark-power').valueAsNumber:profile?.mark_power,
-        mark_duration:active&&$('mark-duration').value?$('mark-duration').valueAsNumber:profile?.mark_duration};
-    })};
-    await post('/api/nesting-project',JSON.stringify(payload));
-    status('project-status',name+' · '+sheets.length+' planche(s) enregistrées sur le Pi.');
+    const payload={name:savedName,sources,groups,project_id:existing?.id,revision:existing?.revision,
+      editor:{quantities:[...quantities],assignments:[...assignments],mirrorCopies:config.mirrorCopies,
+        angles:$('angles').value,effort:$('effort').value},
+      sheets:sheets.map(sheet=>({...options,...(sheet.recipe??defaultSheetRecipe(sheet)),
+        placements:sheet.placements,material:sheet.material,sheet:sheet.number,copies:sheet.copies??1}))};
+    const result=await post('/api/nesting-project',JSON.stringify(payload));
+    editableProject={id:result.id,revision:result.revision,name:savedName};
+    $('project-name').value=savedName;
+    status('project-status',savedName+' · '+sheets.length+' planche(s) enregistrées sur le Pi.');
+    loadNestingProjects();
   }catch(error){status('project-status',error.message,true);}
-  finally{busy=false;$('project-save').disabled=false;updateButtons();}
-};
+  finally{busy=false;updateButtons();}
+}
+$('project-save').onclick=()=>saveNestingProject();
+$('project-save-copy').onclick=()=>saveNestingProject(true);
+async function getNestingData(path){
+  const response=await fetch(path), data=await response.json();
+  if(!response.ok)throw Error(data.error||'Impossible de charger le projet.');
+  return data;
+}
+async function loadNestingProjects(){
+  const picker=$('nesting-project-picker');
+  try{
+    const data=await getNestingData('/api/projects');
+    const editable=(data.projects??[]).filter(project=>project.editable);
+    picker.replaceChildren(new Option('Choisir un projet',''),...editable.map(project=>new Option(project.name,String(project.id))));
+    picker.value=editableProject?String(editableProject.id):'';
+  }catch(error){status('nesting-project-load-status',error.message,true);}
+  updateButtons();
+}
+async function openNestingProject(id){
+  if(!id||busy||worker)return;
+  if(model&&!confirm('Ouvrir ce projet et remplacer le patron affiché ?'))return;
+  busy=true;updateButtons();
+  status('nesting-project-load-status','Chargement du projet…');
+  try{
+    const draft=await getNestingData('/api/nesting-drafts/'+encodeURIComponent(id));
+    const editor=draft.editor??{}, settings=draft.sheets[0];
+    sources=draft.sources??[{name:draft.name+'.dxf',content:draft.source}];
+    groups=draft.groups??[];
+    nextGroup=1+Math.max(0,...groups.map(group=>Number(group.id.slice(6))||0));
+    quantities=new Map(editor.quantities??[]);
+    assignments=new Map(editor.assignments??[]);
+    overviewSelection=new Set();
+    applyNestingModel(draft.model);
+    selectedLayers=new Set(settings.layers);
+    for(const key of ['width','length','margin','gap','finish'])$(key).value=String(settings[key]);
+    if(editor.angles)$('angles').value=editor.angles;
+    if(editor.effort)$('effort').value=editor.effort;
+    $('mirror-copies').checked=editor.mirrorCopies!==false;
+    sheets=draft.sheets.map(sheet=>({material:sheet.material??'',number:sheet.sheet??1,copies:sheet.copies??1,
+      placements:sheet.placements,recipe:Object.fromEntries(Object.keys(recipeFields).map(key=>[key,sheet[key]]))}));
+    if(!editor.quantities){
+      quantities=new Map(model.pieces.map(piece=>[piece.id,0]));
+      for(const sheet of sheets)for(const {id} of sheet.placements){
+        quantities.set(id,(quantities.get(id)??0)+1);assignments.set(id,sheet.material);
+      }
+    }
+    editableProject={id:draft.id,revision:draft.revision,name:draft.name};
+    $('project-name').value=draft.name;
+    $('nesting-project-picker').value=String(draft.id);
+    previous=null;unplaced=[];selected=-1;
+    showNestingStep('pattern');rebuildSelection();listSheets();showAllSheets();
+    status('source-status',sources.map(file=>file.name).join(' · ')+' · '+model.pieces.length+' pièces');
+    status('nesting-project-load-status','Projet ouvert · '+draft.name);
+    status('project-status','');
+  }catch(error){status('nesting-project-load-status',error.message,true);}
+  finally{busy=false;updateButtons();}
+}
+$('nesting-project-picker').onchange=updateButtons;
+$('nesting-project-open').onclick=()=>openNestingProject($('nesting-project-picker').value);
 const steps={
   pattern:['source-panel','selection'],
   layout:['roll-panel'],
@@ -1070,7 +1138,10 @@ $('prepare').onclick=()=>transfer(false);
 document.documentElement.dataset.nestingReady='true';
 status('source-status',sourceHelp);
 updateButtons();
-loadProfiles();
+Promise.all([loadProfiles(),loadNestingProjects()]).then(()=>{
+  const projectId=(globalThis.location?.search??'').match(/[?&]project=(\d+)(?:&|$)/)?.[1];
+  if(projectId)openNestingProject(projectId);
+});
 requestAnimationFrame(()=>{
   new ResizeObserver(resize).observe(canvas);
   updateButtons();

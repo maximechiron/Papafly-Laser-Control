@@ -226,6 +226,50 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(json.loads(reply)["projects"][0]["done"], [1])
         self.assertEqual(self.request("POST", "/api/project", json.dumps(update).encode(), headers)[0], 400)
 
+    def test_reopen_nesting_project_and_update_same_project(self):
+        points = [(10, 0), (20, 0), (10, 10), (20, 0), (10, 10), (20, 10), (10, 0), (20, 10)]
+        drawing = dxf((0, "LWPOLYLINE"), (8, "CUT_OUTLINE"), (90, 4), (70, 1), *points)
+        sources = [dict(name="patron.dxf", content=base64.b64encode(drawing).decode())]
+        board = dict(sheet=1, copies=2, width=100, length=100, gap=5,
+                     margin=5, layers=[], power=30, feed=900, travel=3000,
+                     placements=[dict(id="p1", x=5, y=5, angle=0)])
+        data = dict(name="Voile", sheets=[board], sources=sources,
+                    editor=dict(quantities=[["p1", 1]], angles="0,90", mirrorCopies=False))
+        headers = {"X-Papafly-Request": "1"}
+
+        def save():
+            status, _, reply = self.request("POST", "/api/nesting-project", json.dumps(data).encode(), headers)
+            return status, json.loads(reply)
+
+        status, saved = save()
+        self.assertEqual(status, 200, saved)
+        identifier = saved["id"]
+        draft_path = f"/api/nesting-drafts/{identifier}"
+        status, _, reply = self.request("GET", draft_path)
+        self.assertEqual(status, 200)
+        draft = json.loads(reply)
+        self.assertEqual(draft["sources"], sources)
+        self.assertEqual(draft["editor"], data["editor"])
+        self.assertEqual(draft["sheets"], [board])
+        self.assertEqual(draft["model"]["pieces"][0]["id"], "p1")
+
+        workspace = self.server.workspace
+        workspace.change_project(identifier, sheet=0, expected=0)
+        data.update(project_id=identifier, revision=saved["revision"], name="Voile client")
+        status, updated = save()
+        self.assertEqual(status, 200, updated)
+        self.assertEqual(updated["id"], identifier)
+        self.assertEqual(workspace.projects()[0]["done"], [1])
+        self.assertTrue(workspace.projects()[0]["editable"])
+        self.assertEqual(save()[0], 400)
+
+        board["placements"][0]["x"] = 15
+        data["revision"] = updated["revision"]
+        self.assertEqual(save()[0], 200)
+        self.assertEqual(workspace.projects()[0]["done"], [0])
+        workspace.change_project(identifier, delete=True)
+        self.assertEqual(self.request("GET", draft_path)[0], 404)
+
     def test_create_gcode_project_from_upload_and_library(self):
         headers = {"X-Papafly-Request": "1"}
         workspace = self.server.workspace

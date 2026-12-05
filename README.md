@@ -149,6 +149,14 @@ le nombre de coupes de chaque planche. **Enregistrer toutes les planches**
 vérifie chaque parcours puis stocke les fichiers et leurs paramètres sur le Pi.
 La page Nesting sépare le patron, le placement et l’export en trois étapes.
 
+Les projets nouvellement enregistrés depuis Nesting gardent aussi leurs
+fichiers sources et leur état d’édition. Rouvre-les avec **Modifier dans
+Nesting** dans la console, ou via le sélecteur au début de la page Nesting.
+**Mettre à jour le projet** conserve l’avancement des planches dont le
+G-code est identique. Pour créer une autre version, utilise **Enregistrer
+une copie**. Les projets antérieurs sans sources enregistrées restent
+disponibles pour la découpe.
+
 Dans **Projets**, choisis un projet à gauche. Chaque planche affiche la
 matière, la longueur X à dérouler et le nombre de coupes restantes.
 **Reprendre la prochaine coupe** ouvre la première planche encore à faire.

@@ -415,6 +415,7 @@ details[open] summary{margin-bottom:8px}
     <div id="project-boards" hidden>
       <div class="actions project-toolbar">
         <button id="project-resume" class="primary">Reprendre la prochaine coupe</button>
+        <a id="project-edit-nesting" class="button" href="/nesting" hidden>Modifier dans Nesting</a>
         <span id="project-overview" class="compact"></span>
       </div>
       <div id="project-files" class="project-list"></div>
@@ -2205,6 +2206,8 @@ function renderProjectBoards(){
   $('project-count').hidden=!project;
   $('project-title').textContent=project?.name??'Planches';
   if(!project)return;
+  const edit=$('project-edit-nesting');
+  edit.hidden=!project.editable;edit.href='/nesting?project='+encodeURIComponent(project.id);
   const {done,total}=projectLabel(project), completed=completedCopies(project), next=nextSheet(project);
   $('project-count').textContent=done+' / '+total+' coupes';
   $('project-overview').textContent=next<0?'Projet terminé':'Prochaine planche · '+(next+1);

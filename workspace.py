@@ -131,6 +131,11 @@ class Workspace:
                     name TEXT NOT NULL,
                     payload TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS nesting_draft (
+                    id INTEGER PRIMARY KEY,
+                    revision INTEGER NOT NULL,
+                    payload TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS source (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL,
@@ -200,7 +205,8 @@ class Workspace:
             with self.connection() as active:
                 return self.projects(active)
         projects = []
-        for row in connection.execute("SELECT * FROM project ORDER BY id DESC"):
+        for row in connection.execute("""SELECT project.*, (nesting_draft.id IS NOT NULL) AS editable
+                                      FROM project LEFT JOIN nesting_draft USING (id) ORDER BY project.id DESC"""):
             project = json.loads(row["payload"])
             if "done" not in project:
                 legacy = project["step"]
@@ -209,22 +215,63 @@ class Workspace:
                     done.append(min(sheet["copies"], max(legacy, 0)))
                     legacy -= sheet["copies"]
                 project["done"] = done
-            projects.append(dict(id=row["id"], name=row["name"], **project))
+            projects.append(dict(id=row["id"], name=row["name"], editable=bool(row["editable"]), **project))
         return projects
 
-    def save_project(self, name, sheets):
+    def nesting_draft(self, identifier):
+        with self.connection() as connection:
+            row = connection.execute("""SELECT project.name, nesting_draft.revision, nesting_draft.payload
+                                        FROM nesting_draft JOIN project USING (id) WHERE id=?""", (identifier,)).fetchone()
+            if row is None:
+                raise ValueError("Ce projet ne contient pas de patron Nesting enregistré.")
+            return dict(id=identifier, name=row["name"], revision=row["revision"], **json.loads(row["payload"]))
+
+    def save_project(self, name, sheets, *, draft=None, project_id=None, revision=None):
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
             raise ValueError("Saisis un nom de projet de 1 à 100 caractères.")
         with self.connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            previous = None
+            if project_id is not None:
+                if type(project_id) is not int or type(revision) is not int or draft is None:
+                    raise ValueError("Version de projet invalide.")
+                row = connection.execute("SELECT revision FROM nesting_draft WHERE id=?", (project_id,)).fetchone()
+                previous = next((p for p in self.projects(connection) if p["id"] == project_id), None)
+                if row is None or previous is None or row["revision"] != revision:
+                    raise ValueError("Le projet a changé depuis son ouverture. Recharge-le avant de l’enregistrer.")
+
             entries = []
             for sheet, content in sheets:
                 identifier = hashlib.sha256(content).hexdigest()
                 connection.execute("INSERT OR IGNORE INTO source VALUES (?, ?, ?, ?)",
                                    (identifier, sheet["name"], content, int(time.time())))
                 entries.append(dict(sheet, id=identifier))
-            cursor = connection.execute("INSERT INTO project (name, payload) VALUES (?, ?)",
-                                        (name.strip(), json.dumps(dict(sheets=entries, step=0))))
-            return cursor.lastrowid
+            if previous is None:
+                cursor = connection.execute("INSERT INTO project (name, payload) VALUES (?, ?)",
+                                            (name.strip(), json.dumps(dict(sheets=entries, step=0))))
+                project_id = cursor.lastrowid
+                new_revision = 0
+            else:
+                counts = {}
+                for sheet, done in zip(previous["sheets"], previous["done"]):
+                    counts.setdefault(sheet["id"], []).append(done)
+                done = []
+                step = 0
+                contiguous = True
+                for sheet in entries:
+                    matches = counts.get(sheet["id"], [])
+                    completed = min(sheet["copies"], matches.pop(0)) if matches else 0
+                    done.append(completed)
+                    if contiguous:
+                        step += completed
+                        contiguous = completed == sheet["copies"]
+                connection.execute("UPDATE project SET name=?, payload=? WHERE id=?",
+                                   (name.strip(), json.dumps(dict(sheets=entries, step=step, done=done)), project_id))
+                new_revision = revision + 1
+            if draft is not None:
+                connection.execute("INSERT OR REPLACE INTO nesting_draft VALUES (?, ?, ?)",
+                                   (project_id, new_revision, json.dumps(draft, ensure_ascii=False)))
+            return project_id
 
     def set_project_material(self, identifier, sheet, material):
         if type(identifier) is not int or type(sheet) is not int or not isinstance(material, str):
@@ -251,6 +298,7 @@ class Workspace:
             if project is None:
                 raise ValueError("Ce projet n’existe plus.")
             if delete:
+                connection.execute("DELETE FROM nesting_draft WHERE id=?", (identifier,))
                 connection.execute("DELETE FROM project WHERE id=?", (identifier,))
                 return
             sheets, done = project["sheets"], project["done"]

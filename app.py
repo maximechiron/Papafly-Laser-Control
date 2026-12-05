@@ -126,6 +126,15 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(200, self.server.workspace.settings())
         elif self.path == "/api/projects":
             self.respond(200, {"projects": self.server.workspace.projects()})
+        elif self.path.startswith("/api/nesting-drafts/"):
+            try:
+                identifier = int(self.path.rsplit("/", 1)[-1])
+                draft = self.server.workspace.nesting_draft(identifier)
+                draft["model"] = self.nesting_sources(draft)
+            except ValueError as error:
+                self.respond(404, {"error": str(error)})
+                return
+            self.respond(200, draft)
         elif self.path == "/api/library":
             self.respond(200, {"files": self.server.workspace.files()})
         elif self.path.startswith("/api/library-file/"):
@@ -638,6 +647,9 @@ class Handler(BaseHTTPRequestHandler):
         settings = self.server.workspace.settings()
         model = self.nesting_sources(job)
         if self.path == "/api/nesting-project":
+            project_id = job.get("project_id")
+            if project_id is not None and self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
+                raise ValueError("Attends la fin du travail SD avant de mettre à jour le projet.")
             sheets = job.get("sheets")
             if not isinstance(sheets, list) or not 1 <= len(sheets) <= 100:
                 raise ValueError("Un projet doit comporter de 1 à 100 planches.")
@@ -650,8 +662,10 @@ class Handler(BaseHTTPRequestHandler):
                 if copies > 99:
                     raise ValueError("Indique au plus 99 coupes par planche.")
                 prepared.append((dict(name=name, material=sheet.get("material", ""), copies=copies, used=used), content))
-            identifier = self.server.workspace.save_project(job.get("name"), prepared)
-            self.respond(200, {"id": identifier})
+            draft = {key: job[key] for key in ("source", "sources", "groups", "editor", "sheets") if key in job}
+            identifier = self.server.workspace.save_project(job.get("name"), prepared, draft=draft,
+                                                            project_id=project_id, revision=job.get("revision"))
+            self.respond(200, {"id": identifier, "revision": 0 if project_id is None else job["revision"] + 1})
             return
         if self.path != "/api/nesting-export" and self.server.sd_status_cache.get("state") in {"starting", "reading", "unknown"}:
             raise ValueError("Attends la fin du travail SD avant de remplacer la préparation.")

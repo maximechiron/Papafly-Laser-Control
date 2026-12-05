@@ -111,6 +111,12 @@ window.addEventListener('load',()=>{
   <div class="stack panel-zone" id="nesting-panels">
     <section class="panel" id="source-panel">
       <h2>Fichiers du projet</h2>
+      <div class="fields">
+        <label>Projet enregistré<select id="nesting-project-picker"><option value="">Choisir un projet</option></select></label>
+        <button id="nesting-project-open" type="button" disabled>Ouvrir dans Nesting</button>
+      </div>
+      <p class="compact status" id="nesting-project-load-status" role="status"></p>
+
       <input id="source-file" type="file" disabled multiple accept=".dxf,.gcode,.gco,.g,.nc" aria-label="Ajouter des fichiers DXF ou G-code">
       <p class="compact status filename" id="source-status" role="status">Chargement de l’outil Nesting…</p>
       <div id="source-progress" class="source-progress" hidden>
@@ -197,6 +203,7 @@ window.addEventListener('load',()=>{
       <label>Nom du projet <input id="project-name" maxlength="100"></label>
       <div id="project-copies" class="fields"></div>
       <div class="actions"><button id="project-save" type="button">Enregistrer toutes les planches</button>
+        <button id="project-save-copy" type="button" hidden>Enregistrer une copie</button>
         <a class="button" href="/#production-projects">Ouvrir les projets</a></div>
       <p id="project-status" class="compact status" role="status"></p>
     </section>
