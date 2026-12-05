@@ -20,7 +20,7 @@ a{color:inherit}
 button,input,select{font:inherit}
 button,a,input,select,summary{outline-offset:3px}
 :focus-visible{outline:2px solid var(--green)}
-#page-title:focus{outline:none}
+#page-title:focus,#machine-title:focus{outline:none}
 [hidden]{display:none!important}
 small,.compact{font-size:.79rem}
 .compact,.muted{color:var(--muted)}
@@ -171,6 +171,9 @@ details[open] summary{margin-bottom:8px}
 .app-content{padding:clamp(13px,3vw,34px)}
 .workstation{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(325px,1fr);gap:clamp(12px,2vw,24px);align-items:start}
 .workstation .map canvas{height:clamp(290px,49vh,650px)}
+.workstation #machine{scroll-margin-top:76px}
+.workstation-controls{display:grid;min-width:0;gap:clamp(12px,2vw,24px)}
+@media(min-width:901px) and (min-height:820px){.workstation>.visual{position:sticky;top:76px}}
 .page-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:18px;max-width:1240px;align-items:start}
 .page-panels:has(> .panel:only-child){max-width:880px}
 .panel{box-shadow:0 10px 24px #080f0b2b;border-radius:13px}
@@ -255,7 +258,6 @@ details[open] summary{margin-bottom:8px}
   <a class="app-brand" href="/#decoupe"><b aria-hidden="true">P</b>Papafly</a>
   <nav class="app-menu" aria-label="Navigation principale">
     <a href="#decoupe" data-page-link="decoupe">Découpe</a>
-    <a href="#positionnement" data-page-link="positionnement">Positionnement</a>
     <a href="#projets" data-page-link="projets">Projets</a>
     <a href="#fichiers" data-page-link="fichiers">Fichiers</a>
     <a href="/nesting">Nesting textile</a>
@@ -304,6 +306,7 @@ details[open] summary{margin-bottom:8px}
     <p id="piece-status" class="compact"></p>
   </div>
   </section>
+      <div class="workstation-controls">
       <section class="panel" id="job-panel">
     <div class="panel-header"><h2>Préparer et lancer</h2></div>
     <div id="cut-project-context" class="project-selection" hidden>
@@ -341,7 +344,7 @@ details[open] summary{margin-bottom:8px}
   </section>
       <section class="panel machine-panel" id="machine" aria-labelledby="machine-title">
     <div class="panel-header">
-    <div><h2 id="machine-title">Positionnement</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
+    <div><h2 id="machine-title" tabindex="-1">Positionnement</h2><p id="motion-bounds" class="compact">Table X 1930 · Y 1575 mm</p></div>
     <div class="machine-status">
       
       <span class="chip" id="motion-ready">À référencer</span>
@@ -398,6 +401,7 @@ details[open] summary{margin-bottom:8px}
       <p id="laser-message" class="compact" role="status"></p>
     </div>
   </section>
+    </div>
     </div>
 <div class="project-workspace" data-app-page="projets" aria-label="Projets" hidden>
   <section class="panel project-browser" aria-labelledby="project-list-title">
@@ -1085,7 +1089,7 @@ function updateLaunch(){
   else if(!dryState.can_download)reason='Ce fichier ne peut pas être utilisé pour la découpe.';
   else if(!uploaded)reason='Envoie le fichier vers la carte SD.';
   else if(dryState.peak&&(dryState.peak[0]>savedTable.x||dryState.peak[1]>savedTable.y))reason='Le parcours dépasse les dimensions enregistrées de la table.';
-  else if(!usbConnected)reason='Connecte l’Arduino dans Positionnement.';
+  else if(!usbConnected)reason='Connecte l’Arduino depuis l’en-tête.';
   else if(!atOrigin()||needsProjectHome)reason='Lance Home auto pour autoriser le départ.';
   else reason='Fichier sur la carte SD. Home auto confirmé.';
   $('launch-reason').textContent=reason;
@@ -2491,33 +2495,37 @@ async function initialize(){
 }
 const pageLinks=[...document.querySelectorAll('[data-page-link]')];
 const pageAliases={'production-projects':'projets',library:'fichiers','sd-card':'fichiers',
-  preview:'decoupe','job-panel':'decoupe','calibration-panel':'etalonnage','materials-panel':'matieres',
+  positionnement:'decoupe',preview:'decoupe','job-panel':'decoupe','calibration-panel':'etalonnage','materials-panel':'matieres',
   'cut-text-panel':'texte','marlin-panel':'machine'};
 function showPage(){
   const requested=location.hash.slice(1);
   const page=pageAliases[requested]??requested;
   const active=pageLinks.find(link=>link.dataset.pageLink===page)??pageLinks[0];
-  const selected=active.dataset.pageLink, onMachine=selected==='positionnement';
+  const selected=active.dataset.pageLink;
   $('page-title').textContent=active.textContent.trim();
   document.title='Papafly · '+$('page-title').textContent;
   for(const link of pageLinks){
     if(link===active)link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  $('workstation').hidden=selected!=='decoupe'&&!onMachine;
-  $('job-panel').hidden=onMachine;
-  $('machine').hidden=!onMachine;
+  $('workstation').hidden=selected!=='decoupe';
   for(const view of document.querySelectorAll('[data-app-page]'))view.hidden=view.dataset.appPage!==selected;
   if(selected==='texte')scheduleTextPreview();
   if(!$('workstation').hidden)requestAnimationFrame(()=>{
     if(!view.width||canvas.width===0)resize();
+    if(requested==='positionnement'){
+      $('machine-title').focus({preventScroll:true});
+      $('machine').scrollIntoView({block:'start'});
+    }
   });
 }
 window.addEventListener('hashchange',()=>{
   $('menu-toggle').checked=false;
   showPage();
-  window.scrollTo(0,0);
-  $('page-title').focus({preventScroll:true});
+  if(location.hash!=='#positionnement'){
+    window.scrollTo(0,0);
+    $('page-title').focus({preventScroll:true});
+  }
 });
 for(const link of pageLinks)link.addEventListener('click',()=>{$('menu-toggle').checked=false;});
 showPage();

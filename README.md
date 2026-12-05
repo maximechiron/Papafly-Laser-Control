@@ -35,7 +35,7 @@ flowchart LR
    `http://papafly.local:8080` si ton Pi s’appelle `papafly` et que ton
    réseau résout les noms en `.local`. L’identifiant Web est **papafly**.
    Le mot de passe est choisi pendant l’installation.
-4. Dans **Positionnement → Connexion Arduino**, connecte la machine à
+4. Dans **Découpe → Connexion**, connecte la machine à
    l’arrêt. Cette connexion peut redémarrer le Mega. **Home auto** est une
    commande distincte.
 
@@ -65,15 +65,15 @@ Les réglages et la bibliothèque sont dans
 | **Profils matière** | Enregistrer une couleur, les avances de coupe et à vide, et le plafond de puissance |
 | **Étalonnage des vitesses** | Générer les marques de comparaison avec plage, pas, axe, puissance et échelle |
 
-Le menu **Production** rassemble **Découpe**, **Positionnement**,
-**Projets** et **Fichiers**. Le menu **Atelier** donne accès à Nesting,
+La page **Découpe** rassemble la préparation, le parcours XY et le
+positionnement. Les pages **Projets** et **Fichiers** restent dans le menu. Le menu **Atelier** donne accès à Nesting,
 au texte, à l’étalonnage, aux matières et aux réglages machine.
 La même barre latérale reste fixe dans la console et dans Nesting.
 Sur un écran étroit, le bouton **Menu** ouvre cette barre.
 La connexion et l’arrêt de la découpe restent disponibles dans l’en-tête
 de la console.
 
-Dans **Positionnement → Laser**, **Envoyer l’impulsion**
+Dans **Découpe → Positionnement → Laser**, **Envoyer l’impulsion**
 permet de choisir une puissance de 1 à 100 % et une durée de 10 à
 1 000 ms, lorsque la machine est à l’arrêt. Cette option complète
 demande la version 2 du
