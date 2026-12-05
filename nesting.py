@@ -233,6 +233,37 @@ def combine_nesting(models):
     return result
 
 
+def group_nesting(model, groups):
+    if not isinstance(groups, list) or len(groups) > 250:
+        raise ValueError("Groupes de pièces invalides.")
+    pieces = {piece["id"]: piece for piece in model["pieces"]}
+    grouped = set()
+    composite = []
+    identifiers = set(pieces)
+    for group in groups:
+        if not isinstance(group, dict):
+            raise ValueError("Groupe invalide.")
+        identifier, members = group.get("id"), group.get("members")
+        if (not isinstance(identifier, str) or not identifier.startswith("group-") or len(identifier) > 30
+                or identifier in identifiers or not isinstance(members, list) or not 2 <= len(members) <= 500
+                or any(not isinstance(member, str) or member not in pieces for member in members)
+                or len(set(members)) != len(members) or grouped.intersection(members)):
+            raise ValueError("Un groupe doit réunir des pièces distinctes du patron.")
+        identifiers.add(identifier)
+        grouped.update(members)
+        selected = [pieces[member] for member in members]
+        absolute = lambda path, origin: [(x + origin[0], y + origin[1]) for x, y in path]
+        outlines = [absolute(piece["outline"], piece["origin"]) for piece in selected]
+        x, y, right, top = bounds([point for outline in outlines for point in outline])
+        width, height = right - x, top - y
+        composite.append(dict(id=identifier, label=f"Groupe de {len(members)} pièces", origin=[x, y],
+                              outline=[[0, 0], [width, 0], [width, height], [0, height], [0, 0]],
+                              cut_outlines=[local_points(path, (x, y)) for path in outlines],
+                              marks=[dict(mark, points=local_points(absolute(mark["points"], piece["origin"]), (x, y)))
+                                     for piece in selected for mark in piece["marks"]]))
+    return dict(model, pieces=[piece for piece in model["pieces"] if piece["id"] not in grouped] + composite)
+
+
 def finite(value):
     return type(value) in (float, int) and abs(value) <= 10 ** 6
 
@@ -273,7 +304,10 @@ def placed_pieces(model, placements):
         def transform(u, v):
             return round(x + u - a, 6), round(y + v - b, 6)
 
-        yield {"label": piece["label"], "outline": [transform(*p) for p in rotated],
+        outline = [transform(*p) for p in rotated]
+        yield {"label": piece["label"], "outline": outline,
+               "cut_outlines": [[transform(*rotation(p, angle, mirror)) for p in path]
+                                for path in piece["cut_outlines"]] if "cut_outlines" in piece else [outline],
                "marks": [{"layer": mark["layer"], "points": [transform(*rotation(p, angle, mirror)) for p in mark["points"]]}
                          for mark in piece["marks"]]}
 
@@ -416,7 +450,8 @@ def nesting_dxf(model, placements, layers, *, finish=()):
             emit(10, numeric(x), 20, numeric(y))
 
     for piece in placed_pieces(model, placements):
-        write_geometry(OUTLINE, piece["outline"])
+        for outline in piece["cut_outlines"]:
+            write_geometry(OUTLINE, outline)
         for mark in piece["marks"]:
             if mark["layer"] in chosen:
                 write_geometry(mark["layer"], mark["points"])
@@ -485,7 +520,7 @@ def nesting_gcode(model, placements, layers, feed, power, mark_feed, mark_power,
              if mark["layer"] == INNER and INNER in chosen]
     for points in sorted(holes, key=lambda p: abs(signed_area(p))):
         write_path(begin_nearby(points, entry(points)), cut, feed)
-    write_group((piece["outline"] for piece in placed), cut, feed)
+    write_group((path for piece in placed for path in piece["cut_outlines"]), cut, feed)
     if finish:
         write_path(finish, cut, feed)
     return ("\n".join(lines) + "\n").encode("ascii")

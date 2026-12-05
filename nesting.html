@@ -129,6 +129,11 @@ window.addEventListener('load',()=>{
         <label>Copies par pièce<input id="assign-quantity" type="number" min="0" max="99" step="1" placeholder="Conserver"></label>
       </div>
       <div class="actions"><button id="assign-selected" type="button" disabled>Appliquer à la sélection</button><button id="select-shapes" type="button">Sélectionner les pièces actives</button><button id="exclude-selection" type="button" class="error" disabled>Exclure la sélection</button><button id="restore-exclusion" type="button" hidden>Annuler l’exclusion</button></div>
+      <div class="actions">
+        <button id="group-selection" type="button" disabled>Grouper la sélection</button>
+        <button id="ungroup-selection" type="button" disabled>Dissocier le groupe</button>
+      </div>
+      <p class="compact status" id="group-status" role="status"></p>
       <p class="compact status" id="material-assign-status" role="status"></p>
       <label class="compact"><input id="mirror-copies" type="checkbox" checked> Alterner les copies en miroir</label>
       <h2 class="section-note">Calques à conserver</h2>

@@ -187,6 +187,12 @@ Les pièces de tous les fichiers peuvent être placées ensemble. Pour répéter
 un motif, augmente la quantité. Décoche **Alterner les copies en miroir** pour
 obtenir des copies identiques.
 
+Pour reproduire un ensemble de pièces en gardant leur disposition relative,
+sélectionne-les au lasso puis clique sur **Grouper la sélection**. Le groupe
+a une seule quantité et un seul profil matière. Le placement réserve le
+rectangle qui entoure l’ensemble. L’export reprend les tracés de chaque
+élément. **Dissocier le groupe** rend les pièces à nouveau indépendantes.
+
 Nesting peut récupérer les contours d’un G-code 2D compatible Papafly
 (`M3/M5`, déplacements XY et arcs à centre I/J). Les déplacements laser éteint
 sont écartés. Les contours fermés définissent les pièces et leurs ouvertures.

@@ -603,11 +603,11 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def nesting_sources(job):
-        from nesting import combine_nesting, parse_gcode_nesting, parse_nesting
+        from nesting import combine_nesting, group_nesting, parse_gcode_nesting, parse_nesting
 
         sources = job.get("sources") if isinstance(job, dict) else None
         if sources is None and isinstance(job, dict) and isinstance(job.get("source"), str):
-            return parse_nesting(base64.b64decode(job["source"], validate=True))
+            return group_nesting(parse_nesting(base64.b64decode(job["source"], validate=True)), job.get("groups", []))
         if not isinstance(sources, list) or not 1 <= len(sources) <= 24:
             raise ValueError("Ajoute de 1 à 24 fichiers DXF ou G-code.")
         models = []
@@ -624,7 +624,7 @@ class Handler(BaseHTTPRequestHandler):
                 models.append((name, parse(content)))
             except ValueError as error:
                 raise ValueError(f"{name} · {error}") from error
-        return combine_nesting(models)
+        return group_nesting(combine_nesting(models), job.get("groups", []))
 
     def handle_nesting(self, data):
         from nesting import parse_nesting

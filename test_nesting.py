@@ -2,7 +2,7 @@ import unittest
 
 from dry_run import prepare
 from dxf_import import FINISH_LAYER, convert_dxf, entity_records, sections
-from nesting import finishing_path, nesting_dxf, nesting_gcode, parse_gcode_nesting, parse_nesting, validate_nesting
+from nesting import finishing_path, group_nesting, nesting_dxf, nesting_gcode, parse_gcode_nesting, parse_nesting, validate_nesting
 
 
 def shape(layer, points):
@@ -66,6 +66,26 @@ class NestingTests(unittest.TestCase):
         self.assertEqual(points, {"layer": "MARK_GCODE", "points": [[10, 15]]})
         with self.assertRaisesRegex(ValueError, "Aucun contour fermé"):
             parse_gcode_nesting(b"G0 X10 F3000\nM3 S60\nG1 X20 F800\nM5\n")
+
+    def test_group_uses_one_footprint_but_exports_original_outlines(self):
+        drawing = dxf(shape("CUT_OUTLINE", [(0, 0), (10, 0), (10, 10), (0, 10)]),
+                      shape("CUT_OUTLINE", [(15, 0), (25, 0), (25, 10), (15, 10)]),
+                      dot("marks", 5, 5))
+        model = parse_nesting(drawing)
+        group = {"id": "group-1", "members": ["p1", "p2"]}
+        grouped = group_nesting(model, [group])
+        piece, = grouped["pieces"]
+        self.assertEqual(piece["outline"][2], [25, 10])
+        self.assertEqual(len(piece["cut_outlines"]), 2)
+        with self.assertRaises(ValueError):
+            group_nesting(model, [group, dict(group, id="group-2")])
+        placements = [dict(place(5, 5, 90, "group-1"), mirror=True), place(30, 5, 0, "group-1")]
+        validate_nesting(grouped, placements, 100, 100, 5, 1)
+        exported = parse_nesting(nesting_dxf(grouped, placements, ["marks"]))
+        self.assertEqual(len(exported["pieces"]), 4)
+        self.assertEqual(sorted(len(piece["marks"]) for piece in exported["pieces"]), [0, 0, 1, 1])
+        gcode = nesting_gcode(grouped, placements, [], 700, 30, None, None, 3000)
+        self.assertEqual(gcode.count(b"M3 S76"), 4)
 
     def test_imports_normalized_parts_and_keeps_track_of_unassigned_marks(self):
         self.assertEqual(len(self.model["pieces"]), 1)

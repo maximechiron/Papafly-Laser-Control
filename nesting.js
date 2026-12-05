@@ -7,7 +7,7 @@ const view = {scale:1, x:0, y:0, width:0, height:0};
 const settingIds = ['width','length','margin','gap','angles','effort','finish'];
 const geometryIds = settingIds.slice(0,5);
 const storageKey = 'papafly:nesting-roll:v3';
-let model = null, sources = [], piecesById = new Map(), quantities = new Map();
+let model = null, sources = [], groups = [], nextGroup = 1, piecesById = new Map(), quantities = new Map();
 let selectedLayers = new Set(), layerInputs = new Map();
 let placements = [], unplaced = [], selected = -1, previous = null;
 let worker = null, dragging = null, busy = false;
@@ -17,7 +17,7 @@ let sheets=[], sheetIndex=-1, overviewMode=true, allSheetsMode=false, batch=null
 let pointerMode='direct', excludedSelection=null, searchTimer=0;
 
 async function post(path, body, asBinary=false) {
-  const response = await fetch(path, {method:'POST', headers:{'X-Papafly-Request':'1'}, body});
+  const response = await fetch(path, {method:'POST', headers:{'X-Papafly-Request':'1','Content-Type':'application/json'}, body});
   if (!response.ok) {
     const failure = await response.json().catch(()=>({}));
     throw new Error(failure.error || 'La demande a échoué.');
@@ -55,7 +55,7 @@ function validOptions(show=false) {
   return true;
 }
 function totalCopies(){
-  return [...quantities.values()].reduce((total,quantity)=>total+quantity,0);
+  return (model?.pieces??[]).reduce((total,piece)=>total+(quantities.get(piece.id)??0),0);
 }
 function updateButtons(){
   $('run').disabled=busy||Boolean(worker)||!model||!totalCopies()||!validOptions();
@@ -67,6 +67,8 @@ function updateButtons(){
   $('all-sheets').disabled=!sheets.length||Boolean(worker)||busy;
   $('sheet').disabled=Boolean(worker)||busy;
   $('assign-selected').disabled=busy||Boolean(worker)||!overviewSelection.size;
+  $('group-selection').disabled=busy||Boolean(worker)||!canGroupSelection();
+  $('ungroup-selection').disabled=busy||Boolean(worker)||!selectedGroup();
   $('select-shapes').disabled=busy||Boolean(worker)||!model;
   $('exclude-selection').disabled=busy||Boolean(worker)||![...overviewSelection].some(id=>quantities.get(id)>0);
   $('restore-exclusion').hidden=!excludedSelection;
@@ -101,6 +103,7 @@ function geometry(id, angle, mirror=false) {
   const local=([x,y])=>[x-least[0],y-least[1]];
   const points=rotated.map(local);
   const shape={path:outlinePath(points),points,width:greatest[0]-least[0],height:greatest[1]-least[1],
+    cutOutlines:piece.cut_outlines?.map(path=>outlinePath(path.map(point=>local(transform(point))))),
     marks:(piece.marks||[]).map(mark=>({layer:mark.layer,points:mark.points.map(point=>local(transform(point)))}))};
   shapeCache.set(key,shape);
   return shape;
@@ -109,7 +112,8 @@ function drawThumb(item, piece){
   const draw=item.getContext('2d'), shape=geometry(piece.id,0);
   const scale=Math.min(34/Math.max(1,shape.width),24/Math.max(1,shape.height));
   draw.translate((40-shape.width*scale)/2,(30+shape.height*scale)/2);
-  draw.scale(scale,-scale);draw.fillStyle='#779f82';draw.fill(shape.path);
+  draw.scale(scale,-scale);draw.fillStyle='#779f82';
+  for(const path of shape.cutOutlines??[shape.path])draw.fill(path);
 }
 function rebuildSelection(){
   $('pieces').replaceChildren();
@@ -214,7 +218,7 @@ function showOverview(){
 }
 $('overview').onclick=showOverview;
 $('select-shapes').onclick=()=>{
-  overviewSelection=new Set([...quantities].filter(([,quantity])=>quantity>0).map(([id])=>id));
+  overviewSelection=new Set(activeSourcePlacements().map(piece=>piece.id));
   showOverview();
 };
 function applySelection(option,quantityField){
@@ -430,9 +434,15 @@ function drawPiece(placement,active,compact=false){
   const color=colorFor(placement.id);
   const inactive=overviewMode&&!(quantities.get(placement.id)>0);
   ctx.globalAlpha=active ? .85 : inactive ? .18 : .44;
-  ctx.fillStyle=color;ctx.fill(shape.path);ctx.globalAlpha=1;
+  ctx.fillStyle=color;
+  const paths=shape.cutOutlines??[shape.path];
+  for(const path of paths)ctx.fill(path);
+  ctx.globalAlpha=1;
   ctx.strokeStyle=active?'#e4ffdf':color;ctx.lineWidth=(active?2:1)/view.scale;
-  ctx.stroke(shape.path);
+  for(const path of paths)ctx.stroke(path);
+  if(shape.cutOutlines){
+    ctx.setLineDash([5/view.scale,4/view.scale]);ctx.stroke(shape.path);ctx.setLineDash([]);
+  }
   ctx.strokeStyle='#e2bc83';ctx.fillStyle='#e2bc83';ctx.lineWidth=1/view.scale;
   for(const mark of compact?[]:shape.marks){
     if(!selectedLayers.has(mark.layer)||!mark.points.length)continue;
@@ -561,7 +571,7 @@ $('source-file').onchange=async()=>{
       if(file.size>8*1024*1024)throw Error(file.name+' · fichier de plus de 8 Mio.');
       additions.push({name:file.name,content:await readBase64(file)});
     }
-    const candidate=[...sources,...additions], payload=JSON.stringify({sources:candidate});
+    const candidate=[...sources,...additions], payload=JSON.stringify({sources:candidate,groups});
     if(new Blob([payload]).size>11*1024*1024)throw Error('Les fichiers dépassent la taille maximale du projet.');
     status('source-status','Envoi de '+files.length+' fichier(s) au Pi…');
     const {request,completed}=uploadNesting(value=>{
@@ -571,9 +581,7 @@ $('source-file').onchange=async()=>{
     request.send(payload);
     const parsed=await completed;
     if(!sources.length)$('mirror-copies').checked=files.every(file=>/\.dxf$/i.test(file.name));
-    model=parsed;sources=candidate;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
-    shapeCache.clear();excludedSelection=null;
-    quantities=new Map(model.pieces.map(piece=>[piece.id,quantities.get(piece.id)??1]));
+    sources=candidate;applyNestingModel(parsed);
     if(model.layers.some(layer=>layer.name==='CUT_INNER'))selectedLayers.add('CUT_INNER');
     rebuildSelection();
     importProgress(100);
@@ -586,10 +594,49 @@ $('source-file').onchange=async()=>{
 };
 $('source-reset').onclick=()=>{
   if(busy||worker)return;
-  model=null;sources=[];piecesById.clear();shapeCache.clear();quantities.clear();selectedLayers.clear();
+  model=null;sources=[];groups=[];nextGroup=1;piecesById.clear();shapeCache.clear();quantities.clear();selectedLayers.clear();
   assignments=new Map();overviewSelection=new Set();excludedSelection=null;
   $('source-progress').hidden=true;$('selection').hidden=true;clearLayout();
-  status('source-status',sourceHelp);
+  status('source-status',sourceHelp);status('group-status','');
+};
+function applyNestingModel(parsed){
+  model=parsed;piecesById=new Map(model.pieces.map(piece=>[piece.id,piece]));
+  shapeCache.clear();excludedSelection=null;
+  for(const piece of model.pieces)if(!quantities.has(piece.id))quantities.set(piece.id,1);
+  overviewSelection=new Set([...overviewSelection].filter(id=>piecesById.has(id)));
+}
+function canGroupSelection(){
+  return overviewMode&&overviewSelection.size>=2&&[...overviewSelection].every(id=>
+    quantities.get(id)>0&&!piecesById.get(id)?.cut_outlines);
+}
+function selectedGroup(){
+  return overviewMode&&overviewSelection.size===1
+    ?groups.find(group=>overviewSelection.has(group.id)):null;
+}
+async function setGroups(candidate,selection,material,success){
+  busy=true;closeMaterialMenu();updateButtons();
+  status('group-status','Mise à jour des groupes…');
+  try{
+    const parsed=await post('/api/nesting-import',JSON.stringify({sources,groups:candidate}));
+    groups=candidate;applyNestingModel(parsed);
+    if(material)assignments.set(selection[0],material);
+    overviewSelection=new Set(selection);
+    rebuildSelection();clearLayout();
+    status('group-status',success);
+  }catch(error){status('group-status',error.message,true);}
+  finally{busy=false;updateButtons();}
+}
+$('group-selection').onclick=()=>{
+  if(busy||worker||!canGroupSelection())return;
+  const members=[...overviewSelection], id='group-'+nextGroup++;
+  const commonMaterial=assignments.get(members[0]);
+  const material=members.every(member=>assignments.get(member)===commonMaterial)?commonMaterial:'';
+  return setGroups([...groups,{id,members}],[id],material,'Groupe créé · règle sa quantité comme pour une pièce.');
+};
+$('ungroup-selection').onclick=()=>{
+  const group=selectedGroup();
+  if(busy||worker||!group)return;
+  return setGroups(groups.filter(entry=>entry!==group),group.members,'','Groupe dissocié.');
 };
 $('mirror-copies').onchange=clearLayout;
 for(const [id,value] of [['all-pieces',1],['no-pieces',0]]){
@@ -814,6 +861,13 @@ canvas.oncontextmenu=event=>{
     button.onclick=()=>applySelection(value,quantity);
     menu.append(button);
   }
+  if(canGroupSelection()||selectedGroup()){
+    const grouping=canGroupSelection();
+    const button=row('button','',grouping?'Grouper la sélection':'Dissocier le groupe');
+    button.type='button';button.setAttribute('role','menuitem');
+    button.onclick=()=>$(grouping?'group-selection':'ungroup-selection').click();
+    menu.append(button);
+  }
   const exclude=row('button','error','Exclure la sélection');
   exclude.type='button';exclude.setAttribute('role','menuitem');exclude.onclick=excludeSelection;
   menu.append(exclude);
@@ -952,7 +1006,7 @@ async function transfer(dxf){
   }
   busy=true;updateButtons();$('open-prepared').hidden=true;status('export-status','Vérification de la planche…');
   try{
-    job.sources=sources;
+    job.sources=sources;job.groups=groups;
     const result=await post(dxf?'/api/nesting-export':'/api/nesting-prepare',JSON.stringify(job),dxf);
     if(dxf){
       const url=URL.createObjectURL(result), link=document.createElement('a');
@@ -978,7 +1032,7 @@ $('project-save').onclick=async()=>{
   try{
     const options={width:config.width,length:config.length,margin:config.margin,gap:config.gap,
       layers:[...selectedLayers],finish:$('finish').value};
-    const payload={name,sources,sheets:sheets.map(sheet=>{
+    const payload={name,sources,groups,sheets:sheets.map(sheet=>{
       const profile=profiles.find(entry=>entry.name===sheet.material);
       const active=sheet.material===exportMaterial;
       return {...options,placements:sheet.placements,material:sheet.material,sheet:sheet.number,copies:sheet.copies??1,
