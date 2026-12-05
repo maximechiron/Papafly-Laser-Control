@@ -499,7 +499,9 @@ details[open] summary{margin-bottom:8px}
           <label>Pas (mm/min)<input name="increment" type="number" min="1" step="1" value="100" required></label>
           <label>Échelle (%)<input name="scale" type="number" min="1" step="1" value="30" required></label>
           <label>Tiret à 30 % (mm)<input name="dash_length" type="number" min="0.1" step="0.1" value="5" required></label>
-          <label>Espace à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
+          <label>Espacement des pointillés à 30 % (mm)<input name="stroke_spacing" type="number" min="0.1" max="10" step="0.1" value="0.9" required></label>
+          <label>Pause à l’allumage (ms)<input name="startup_delay" type="number" min="0" max="1000" step="1" value="0" required></label>
+          <label>Espace entre échantillons à 30 % (mm)<input name="gap" type="number" min="1" step="1" value="5" required></label>
           <label>Axe de la série<select name="axis"><option value="Y" selected>Y</option><option value="X">X</option></select></label>
           <label>Puissance (%)<input name="power" type="number" min="1" max="100" step="1" value="100" required></label>
         </div>
@@ -1057,7 +1059,7 @@ async function showDry(state, forceFit=false) {
       ...figure.samples.map(sample=>new Option(sample.duration+' ms',String(sample.duration))));
   }
   $('job-recipe').textContent=figure
-    ?pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min'
+    ?pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min · Pause laser '+(figure.startup_delay??0)+' ms'
     :state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();

@@ -116,6 +116,12 @@ chiffre est continu, le deuxième en tirets et les suivants en points.
 sont proposés par défaut. Le plafond laser du travail peut réduire la
 puissance. Le programme ramène la tête à X0 Y0, faisceau coupé.
 
+Dans **Étalonnage des vitesses**, règle l’écart des pointillés
+indépendamment de l’écart entre échantillons. À l’échelle de référence de
+30 %, leur espacement par défaut est de 0,9 mm et varie avec l’échelle de la
+figure. **Pause à l’allumage** programme une attente après chaque commande
+d’allumage et avant le déplacement. Sa valeur par défaut est 0 ms.
+
 ## Étalonner les points de marquage
 
 Dans **Étalonnage des points de marquage**, choisis une plage en millisecondes,

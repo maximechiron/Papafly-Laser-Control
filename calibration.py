@@ -1,6 +1,6 @@
 """Generate table-bounded, laser-marked speed samples."""
 
-from math import ceil, floor, hypot
+from math import floor, hypot
 
 from dry_run import numeric
 from workspace import bounded, positive
@@ -22,18 +22,36 @@ DIGITS = {
 
 
 def broken_stroke(stroke, mark, space):
+    segments = []
+    length = 0
     for (x, y), (a, b) in zip(stroke, stroke[1:]):
-        length = hypot(a - x, b - y)
-        pitch = mark + space
-        for index in range(ceil(length / pitch)):
-            start = index * pitch
-            end = min(start + mark, length)
-            if end - start > 0.000001:
-                yield tuple((x + (a - x) * distance / length, y + (b - y) * distance / length)
-                            for distance in (start, end))
+        distance = hypot(a - x, b - y)
+        if distance:
+            segments.append((length, length + distance, x, y, (a - x) / distance, (b - y) / distance))
+            length += distance
+    if not segments:
+        return
+    mark = min(mark, length)
+    pitch = mark + space
+    available = length if stroke[0] == stroke[-1] else length + space
+    count = max(1, floor(available / pitch))
+    offset = (length - (count - 1) * pitch - mark) / 2
+    for index in range(count):
+        start = offset + index * pitch
+        end = start + mark
+        path = []
+        for lo, hi, x, y, dx, dy in segments:
+            a, b = max(lo, start), min(hi, end)
+            if b - a <= 0.000001:
+                continue
+            if not path:
+                path.append((x + dx * (a - lo), y + dy * (a - lo)))
+            path.append((x + dx * (b - lo), y + dy * (b - lo)))
+        if len(path) >= 2:
+            yield tuple(path)
 
 
-def sample_paths(speed, dash_length):
+def sample_paths(speed, dash_length, stroke_spacing=0.9):
     label = str(speed)
     yield ((0, 1.5), (1.2, 1.5))
     yield ((0.6, 0.9), (0.6, 2.1))
@@ -43,9 +61,9 @@ def sample_paths(speed, dash_length):
             if index == 0:
                 yield placed
             elif index == 1:
-                yield from broken_stroke(placed, mark=0.65, space=0.45)
+                yield from broken_stroke(placed, mark=0.65, space=stroke_spacing)
             else:
-                yield from broken_stroke(placed, mark=0.12, space=0.5)
+                yield from broken_stroke(placed, mark=0.12, space=stroke_spacing)
     dash_start = 2 + len(label) * 3
     yield ((dash_start, 1.5), (dash_start + dash_length, 1.5))
 
@@ -62,6 +80,10 @@ def speed_pattern(params, width, height):
     if type(dash_length) not in (int, float) or not 0.1 <= dash_length <= width:
         raise ValueError("La longueur du tiret doit être d’au moins 0,1 mm et tenir sur la table.")
     gap = positive(params.get("gap"), "Espacement")
+    stroke_spacing = params.get("stroke_spacing", 0.9)
+    if type(stroke_spacing) not in (int, float) or not 0.1 <= stroke_spacing <= 10:
+        raise ValueError("Espacement des pointillés attendu entre 0,1 et 10 mm à l’échelle de référence.")
+    startup_delay = bounded(params.get("startup_delay", 0), 0, 1000, "Pause à l’allumage (ms)")
     power = bounded(params.get("power", 100), 1, 100, "Puissance (%)")
     axis = params.get("axis", "Y")
     if axis not in ("X", "Y"):
@@ -93,12 +115,14 @@ def speed_pattern(params, width, height):
             along = min(per_line, count - line * per_line) - 1 - along
         column, row = (along, line) if axis == "X" else (line, along)
         x, y = margin + column * pitch_x, margin + row * pitch_y
-        for path in sample_paths(speed, dash_length):
+        for path in sample_paths(speed, dash_length, stroke_spacing):
             moves += len(path)
             if moves > 16000:
                 raise ValueError("La figure dépasse la capacité de 16 000 segments. Augmente le pas de vitesse.")
             first, *rest = [f"X{numeric(x + a * scale)} Y{numeric(y + b * scale)}" for a, b in path]
             lines.extend((f"G0 {first} F3000", f"M3 S{pwm}"))
+            if startup_delay:
+                lines.append(f"G4 P{startup_delay}")
             lines.extend(f"G1 {point} F{speed}" for point in rest)
             lines.append("M5")
         samples.append({"x": x, "y": y, "speed": speed})
@@ -106,6 +130,7 @@ def speed_pattern(params, width, height):
     return ("\n".join(lines) + "\n").encode("ascii"), {
         "minimum": minimum, "maximum": maximum, "increment": increment,
         "dash_length": dash_length, "scale": scale_percent, "gap": gap, "power": power, "axis": axis, "samples": samples,
+        "stroke_spacing": stroke_spacing, "startup_delay": startup_delay,
     }
 
 

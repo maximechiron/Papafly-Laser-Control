@@ -1,6 +1,6 @@
 import unittest
 
-from calibration import mark_pattern, sample_paths, speed_pattern
+from calibration import broken_stroke, mark_pattern, sample_paths, speed_pattern
 from dry_run import prepare
 
 
@@ -57,9 +57,25 @@ class SpeedCalibrationTests(unittest.TestCase):
             start = 2 + 3 * index
             marks = [path for path in paths if start <= path[0][0] <= start + 2]
             self.assertGreater(len(marks), 1)
-            lengths = [hypot(b - a, d - c) for ((a, c), (b, d)) in marks]
+            lengths = [sum(hypot(b-a,d-c) for (a,c),(b,d) in zip(path,path[1:])) for path in marks]
             self.assertAlmostEqual(max(lengths), expected)
         self.assertEqual(paths[-1], ((14, 1.5), (21.5, 1.5)))
+
+    def test_pointille_spacing_and_delay_are_explicit(self):
+        marks = list(broken_stroke(((0, 0), (5, 0)), .65, .9))
+        for previous, following in zip(marks, marks[1:]):
+            self.assertAlmostEqual(following[0][0] - previous[-1][0], .9)
+        params = dict(self.params, stroke_spacing=1.2, startup_delay=2)
+        raw, figure = speed_pattern(params, 100, 100)
+        commands = raw.splitlines()
+        starts = [index for index, line in enumerate(commands) if line.startswith(b"M3 ")]
+        self.assertTrue(starts)
+        self.assertTrue(all(commands[index+1].startswith(b"G4 P2") and
+                            commands[index+2].startswith(b"G1 ") for index in starts))
+        self.assertEqual(figure["stroke_spacing"], 1.2)
+        self.assertEqual(figure["startup_delay"], 2)
+        default, _ = speed_pattern(self.params, 100, 100)
+        self.assertNotIn(b"G4", default)
 
     def test_defaults_to_a_five_mm_dash_at_thirty_percent(self):
         params = dict(self.params)
