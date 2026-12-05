@@ -162,3 +162,46 @@ def mark_pattern(params, width, height):
         "mode": "points", "minimum": low, "maximum": high, "increment": step,
         "power": power, "gap": gap, "axis": axis, "samples": samples,
     }
+
+
+def motion_pattern(params, width, height):
+    """Repeat the same cut at a fixed feed while tuning Marlin externally."""
+    if not isinstance(params, dict):
+        raise ValueError("Réglages de la mire invalides.")
+    speed = positive(params.get("speed"), "Vitesse de coupe")
+    x = bounded(params.get("x", 5), 0, width - 1, "Départ X (mm)")
+    y = bounded(params.get("y", 5), 0, height - 1, "Départ Y (mm)")
+    axis = params.get("axis", "X")
+    if axis not in ("X", "Y"):
+        raise ValueError("Choisis un axe X ou Y.")
+    extent = (100, 19) if axis == "X" else (19, 100)
+    if x + extent[0] > width or y + extent[1] > height:
+        raise ValueError("La mire dépasse la table. Déplace son départ ou change son orientation.")
+
+    def xy(a, b):
+        u, v = (a, b) if axis == "X" else (19 - b, a)
+        return f"X{numeric(x + u)} Y{numeric(y + v)}"
+
+    lines = ["G21", "G90", "M5"]
+
+    def start(a, b):
+        lines.extend((f"G0 {xy(a, b)} F3000", "M3 S255"))
+
+    # Two semicircles make both the direction and the extent explicit.
+    start(18, 12)
+    for endpoint in [(6, 12), (18, 12)]:
+        offset = -6 if endpoint[0] == 6 else 6
+        center = f"I{offset} J0" if axis == "X" else f"I0 J{offset}"
+        lines.append(f"G3 {xy(*endpoint)} {center} F{speed}")
+    lines.append("M5")
+
+    for path in (((24, 19), (20, 6), (28, 6), (24, 19)),
+                 ((35, 5), (100, 5), (100, 17), (35, 17), (35, 5))):
+        start(*path[0])
+        lines.extend(f"G1 {xy(*point)} F{speed}" for point in path[1:])
+        lines.append("M5")
+    lines.append("G0 X0 Y0 F3000")
+    return ("\n".join(lines) + "\n").encode("ascii"), {
+        "mode": "motion", "speed": speed, "x": x, "y": y, "axis": axis,
+        "power": 100, "startup_delay": 0, "samples": [],
+    }

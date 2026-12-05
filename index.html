@@ -529,6 +529,25 @@ details[open] summary{margin-bottom:8px}
       </div>
       <p id="point-calibration-message" class="compact status" role="status"></p>
     </details>
+    <details>
+      <summary>Étalonnage des accélérations et des angles</summary>
+      <p class="compact">Même mire à chaque essai · laser à 100 % · pause programmée de 0 ms.</p>
+      <div class="nested compact">
+        <p><strong>Accélération</strong> · Essaie T à 200, 300 puis 400 mm/s² avec J à 0,01 mm.</p>
+        <p><strong>Angles</strong> · Garde le T retenu et compare J à 0,005, 0,01 puis 0,02 mm.</p>
+        <p>Pour chaque essai, applique la valeur dans <a href="#machine">Réglages machine</a>, déplace la mire sur la chute et prépare la découpe.</p>
+      </div>
+      <form id="motion-calibration-form">
+        <div class="fields">
+          <label>Vitesse de coupe (mm/min)<input name="speed" type="number" min="1" step="1" required></label>
+          <label>Départ X (mm)<input name="x" type="number" min="0" step="1" value="5" required></label>
+          <label>Départ Y (mm)<input name="y" type="number" min="0" step="1" value="5" required></label>
+          <label>Axe du trait long<select name="axis"><option>X</option><option>Y</option></select></label>
+        </div>
+        <button id="motion-calibration-prepare" type="submit">Préparer la mire</button>
+        <p id="motion-calibration-message" class="compact status" role="status"></p>
+      </form>
+    </details>
   </section>
 </div>
 <div class="page-panels" data-app-page="matieres" aria-label="Profils matière" hidden>
@@ -1059,7 +1078,7 @@ async function showDry(state, forceFit=false) {
       ...figure.samples.map(sample=>new Option(sample.duration+' ms',String(sample.duration))));
   }
   $('job-recipe').textContent=figure
-    ?pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min · Pause laser '+(figure.startup_delay??0)+' ms'
+    ?figure.mode==='motion'?'Rectangle · cercle · pointe · Axe '+figure.axis+' · '+figure.speed+' mm/min · 100 % · Pause 0 ms':pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min · Pause laser '+(figure.startup_delay??0)+' ms'
     :state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
@@ -1097,11 +1116,12 @@ function updateLaunch(){
   else reason='Fichier sur la carte SD. Home auto confirmé.';
   $('launch-reason').textContent=reason;
   for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed','job-power-cap','dxf-power'])$(id).disabled=activeDry()||sdBusy();
-  $('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
+  $('motion-calibration-prepare').disabled=$('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
   if(projectTicket&&projectRevision===dryState.revision){
     for(const id of ['material','job-cut-feed','job-travel-feed','job-power-cap'])$(id).disabled=true;
   }
   $('job-cut-feed').disabled=$('job-cut-feed').disabled||Boolean(calibrationSource);
+  if(calibrationSource?.mode==='motion')for(const id of ['material','job-travel-feed','job-power-cap'])$(id).disabled=true;
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.download_name)$('sd-download').textContent='Télécharger '+dryState.download_name;
 }
@@ -1118,7 +1138,7 @@ async function verifySelected(){
       const file=$('dry-file').files[0], saved=librarySource, figure=calibrationSource;
       if(!file&&!saved&&!figure)break;
       $('dry-error').textContent='';
-      const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':'calibration-message');
+      const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':figure?.mode==='motion'?'motion-calibration-message':'calibration-message');
       calibrationMessage.textContent=figure?'Vérification de la figure…':'';
       $('dry-status').textContent='Vérification en cours…';
       const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600',
@@ -1135,7 +1155,8 @@ async function verifySelected(){
           verified=true;stopSDHead();sdView=null;sdRead=0;$('segments-label').textContent='Segments du fichier';
           librarySource=state.source_id;$('dry-file').value='';$('dxf-options').hidden=true;await showDry(state);
           if(figure){
-            calibrationMessage.textContent=state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
+            calibrationMessage.textContent=figure.mode==='motion'?'Mire prête. Retour à X0 Y0 en fin de figure.':
+              state.calibration.samples.length+' échantillons prêts. Retour à X0 Y0 en fin de figure.';
             location.hash='decoupe';
           }
           else loadLibrary();
@@ -1162,12 +1183,16 @@ function submitCalibration(event, mode){
   if(activeDry()||sdBusy())return;
   calibrationSource=Object.fromEntries([...new FormData(event.currentTarget)].map(([key,value])=>[key,key==='axis'?value:Number(value)]));
   if(mode)calibrationSource.mode=mode;
+  if(mode==='motion'){
+    for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
+  }
   librarySource=null;
   $('dry-file').value='';$('dxf-options').hidden=true;
   verifySelected();
 }
 $('calibration-form').onsubmit=event=>submitCalibration(event);
 $('point-calibration-form').onsubmit=event=>submitCalibration(event,'points');
+$('motion-calibration-form').onsubmit=event=>submitCalibration(event,'motion');
 for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed','job-power-cap','dxf-power']){
   $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource&&!calibrationSource)fit();verifySelected();});
 }
@@ -2470,7 +2495,7 @@ async function initialize(){
         const {samples,...settings}=state.calibration;
         calibrationSource=settings;
         for(const [key,value] of Object.entries(settings)){
-          const field=$(settings.mode==='points'?'point-calibration-form':'calibration-form').elements.namedItem(key);
+          const field=$(settings.mode==='points'?'point-calibration-form':settings.mode==='motion'?'motion-calibration-form':'calibration-form').elements.namedItem(key);
           if(field)field.value=value;
         }
       }

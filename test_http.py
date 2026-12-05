@@ -320,3 +320,17 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(workspace.get(project["sheets"][1]["id"])[1], b"M5\nG90\n")
         body = json.dumps(dict(id=project_id, sheet=1, material="Inconnu")).encode()
         self.assertEqual(self.request("POST", "/api/project-material", body, headers)[0], 400)
+
+    def test_motion_calibration_has_fixed_power_and_uses_requested_speed(self):
+        headers = {"X-Papafly-Request": "1", "X-Width": "200", "X-Height": "150",
+                   "X-Speed": "600", "X-Cut-Speed": "750", "X-Power-Cap": "30", "X-Travel-Speed": "4200"}
+        body = json.dumps(dict(mode="motion", speed=2400, x=20, y=30)).encode()
+        status, _, reply = self.request("POST", "/api/calibration", body, headers)
+        self.assertEqual(status, 200, reply)
+        state = json.loads(reply)
+        self.assertEqual(state["calibration"]["mode"], "motion")
+        self.assertEqual(state["effective_power"], 255)
+        program = self.request("GET", "/api/sd-download")[2]
+        self.assertIn(b"F2400", program)
+        self.assertIn(b"F3000", program)
+        self.assertNotIn(b"G4", program)

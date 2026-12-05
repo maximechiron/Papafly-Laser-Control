@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from jobs import parse_job
-from calibration import mark_pattern, speed_pattern
+from calibration import mark_pattern, motion_pattern, speed_pattern
 from dxf_import import convert_dxf
 from marlin_settings import apply_settings, read_settings
 from dry_run import DryRun, prepare
@@ -342,9 +342,16 @@ class Handler(BaseHTTPRequestHandler):
                     parameters = json.loads(data)
                     if not isinstance(parameters, dict):
                         raise ValueError("Réglages d’étalonnage invalides.")
-                    points = parameters.get("mode") == "points"
-                    source, calibration = (mark_pattern if points else speed_pattern)(parameters, *dimensions[:2])
-                    source_id, filename, cut_speed = None, ("Etalonnage-points.gcode" if points else "Etalonnage-vitesses.gcode"), None
+                    mode = parameters.get("mode")
+                    if mode is not None and not isinstance(mode, str):
+                        raise ValueError("Mode d’étalonnage invalide.")
+                    generators = {"points": (mark_pattern, "Etalonnage-points.gcode"),
+                                  "motion": (motion_pattern, "Etalonnage-acceleration-angles.gcode")}
+                    generator, filename = generators.get(mode, (speed_pattern, "Etalonnage-vitesses.gcode"))
+                    source, calibration = generator(parameters, *dimensions[:2])
+                    source_id, cut_speed = None, None
+                    if mode == "motion":
+                        travel_speed = power_cap = None
                 elif self.path == "/api/library-open":
                     source_id = data.decode("ascii")
                     filename, source = self.server.workspace.get(source_id)

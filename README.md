@@ -122,6 +122,16 @@ indépendamment de l’écart entre échantillons. À l’échelle de référenc
 figure. **Pause à l’allumage** programme une attente après chaque commande
 d’allumage et avant le déplacement. Sa valeur par défaut est 0 ms.
 
+## Comparer les accélérations et le passage des angles
+
+Dans **Étalonnage des accélérations et des angles**, prépare une mire avec
+un cercle, une pointe et un rectangle à trait long. Choisis la vitesse de
+coupe du tissu, l’axe du rectangle et le départ de la mire sur ta chute.
+Chaque mire utilise 100 % de puissance et 0 ms de pause programmée.
+Entre deux mires, applique une seule valeur différente dans **Réglages
+machine**. Compare T à J constant, puis J avec le T retenu. La mire ne
+contient aucune commande de réglage Marlin.
+
 ## Étalonner les points de marquage
 
 Dans **Étalonnage des points de marquage**, choisis une plage en millisecondes,

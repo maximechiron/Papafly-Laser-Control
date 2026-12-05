@@ -107,3 +107,26 @@ class PointCalibrationTests(unittest.TestCase):
         self.assertEqual([line for line in plan.sd_lines if line.startswith("G4")],
                          ["G4 P1", "G4 P3", "G4 P4"])
         self.assertEqual(plan.final_position, [0, 0])
+
+
+class MotionCalibrationTests(unittest.TestCase):
+    def test_motion_pattern_is_repeatable_without_machine_settings_commands(self):
+        from calibration import motion_pattern
+
+        params = dict(speed=2400, x=20, y=30)
+        for axis, peak in [("X", (120, 49)), ("Y", (34, 130))]:
+            raw, figure = motion_pattern(dict(params, axis=axis), 200, 150)
+            self.assertEqual(figure["axis"], axis)
+            self.assertEqual(figure["startup_delay"], 0)
+            self.assertEqual(raw.count(b"M3 S255\n"), 3)
+            self.assertEqual(raw.count(b"G3 "), 2)
+            self.assertNotIn(b"G4", raw)
+            self.assertNotIn(b"M20", raw)
+            plan = prepare(raw, 200, 150, 600)
+            self.assertEqual(plan.peak, peak)
+            self.assertEqual(plan.effective_power, 255)
+            self.assertEqual(plan.final_position, [0, 0])
+            self.assertTrue(all(line.endswith("F2400") for line in plan.sd_lines
+                                if line.startswith(("G1 ", "G3 "))))
+        with self.assertRaisesRegex(ValueError, "dépasse"):
+            motion_pattern(dict(params, x=105), 200, 150)
