@@ -11,6 +11,7 @@ from workspace import bounded, positive
 OUTLINE = "CUT_OUTLINE"
 INNER = "CUT_INNER"
 EPSILON = 0.000001
+CUTS_CLOSURE_MM = 0.02
 
 
 def bounds(points):
@@ -93,9 +94,14 @@ def parse_nesting(raw):
         factor = UNIT_MM[units]
         piece_shapes, annotations = [], []
         counts, unassigned = Counter(), Counter()
-        for kind, fields, vertices in geometry_records(split["ENTITIES"]):
+        records = list(geometry_records(split["ENTITIES"]))
+        layer_names = {dict(fields).get(8, "0") for _, fields, _ in records}
+        outline_layer = OUTLINE if OUTLINE in layer_names else next(
+            (name for name in sorted(layer_names) if name.casefold() == "cuts"), OUTLINE)
+        for kind, fields, vertices in records:
             tags = dict(fields)
-            layer = tags.get(8, "0")
+            source_layer = tags.get(8, "0")
+            layer = OUTLINE if source_layer == outline_layer else source_layer
             if layer == FINISH_LAYER:
                 continue
             counts[layer] += 1
@@ -105,11 +111,18 @@ def parse_nesting(raw):
                 unassigned[layer] += 1
                 continue
             points = contour(tags, kind, fields, factor, vertices)
+            if not points and layer != OUTLINE:
+                unassigned[layer] += 1
+                continue
             if not points or any(not math.isfinite(n) or abs(n) > 10 ** 9 for xy in points for n in xy):
                 raise ValueError(f"{layer} : tracé DXF dégénéré ou dimensions hors plage.")
             if layer == OUTLINE:
+                if (outline_layer != OUTLINE and kind in {"POLYLINE", "LWPOLYLINE"}
+                        and len(points) >= 3 and points[0] != points[-1]
+                        and math.dist(points[-1], points[0]) <= CUTS_CLOSURE_MM):
+                    points.append(points[0])
                 if len(points) < 4 or points[0] != points[-1] or abs(signed_area(points)) <= EPSILON:
-                    raise ValueError(f"{OUTLINE} : chaque pièce doit avoir un contour fermé.")
+                    raise ValueError(f"{outline_layer} : chaque pièce doit avoir un contour fermé.")
                 if len(piece_shapes) >= 500:
                     raise ValueError("Le fichier contient plus de 500 pièces.")
                 piece_shapes.append((points, bounds(points)))
@@ -134,7 +147,7 @@ def parse_nesting(raw):
             continue
         i = owners[0]
         pieces[i]["marks"].append({"layer": layer, "points": local_points(points, piece_shapes[i][1][:2])})
-    return {"pieces": pieces,
+    return {"pieces": pieces, "outline_layer": outline_layer,
             "layers": [{"name": layer, "count": count, "unassigned": unassigned[layer]}
                        for layer, count in counts.items()]}
 

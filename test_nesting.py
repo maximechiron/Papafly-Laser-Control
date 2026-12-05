@@ -35,6 +35,22 @@ class NestingTests(unittest.TestCase):
         inner = shape("CUT_INNER", [(14, 14), (18, 14), (18, 18), (14, 18)])
         self.model = parse_nesting(dxf(outer, inner, dot("MARK_LASER", 20, 15), dot("MARK_LASER", 100, 100)))
 
+    def test_accepts_cuts_layer_with_small_gap_and_empty_reference_geometry(self):
+        outline = [(0, "LWPOLYLINE"), (8, "cuts"), (90, 5), (70, 0)]
+        for x, y in ((0, 0), (30, 0), (30, 20), (0, 20), (0, 0.011)):
+            outline.extend(((10, x), (20, y)))
+        empty = [(0, "LINE"), (8, "text"), (10, 4), (20, 4), (11, 4), (21, 4)]
+        model = parse_nesting(dxf(outline, dot("marks", 5, 5), empty))
+        self.assertEqual(model["outline_layer"], "cuts")
+        self.assertEqual(len(model["pieces"]), 1)
+        ring = model["pieces"][0]["outline"]
+        self.assertEqual(ring[0], ring[-1])
+        self.assertEqual(model["pieces"][0]["marks"][0]["layer"], "marks")
+        self.assertEqual(model["layers"][-1]["unassigned"], 1)
+        outline[-1] = (20, 0.1)
+        with self.assertRaisesRegex(ValueError, "contour fermé"):
+            parse_nesting(dxf(outline))
+
     def test_imports_normalized_parts_and_keeps_track_of_unassigned_marks(self):
         self.assertEqual(len(self.model["pieces"]), 1)
         piece = self.model["pieces"][0]

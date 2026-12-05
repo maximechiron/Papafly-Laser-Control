@@ -172,7 +172,8 @@ séparée. Le Pi lit le DXF et vérifie l’export. Ton navigateur effectue
 l’optimisation en arrière-plan sur ton ordinateur.
 
 1. Choisis un DXF texte dont les pièces sont des contours fermés sur
-   `CUT_OUTLINE`. L’import démarre aussitôt et accepte les polylignes
+   `CUT_OUTLINE` ou `cuts`. Sur `cuts`, les écarts de fermeture jusqu’à
+   0,02 mm sont refermés. L’import démarre aussitôt et accepte les polylignes
    R12 et légères. Le patron complet apparaît à ses positions d’origine.
 2. Clique sur une pièce ou glisse un rectangle sur le patron pour en
    sélectionner plusieurs. Maintiens **Maj** pour ajouter à la sélection.

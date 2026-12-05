@@ -129,7 +129,7 @@ function rebuildSelection(){
     };
     wrapper.append(icon,name,input);$('pieces').append(wrapper);drawThumb(icon,piece);
   }
-  const outline=row('p','compact','CUT_OUTLINE · contour de toutes les pièces');
+  const outline=row('p','compact',(model.outline_layer||'CUT_OUTLINE')+' · contour de toutes les pièces');
   $('layers').append(outline);
   let outside=0;
   for(const layer of model.layers){
