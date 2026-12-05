@@ -206,6 +206,12 @@ details[open] summary{margin-bottom:8px}
   .text-preview p:empty{display:none}
   .text-font-import{font-size:.84rem;margin:10px 0;color:var(--muted)}
   .text-font-import label{display:grid;gap:5px;margin:6px 0}
+.project-create-dialog{width:min(720px,calc(100% - 24px))}
+.project-field{display:grid;gap:4px;color:var(--muted)}
+.project-field input{width:100%}
+.project-create-row{padding:9px 10px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.project-create-row .fields{margin-block:5px}
+.project-create-row .actions{margin-top:5px}
 </style>
 <style id="navigation-style">
 :root{--sidebar-width:224px}
@@ -387,7 +393,7 @@ details[open] summary{margin-bottom:8px}
     </div>
 <div class="project-workspace" data-app-page="projets" aria-label="Projets" hidden>
   <section class="panel project-browser" aria-labelledby="project-list-title">
-    <div class="panel-header"><h2 id="project-list-title">Mes projets</h2><a href="/nesting" class="button">Nesting</a></div>
+    <div class="panel-header"><h2 id="project-list-title">Mes projets</h2><button id="project-create-open" class="primary" type="button" aria-haspopup="dialog">Nouveau</button></div>
     <input id="project-search" type="search" placeholder="Rechercher un projet" aria-label="Rechercher un projet">
     <div id="project-list" class="project-list"></div>
   </section>
@@ -399,6 +405,10 @@ details[open] summary{margin-bottom:8px}
         <button id="project-resume" class="primary">Reprendre la prochaine coupe</button>
         <span id="project-overview" class="compact"></span>
       </div>
+      <label id="project-run-material-field" class="project-field" hidden>Matière pour cette série
+        <select id="project-run-material"></select>
+        <span class="compact" id="project-run-recipe"></span>
+      </label>
       <div id="project-files" class="project-list"></div>
       <div class="project-selection">
         <strong id="project-board-title">Planche sélectionnée</strong>
@@ -563,6 +573,22 @@ details[open] summary{margin-bottom:8px}
 </main>
 </div>
 </div>
+<dialog id="project-create-dialog" class="connection-dialog project-create-dialog" aria-labelledby="project-create-title">
+  <h2 id="project-create-title">Nouveau projet de découpe</h2>
+  <form id="project-create-form">
+    <label class="project-field">Nom du projet<input id="project-create-name" maxlength="100" required></label>
+    <div class="fields">
+      <label>Importer des fichiers G-code<input id="project-create-files" type="file" accept=".gcode,.gco,.g,.nc" multiple></label>
+      <label>Ajouter depuis la bibliothèque<select id="project-create-library"></select></label>
+    </div>
+    <div id="project-create-sheets" class="project-list"></div>
+    <p id="project-create-status" class="compact status" role="status"></p>
+    <div class="actions">
+      <button id="project-create-save" class="primary" type="submit" disabled>Créer le projet</button>
+      <button id="project-create-close" type="button">Fermer</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="connection-dialog" class="connection-dialog" aria-labelledby="connection-title">
   <h2 id="connection-title">Connexion Arduino</h2>
   <p id="connection-state" role="status">USB à connecter</p>
@@ -1061,7 +1087,10 @@ function updateLaunch(){
   $('launch-reason').textContent=reason;
   for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed','job-power-cap','dxf-power'])$(id).disabled=activeDry()||sdBusy();
   $('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
-  $('job-cut-feed').disabled=Boolean(calibrationSource)||activeDry()||sdBusy();
+  if(projectTicket&&projectRevision===dryState.revision){
+    for(const id of ['material','job-cut-feed','job-travel-feed','job-power-cap'])$(id).disabled=true;
+  }
+  $('job-cut-feed').disabled=$('job-cut-feed').disabled||Boolean(calibrationSource);
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.download_name)$('sd-download').textContent='Télécharger '+dryState.download_name;
 }
@@ -2062,6 +2091,7 @@ $('cut-text-form').onsubmit=async event=>{
   finally{button.disabled=false;projectWorking=false;updateLaunch();}
 };
 let projectList=[], selectedProjectId=null, selectedSheet=-1, projectTicket=null;
+const projectMaterialChoices=new Map();
 let projectRevision=null, projectHomed=false, projectStarted=false, projectWorking=false;
 function currentProject(){
   return projectList.find(project=>project.id===selectedProjectId);
@@ -2094,6 +2124,8 @@ function updateProjects(){
     button.disabled=locked||projectStarted;
   }
   $('project-search').disabled=locked||projectStarted;
+  $('project-run-material').disabled=locked||projectStarted;
+  $('project-create-open').disabled=locked||projectStarted;
   $('project-resume').disabled=locked||projectStarted||!project||nextSheet(project)<0;
   $('project-open').disabled=locked||projectStarted||!board;
   $('project-open').hidden=Boolean(onPrepared||projectStarted);
@@ -2144,6 +2176,27 @@ function renderProjectList(){
   list.replaceChildren(...buttons);
   if(!buttons.length)list.textContent=filter?'Aucun projet trouvé.':'Aucun projet enregistré.';
 }
+function projectCutMaterial(project,sheet){
+  return sheet.source==='gcode'?(projectMaterialChoices.get(project.id)??sheet.material??''):(sheet.material??'');
+}
+function renderProjectRecipe(project,sheet){
+  const name=projectCutMaterial(project,sheet);
+  const profile=materials.find(entry=>entry.name===name);
+  $('project-run-recipe').textContent=profile
+    ?'Coupe '+(profile.feed?profile.feed+' mm/min':'du fichier')+' · À vide '+
+      (profile.travel?profile.travel+' mm/min':'du fichier')+' · Puissance '+
+      (profile.power_cap?'plafonnée à '+profile.power_cap+' %':'du fichier')
+    :'Vitesses et puissance du fichier G-code.';
+  $('project-instructions').textContent='Déroule '+(name||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
+}
+$('project-run-material').onchange=event=>{
+  const project=currentProject(), board=selectedBoard(project);
+  if(!board)return;
+  const choice=event.target.value;
+  if(choice==='default')projectMaterialChoices.delete(project.id);
+  else projectMaterialChoices.set(project.id,choice.slice('profile:'.length));
+  resetBoard();renderProjectRecipe(project,board.sheet);updateLaunch();
+};
 function renderProjectBoards(){
   const project=currentProject(), selected=selectedBoard(project);
   $('project-empty').hidden=Boolean(project);
@@ -2152,6 +2205,12 @@ function renderProjectBoards(){
   $('project-title').textContent=project?.name??'Planches';
   if(!project)return;
   const {done,total}=projectLabel(project), completed=completedCopies(project), next=nextSheet(project);
+  const materialField=$('project-run-material-field'), picker=$('project-run-material');
+  materialField.hidden=!project.sheets.some(sheet=>sheet.source==='gcode');
+  picker.replaceChildren(new Option('Matière enregistrée pour chaque planche','default'),
+    new Option('Réglages du fichier G-code','profile:'),
+    ...materials.map(profile=>new Option(profile.name,'profile:'+profile.name)));
+  picker.value=projectMaterialChoices.has(project.id)?'profile:'+projectMaterialChoices.get(project.id):'default';
   $('project-count').textContent=done+' / '+total+' coupes';
   $('project-overview').textContent=next<0?'Projet terminé':'Prochaine planche · '+(next+1);
   $('project-files').replaceChildren(...project.sheets.map((sheet,index)=>{
@@ -2159,7 +2218,8 @@ function renderProjectBoards(){
     row.className='project-sheet-row';
     const progress=completed[index]===sheet.copies?'Terminée':completed[index]+' / '+sheet.copies+' coupes';
     const detail=(sheet.material||'Sans profil matière')+' · '+Math.ceil(sheet.used)+' mm · '+progress;
-    const button=makeProjectChoice('Planche '+(index+1),detail,index===selectedSheet);
+    const title='Planche '+(index+1)+(sheet.source==='gcode'?' · '+sheet.name:'');
+    const button=makeProjectChoice(title,detail,index===selectedSheet);
     button.title=sheet.name;button.dataset.sheetChoice=String(index);
     button.onclick=()=>selectProjectSheet(index);
     download.className='button';download.textContent='G-code';
@@ -2171,7 +2231,7 @@ function renderProjectBoards(){
   if(selected){
     const {sheet,done,index}=selected, complete=done>=sheet.copies;
     $('project-board-title').textContent='Planche '+(index+1)+' · '+(complete?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies);
-    $('project-instructions').textContent='Déroule '+(sheet.material||'le tissu')+' sur '+Math.ceil(sheet.used)+' mm minimum.';
+    renderProjectRecipe(project,sheet);
     $('project-open').textContent=complete?'Préparer une recoupe':'Préparer cette planche';
   }
 }
@@ -2205,17 +2265,24 @@ $('project-open').onclick=async()=>{
   const project=currentProject(), board=selectedBoard(project);
   if(!board||projectLocked()||projectStarted)return;
   const {sheet,done,index}=board;
+  const material=projectCutMaterial(project,sheet);
+  const profile=sheet.source==='gcode'?materials.find(entry=>entry.name===material):undefined;
+  const headers={'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600',
+    'X-Material':encodeURIComponent(material)};
+  if(profile?.feed!=null)headers['X-Cut-Speed']=String(profile.feed);
+  if(profile?.travel!=null)headers['X-Travel-Speed']=String(profile.travel);
+  if(profile?.power_cap!=null)headers['X-Power-Cap']=String(profile.power_cap);
   projectWorking=true;resetBoard();updateLaunch();
   try{
-    const state=await request('/api/library-open',sheet.id,{'X-Width':String(savedTable.x),'X-Height':String(savedTable.y),'X-Speed':'600',
-      'X-Material':encodeURIComponent(sheet.material??'')});
+    const state=await request('/api/library-open',sheet.id,headers);
     calibrationSource=null;librarySource=null;$('dry-file').value='';$('dxf-options').hidden=true;
-    for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
-    $('material').value=materials.some(profile=>profile.name===sheet.material)?sheet.material:'';
+    $('job-cut-feed').value=state.cut_speed??'';$('job-travel-feed').value=state.travel_speed??'';
+    $('job-power-cap').value=state.power_cap??'';
+    $('material').value=materials.some(entry=>entry.name===material)?material:'';
     verified=true;stopSDHead();sdView=null;sdRead=0;projectRevision=state.revision;
     projectTicket={id:project.id,index,done,projectName:project.name,recut:done>=sheet.copies,
       label:done>=sheet.copies?'Recoupe':'Coupe '+(done+1)+' / '+sheet.copies,
-      fabric:(sheet.material||'Tissu')+' · '+Math.ceil(sheet.used)+' mm minimum'};
+      fabric:(material||'Tissu')+' · '+Math.ceil(sheet.used)+' mm minimum'};
     await showDry(state,true);
     location.hash='decoupe';
   }catch(error){$('project-message').textContent=error.message;}
@@ -2248,6 +2315,103 @@ async function loadProjects(){
   try{showProjects(await request('/api/projects'),stored);}
   catch(error){$('project-empty').textContent=error.message;}
 }
+const projectDraft=[];
+const projectDialog=$('project-create-dialog'), projectForm=$('project-create-form');
+let savingProjectDraft=false;
+const gcodeFilename=name=>/\.(gcode|gco|g|nc)$/i.test(name);
+function renderProjectDraft(){
+  const picker=$('project-create-library');
+  picker.replaceChildren(new Option('Choisir un fichier',''),...libraryFiles.filter(file=>gcodeFilename(file.name))
+    .map(file=>new Option(file.name,file.id)));
+  const rows=projectDraft.map((entry,index)=>{
+    const row=document.createElement('div'), title=document.createElement('strong');
+    const fields=document.createElement('div'), actions=document.createElement('div');
+    row.className='project-create-row';fields.className='fields';actions.className='actions';
+    title.textContent=(index+1)+'. '+entry.name;
+    const field=(label,control)=>{
+      const wrapper=document.createElement('label');
+      wrapper.textContent=label;wrapper.append(control);fields.append(wrapper);
+    };
+    const material=document.createElement('select');
+    material.replaceChildren(new Option('Sans profil matière',''),...materials.map(profile=>new Option(profile.name,profile.name)));
+    material.value=entry.material;
+    material.onchange=()=>{entry.material=material.value;};
+    field('Matière',material);
+    const copies=document.createElement('input');
+    Object.assign(copies,{type:'number',min:1,max:99,required:true,value:entry.copies});
+    copies.oninput=()=>{entry.copies=copies.value;};
+    field('Nombre de coupes',copies);
+    function control(text,disabled,click){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=text;button.disabled=disabled;button.onclick=click;actions.append(button);
+    }
+    function move(offset){
+      const next=index+offset;
+      [projectDraft[index],projectDraft[next]]=[projectDraft[next],projectDraft[index]];
+      renderProjectDraft();
+    }
+    control('Monter',index===0,()=>move(-1));
+    control('Descendre',index===projectDraft.length-1,()=>move(1));
+    control('Retirer',false,()=>{projectDraft.splice(index,1);renderProjectDraft();});
+    row.append(title,fields,actions);
+    return row;
+  });
+  const list=$('project-create-sheets');
+  list.replaceChildren(...rows);
+  $('project-create-save').disabled=!rows.length;
+  if(!rows.length)list.textContent='Ajoute au moins un fichier pour commencer.';
+}
+$('project-create-open').onclick=()=>{
+  renderProjectDraft();projectDialog.showModal();
+};
+$('project-create-close').onclick=()=>projectDialog.close();
+projectDialog.addEventListener('cancel',event=>{if(savingProjectDraft)event.preventDefault();});
+$('project-create-library').onchange=event=>{
+  const file=libraryFiles.find(item=>item.id===event.target.value);
+  if(file)projectDraft.push({id:file.id,name:file.name,copies:1,material:''});
+  renderProjectDraft();
+};
+$('project-create-files').onchange=event=>{
+  for(const file of event.target.files)projectDraft.push({file,name:file.name,copies:1,material:''});
+  event.target.value='';
+  renderProjectDraft();
+};
+function projectFileContent(file){
+  if(file.size>2*1024*1024)throw Error(file.name+' · fichier de plus de 2 Mio.');
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',',2)[1]);
+    reader.onerror=()=>reject(Error('Impossible de lire '+file.name+'.'));
+    reader.readAsDataURL(file);
+  });
+}
+projectForm.onsubmit=async event=>{
+  event.preventDefault();
+  if(savingProjectDraft||projectLocked()||projectStarted||!projectDraft.length)return;
+  const status=$('project-create-status'), name=$('project-create-name').value.trim();
+  if(!name){status.textContent='Donne un nom au projet.';return;}
+  savingProjectDraft=true;projectWorking=true;updateProjects();
+  const enabled=[...projectForm.elements].filter(control=>!control.disabled);
+  for(const control of enabled)control.disabled=true;
+  status.textContent='Vérification des fichiers G-code…';
+  try{
+    const sheets=[];
+    for(const entry of projectDraft){
+      const common={name:entry.name,material:entry.material,copies:Number(entry.copies)};
+      sheets.push(entry.file?{...common,content:await projectFileContent(entry.file)}:{...common,id:entry.id});
+    }
+    const payload=JSON.stringify({name,sheets});
+    if(new Blob([payload]).size>12*1024*1024)throw Error('Les fichiers dépassent la taille maximale du projet. Ajoute les plus gros depuis la bibliothèque.');
+    const result=await request('/api/project-create',payload);
+    projectDraft.length=0;projectForm.reset();projectDialog.close();status.textContent='';
+    showProjects(result,result.id);loadLibrary();
+  }catch(error){status.textContent=error.message;}
+  finally{
+    savingProjectDraft=false;projectWorking=false;
+    for(const control of enabled)control.disabled=false;
+    updateProjects();
+  }
+};
 async function loadLibrary(){
   try{libraryFiles=(await request('/api/library')).files;renderLibrary();}
   catch(error){$('library-message').textContent=error.message;}
@@ -2284,7 +2448,8 @@ async function refreshTransfer(){
   finally{pollingTransfer=false;transferTimer=window.setTimeout(refreshTransfer,busy?85:transferring?450:moveTrack?200:1800);}
 }
 async function initialize(){
-  await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary(),loadProjects()]);
+  await Promise.all([loadSettings().catch(error=>$('settings-message').textContent=error.message),loadLibrary()]);
+  await loadProjects();
   try{
     const state=await request('/api/dry-status');
     if((state.source_id||state.calibration)&&state.state==='ready'){

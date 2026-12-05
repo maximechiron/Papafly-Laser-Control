@@ -205,3 +205,35 @@ class ApplicationHTTPTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(reply)["projects"][0]["done"], [1])
         self.assertEqual(self.request("POST", "/api/project", json.dumps(update).encode(), headers)[0], 400)
+
+    def test_create_gcode_project_from_upload_and_library(self):
+        headers = {"X-Papafly-Request": "1"}
+        workspace = self.server.workspace
+        raw = b"G21\nG90\nG0 X4 F1200\nM3 S200\nG1 X20 F800\nM5\n"
+        source = workspace.add("Existant.gcode", raw)["id"]
+        upload = raw.replace(b"X20", b"X30")
+        data = {"name": "Voile client", "sheets": [
+            {"id": source, "copies": 2, "material": ""},
+            {"name": "Nouveau.nc", "content": base64.b64encode(upload).decode(), "copies": 1},
+        ]}
+        create = lambda: self.request("POST", "/api/project-create", json.dumps(data).encode(), headers)
+        status, _, reply = create()
+        self.assertEqual(status, 200, reply)
+        project = json.loads(reply)["projects"][0]
+        self.assertEqual([sheet["used"] for sheet in project["sheets"]], [20, 30])
+        self.assertEqual(project["sheets"][0]["id"], source)
+        self.assertEqual(workspace.get(project["sheets"][1]["id"])[1], upload)
+        status, _, _ = self.request("POST", "/api/library-open", source.encode(), {
+            **headers, "X-Width": "100", "X-Height": "100", "X-Speed": "600",
+            "X-Cut-Speed": "600", "X-Travel-Speed": "2500", "X-Power-Cap": "30",
+            "X-Material": "Rouge",
+        })
+        self.assertEqual(status, 200)
+        program = self.request("GET", "/api/sd-download")[2]
+        self.assertIn(b"G0 X4 Y0 F2500", program)
+        self.assertIn(b"M3 S76", program)
+        self.assertIn(b"G1 X20 Y0 F600", program)
+        self.assertEqual(workspace.get(source)[1], raw)
+        data["sheets"][1]["content"] = base64.b64encode(b"G1 X9000\n").decode()
+        self.assertEqual(create()[0], 400)
+        self.assertEqual(len(workspace.projects()), 1)

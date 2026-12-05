@@ -133,6 +133,17 @@ logiciel de dessin pour être reprises comme repères.
 
 ## Enregistrer et découper un projet
 
+Dans **Projets → Nouveau**, importe des G-code ou choisis des fichiers de la
+bibliothèque. Donne un nom au projet puis indique l’ordre, la matière par
+défaut et le nombre de découpes de chaque planche. Le Pi vérifie les fichiers
+avant d’enregistrer le projet.
+
+Pour un projet G-code, **Matière pour cette série** applique le profil choisi
+à la prochaine préparation. Les avances de coupe et à vide et le plafond
+laser viennent du profil si ces valeurs sont renseignées. Les réglages
+manquants, les impulsions et les pauses restent ceux du fichier d’origine.
+Le fichier téléchargeable dans le projet conserve ses octets d’origine.
+
 Après avoir optimisé les planches dans Nesting, renseigne le nom du projet et
 le nombre de coupes de chaque planche. **Enregistrer toutes les planches**
 vérifie chaque parcours puis stocke les fichiers et leurs paramètres sur le Pi.

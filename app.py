@@ -273,7 +273,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             size = int(self.headers.get("Content-Length", "-1"))
-            limit = NESTING_LIMIT if self.path in NESTING_ROUTES else MAX_UPLOAD
+            limit = NESTING_LIMIT if self.path in NESTING_ROUTES or self.path == "/api/project-create" else MAX_UPLOAD
             if not 0 < size <= limit:
                 raise ValueError(f"Taille de requête invalide (maximum {limit // (1024*1024)} Mio).")
             data = self.rfile.read(size)
@@ -294,6 +294,9 @@ class Handler(BaseHTTPRequestHandler):
                     machine.elapsed, machine.mode = 0, "idle"
             elif self.path == "/api/settings":
                 self.respond(200, self.server.workspace.save_settings(json.loads(data)))
+                return
+            elif self.path == "/api/project-create":
+                self.create_gcode_project(json.loads(data))
                 return
             elif self.path == "/api/project":
                 change = json.loads(data)
@@ -552,6 +555,44 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(400, {"error": str(error)})
             return
         self.respond(200, {"ok": True})
+
+    def create_gcode_project(self, data):
+        sheets = data.get("sheets") if isinstance(data, dict) else None
+        if not isinstance(sheets, list) or not 1 <= len(sheets) <= 100:
+            raise ValueError("Ajoute de 1 à 100 fichiers G-code.")
+        workspace = self.server.workspace
+        settings = workspace.settings()
+        table = settings["table"]
+        materials = {entry["name"] for entry in settings["materials"]}
+        prepared = []
+        for sheet in sheets:
+            if not isinstance(sheet, dict):
+                raise ValueError("Fichier de projet invalide.")
+            material = sheet.get("material", "")
+            if not isinstance(material, str) or (material and material not in materials):
+                raise ValueError("Ce profil matière n’existe plus.")
+            copies = positive(sheet.get("copies"), "Nombre de coupes")
+            if copies > 99:
+                raise ValueError("Indique au plus 99 coupes par planche.")
+            if isinstance(sheet.get("id"), str):
+                name, content = workspace.get(sheet["id"])
+            elif isinstance(sheet.get("name"), str) and isinstance(sheet.get("content"), str):
+                name = clean_filename(sheet["name"])
+                content = base64.b64decode(sheet["content"], validate=True)
+            else:
+                raise ValueError("Fichier de projet manquant.")
+            if Path(name).suffix.lower() not in {".gcode", ".gco", ".g", ".nc"} or not 0 < len(content) <= MAX_UPLOAD:
+                raise ValueError(f"{name} · choisis un fichier G-code de 2 Mio maximum.")
+            try:
+                plan = prepare(content, table["x"], table["y"], 600)
+                if plan.sd_lines is None:
+                    raise ValueError("ce G-code ne peut pas être préparé pour la découpe SD.")
+            except ValueError as error:
+                raise ValueError(f"{name} · {error}") from error
+            prepared.append((dict(name=name, material=material, copies=copies, used=plan.peak[0],
+                                  source="gcode"), content))
+        identifier = workspace.save_project(data.get("name"), prepared)
+        self.respond(200, {"id": identifier, "projects": workspace.projects()})
 
     def handle_nesting(self, data):
         from nesting import parse_nesting
