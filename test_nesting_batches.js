@@ -97,7 +97,7 @@ assert.equal(vm.runInContext('assignments.get("p1")',app),'Ripstop');
 assert.equal(vm.runInContext('assignments.get("p2")',app),'Ripstop');
 assert.equal(vm.runInContext('JSON.stringify(finishPath(25,100,"roll"))',app),'[[25,0],[25,100]]');
 assert.equal(vm.runInContext('JSON.stringify(finishPath(25,100,"frame"))',app),
-  '[[0,0],[25,0],[25,100],[0,100],[0,0]]');
+  '[[25,0],[25,100],[0,100]]');
 assert.match(html,/<option value="0,90,180,270" selected>/);
 assert.match(html,/<option value="roll" selected>/);
 vm.runInContext(`

@@ -49,7 +49,7 @@ function validOptions(show=false) {
     }
   }
   const {width,length,margin}=options();
-  if(width<=2*margin||length<=2*margin){
+  if(width<=margin||length<=margin){
     if(show)status('run-status','La marge doit laisser une zone utilisable sur le rouleau.',true);
     return false;
   }
@@ -262,7 +262,7 @@ function usedLength(items=placements){
 function finishPath(used,height,mode){
   if(used<=0||height<=0)return [];
   if(mode==='roll')return [[used,0],[used,height]];
-  if(mode==='frame')return [[0,0],[used,0],[used,height],[0,height],[0,0]];
+  if(mode==='frame')return [[used,0],[used,height],[0,height]];
   return [];
 }
 function finishHeight(fabricHeight){
@@ -339,7 +339,7 @@ function dimensionReason(id){
   const {width,length,margin,angles}=options();
   const fits=angle=>{
     const item=geometry(id,angle);
-    return item.width<=width-2*margin+1e-6&&item.height<=length-2*margin+1e-6;
+    return item.width<=width-margin+1e-6&&item.height<=length-margin+1e-6;
   };
   if([90,270].some(angle=>!angles.includes(angle)&&fits(angle))){
     const shape=geometry(id,0);
@@ -494,7 +494,7 @@ function draw(){
       ctx.fillStyle='#182722';ctx.fillRect(0,0,width,length);
       ctx.strokeStyle='#637c70';ctx.lineWidth=1/view.scale;ctx.strokeRect(0,0,width,length);
       ctx.strokeStyle='#40594f';ctx.setLineDash([5/view.scale,4/view.scale]);
-      ctx.strokeRect(margin,margin,width-2*margin,length-2*margin);ctx.setLineDash([]);
+      ctx.strokeRect(0,0,width-margin,length-margin);ctx.setLineDash([]);
     }
     const displayed=overviewMode?activeSourcePlacements():placements;
     for(const [index,placement] of displayed.entries()){
@@ -803,8 +803,8 @@ function pointerWorldPosition(event){
 }
 function withinRoll(p, shape){
   const {width,length,margin}=options();
-  return shape.width<=width-2*margin&&shape.height<=length-2*margin&&
-    p.x>=margin-1e-8&&p.y>=margin-1e-8&&p.x+shape.width<=width-margin+1e-8&&p.y+shape.height<=length-margin+1e-8;
+  return shape.width<=width-margin&&shape.height<=length-margin&&
+    p.x>=-1e-8&&p.y>=-1e-8&&p.x+shape.width<=width-margin+1e-8&&p.y+shape.height<=length-margin+1e-8;
 }
 function setPointerMode(mode){
   pointerMode=mode;
@@ -934,8 +934,8 @@ canvas.onpointermove=event=>{
   }else{
     const [x,y]=pointerWorldPosition(event), p=placements[dragging.index], shape=geometry(p.id,p.angle,p.mirror);
     const {width,length,margin}=options();
-    p.x=Math.min(width-margin-shape.width,Math.max(margin,Math.round((x-dragging.dx)*10)/10));
-    p.y=Math.min(length-margin-shape.height,Math.max(margin,Math.round((y-dragging.dy)*10)/10));
+    p.x=Math.min(width-margin-shape.width,Math.max(0,Math.round((x-dragging.dx)*10)/10));
+    p.y=Math.min(length-margin-shape.height,Math.max(0,Math.round((y-dragging.dy)*10)/10));
     updateMetrics();
   }
   draw();

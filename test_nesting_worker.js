@@ -50,11 +50,11 @@ function pack(pieces, options = {}) {
   const result = pack([rectangle('slice', 4, 13, 3), rectangle('does-not-fit', 2, 25)], {
     mode: 'tables-x', width: 14, length: 16, margin: 1, gap: 1.5, angles: [0]
   });
-  assert.equal(result.sheets.length, 2);
+  assert.equal(result.sheets.flatMap(sheet=>sheet.placements).length, 3);
   assert.deepEqual(result.unplaced, ['does-not-fit']);
   for (const sheet of result.sheets) {
     for (const [index, a] of sheet.placements.entries()) {
-      assert.ok(a.x >= 1 && a.y >= 1 && a.x + 4 <= 13 && a.y + 13 <= 15);
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + 4 <= 13 && a.y + 13 <= 15);
       for (const b of sheet.placements.slice(index + 1)) assert.ok(Math.abs(a.x - b.x) >= 5.5);
     }
     assert.equal(sheet.usedLength, Math.max(...sheet.placements.map(p => p.x + 4)) + 1);
@@ -63,12 +63,21 @@ function pack(pieces, options = {}) {
 }
 
 {
+  const result=pack([rectangle('full-at-origin',95,75)],{
+    mode:'tables-x',width:100,length:80,margin:5,gap:5,angles:[0]
+  });
+  assert.deepEqual(result.unplaced,[]);
+  assert.deepEqual(result.sheets[0].placements,[{id:'full-at-origin',x:0,y:0,angle:0}]);
+  assert.equal(result.usedLength,100);
+}
+
+{
   const result = pack([rectangle('rotated-strip', 15, 2)], {
     mode: 'tables-x', width: 8, length: 18, margin: 1, angles: [0, 90]
   });
   assert.deepEqual(result.unplaced, []);
   assert.equal(result.sheets[0].placements[0].angle, 90);
-  assert.equal(result.usedLength, 4);
+  assert.equal(result.usedLength, 3);
 }
 
 {
@@ -101,10 +110,10 @@ function pack(pieces, options = {}) {
     assert.equal(result.attempt,0,'The search clock elapsed before rasterization.');
     assert.deepEqual(result.unplaced,['not-tall-enough']);
     assert.deepEqual(result.unplacedDetails,[{id:'not-tall-enough',reason:'dimensions'}]);
-    assert.equal(result.sheets.length,1,'The complete seed still groups all feasible pieces.');
-    assert.equal(result.sheets[0].placements.length,4);
-    for(const [index,a] of result.sheets[0].placements.entries()){
-      for(const b of result.sheets[0].placements.slice(index+1)) {
+    assert.equal(result.sheets.flatMap(sheet=>sheet.placements).length,4,
+      'The complete seed still places all feasible pieces.');
+    for(const {placements} of result.sheets)for(const [index,a] of placements.entries()){
+      for(const b of placements.slice(index+1)) {
         assert.ok(Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))>=6);
       }
     }

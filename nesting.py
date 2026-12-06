@@ -384,13 +384,13 @@ def collision(first, second, gap):
 def validate_nesting(model, placements, width, length, margin, gap):
     if not all(finite(n) for n in (width, length, margin, gap)) or min(width, length) <= 0 or min(margin, gap) < 0:
         raise ValueError("Dimensions, marge ou espacement invalides.")
-    roll = 0, 0, width, length
+    roll = 0, 0, width - margin, length - margin
     checked = []
     used_x = used_y = 0
     for piece in placed_pieces(model, placements):
         polygon = piece["outline"]
         box = bounds(polygon)
-        if not encloses(roll, box, margin):
+        if not encloses(roll, box):
             raise ValueError(f"{piece['label']} dépasse la zone de placement.")
         for other_polygon, other_box in checked:
             if near_boxes(box, other_box, gap) and collision(polygon, other_polygon, gap):
@@ -411,7 +411,7 @@ def finishing_path(mode, *, used_x, length, margin):
     right, top = (used_x, 0), (used_x, length)
     if mode == "roll":
         return right, top
-    return (0, 0), right, top, (0, length), (0, 0)
+    return right, top, (0, length)
 
 
 def selection(model, layers):

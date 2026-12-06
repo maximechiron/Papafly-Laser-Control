@@ -20,10 +20,12 @@ function readProblem(input) {
   const {pieces, angles} = input;
   const width = boundedNumber(input.width, 'Largeur', 1, 20000);
   const length = boundedNumber(input.length, 'Longueur', 1, 50000);
-  const margin = boundedNumber(input.margin, 'Marge', 0, Math.min(width, length) / 2);
+  const multiTable = input.mode === 'tables-x';
+  const margin = boundedNumber(input.margin, 'Marge', 0, Math.min(width, length) / (multiTable ? 1 : 2));
   const gap = boundedNumber(input.gap, 'Écart', 0, 1000);
   const effort = boundedNumber(input.effort ?? 5, 'Temps de calcul', 0.1, 60);
-  if (margin * 2 >= width || margin * 2 >= length) {
+  const reserved = margin * (multiTable ? 1 : 2);
+  if (reserved >= width || reserved >= length) {
     throw new Error('La marge ne laisse aucune surface disponible.');
   }
   if (!Array.isArray(angles) || !angles.length || angles.some(angle => !ROTATIONS.has(angle))) {
@@ -212,12 +214,12 @@ function placePieces(order, limits, direction, deadline) {
 }
 
 function tablePosition(piece, position, limits) {
-  return {id: piece.id, x: limits.margin + position.y, y: limits.margin + position.x,
+  return {id: piece.id, x: position.y, y: position.x,
     angle: position.variant.angle, ...(piece.mirror ? {mirror:true} : {})};
 }
 
 function tableResult(tables, unplaced, margin) {
-  const sheets=tables.map(({placements,top})=>({placements,usedLength:top+2*margin}));
+  const sheets=tables.map(({placements,top})=>({placements,usedLength:top+margin}));
   return {sheets, unplaced, usedLength:sheets.reduce((sum,sheet)=>sum+sheet.usedLength,0),
     unplacedDetails:unplaced.map(id=>({id,reason:'dimensions'}))};
 }
@@ -247,7 +249,7 @@ function shelfLayout(order, limits) {
       }
     }
     const shortest=piece.variants.reduce((a,b)=>a.height<=b.height?a:b);
-    if(!best||shortest.height+2*limits.margin<growth-EPSILON){
+    if(!best||shortest.height+limits.margin<growth-EPSILON){
       const table={placements:[],shelves:[],top:0};
       tables.push(table);
       best={table,x:0,y:0,variant:shortest};
@@ -312,7 +314,7 @@ function placeTables(order, limits, direction, deadline, policy) {
       const variant = piece.variants.reduce((a,b)=>a.height<=b.height?a:b);
       const x = direction > 0 ? 0 : Math.max(0, Math.floor((limits.width-variant.width)/limits.step+EPSILON));
       const position = {variant,x,y:0,top:variant.height};
-      const freshCost = variant.height + 2 * limits.margin;
+      const freshCost = variant.height + limits.margin;
       if (freshCost < bestCost) {
         const table = {occupied: new Map(), placements: [], top: 0};
         tables.push(table);
@@ -332,8 +334,9 @@ function runNesting(input, update) {
   const start = performance.now();
   const {pieces, angles, width, length, margin, gap, effort} = readProblem(input);
   const multiTable = input.mode === 'tables-x';
-  const usableWidth = (multiTable ? length : width) - 2 * margin;
-  const usableLength = (multiTable ? width : length) - 2 * margin;
+  const reserved = margin * (multiTable ? 1 : 2);
+  const usableWidth = (multiTable ? length : width) - reserved;
+  const usableLength = (multiTable ? width : length) - reserved;
   const step = Math.ceil(4 * Math.max(0.5, Math.sqrt(usableWidth * usableLength / 2000000),
     Math.max(usableWidth, usableLength) / 2000, gap / 16)) / 4;
   const deadline = start + effort * 1000;

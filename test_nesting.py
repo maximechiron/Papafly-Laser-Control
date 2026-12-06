@@ -180,6 +180,15 @@ class NestingTests(unittest.TestCase):
                                             {"name": "CUT_INNER", "count": 1, "unassigned": 0}])
 
 
+    def test_placement_can_touch_origin_with_margin_at_far_edges(self):
+        drawing = dxf(shape("CUT_OUTLINE", [(0, 0), (95, 0), (95, 75), (0, 75)]))
+        model = parse_nesting(drawing)
+        layout = validate_nesting(model, [place(0, 0)], 100, 80, 5, 5)
+        self.assertEqual(layout, {"used_length": 80, "used_x": 100})
+        for x, y in ((1, 0), (0, 1)):
+            with self.assertRaisesRegex(ValueError, "dépasse"):
+                validate_nesting(model, [place(x, y)], 100, 80, 5, 5)
+
     def test_roll_finishing_cut_uses_actual_x_and_runs_last(self):
         placement = [place(9, 6, 90)]
         layout = validate_nesting(self.model, placement, 100, 80, 5, 5)
@@ -190,18 +199,18 @@ class NestingTests(unittest.TestCase):
         self.assertEqual(program.splitlines()[-4:], [b"G0 X34 Y0 F3100", b"M3 S45", b"G1 X34 Y80 F810", b"M5"])
         self.assertIsNotNone(prepare(program, 100, 80, 600).sd_lines)
 
-    def test_frame_is_on_reserved_layer_and_preserves_its_cut_order_and_origin(self):
+    def test_frame_is_on_reserved_layer_and_clears_the_origin(self):
         placement = [place(5, 6)]
         finish = finishing_path("frame", used_x=40, length=80, margin=5)
-        self.assertEqual(finish, ((0, 0), (40, 0), (40, 80), (0, 80), (0, 0)))
+        self.assertEqual(finish, ((40, 0), (40, 80), (0, 80)))
         drawing = nesting_dxf(self.model, placement, ["CUT_INNER"], finish=finish)
         self.assertEqual([dict(fields)[8] for _, fields in entity_records(sections(drawing)["ENTITIES"])],
                          ["CUT_OUTLINE", "CUT_INNER", FINISH_LAYER])
         self.assertEqual([layer["name"] for layer in parse_nesting(drawing)["layers"]], ["CUT_OUTLINE", "CUT_INNER"])
         converted = convert_dxf(drawing, 810, 50)
-        self.assertEqual(converted.splitlines()[-7:], [
-            b"G0 X0 Y0 F3000", b"M3 S127", b"G1 X40 Y0 F810", b"G1 X40 Y80 F810",
-            b"G1 X0 Y80 F810", b"G1 X0 Y0 F810", b"M5"])
+        self.assertEqual(converted.splitlines()[-5:], [
+            b"G0 X40 Y0 F3000", b"M3 S127", b"G1 X40 Y80 F810",
+            b"G1 X0 Y80 F810", b"M5"])
 
     def test_active_finishing_cut_requires_clearance(self):
         with self.assertRaisesRegex(ValueError, "marge"):

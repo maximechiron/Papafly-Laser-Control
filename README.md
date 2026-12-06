@@ -241,7 +241,9 @@ suivant en fonction de la distance à vide.
    (deux copies donnent une paire). Le miroir est appliqué au contour,
    aux trous et aux marquages avant les rotations de placement.
 3. Règle la **hauteur Y du tissu** (1 560 mm par défaut), la longueur
-   maximale X d’une planche, la marge, l’espacement et les rotations.
+   maximale X d’une planche, la marge aux bords opposés à l’origine,
+   l’espacement entre les pièces et les rotations. Les pièces peuvent
+   commencer à X0 et Y0.
    **Reprendre le X de la table** charge seulement la dimension X
    enregistrée sur le Pi. Les quarts de tour sont proposés par défaut.
 4. Clique sur **Optimiser**. Pour chaque matière, le moteur compare
@@ -268,10 +270,10 @@ suivant en fonction de la distance à vide.
    marquage saisie. Les éléments hors pièce restent hors placement.
 6. **Après chaque planche** propose une coupe droite jusqu’au Y maximal
    de la table enregistré sur le Pi, à la fin de la longueur consommée sur X.
-   Tu peux choisir un cadre autour de la zone consommée ou aucune
+   Tu peux choisir un cadre sur les deux bords opposés à l’origine ou aucune
    coupe ajoutée. La coupe de finition est affichée en pointillés
    dans Nesting et placée après les pièces dans le G-code. Prévois
-   une marge périphérique positive afin qu’elle soit séparée des pièces.
+   une marge positive sur les bords opposés afin qu’elle soit séparée des pièces.
    Si tu as armé la finition SD sur l’écran de l’Arduino, désactive-la
    avant de lancer une planche qui inclut sa propre finition.
 

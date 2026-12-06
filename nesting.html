@@ -151,7 +151,7 @@ window.addEventListener('load',()=>{
       <div class="fields">
         <label>Longueur X par planche (mm)<input type="number" id="width" min="1" value="1930" required></label>
         <label>Hauteur Y du tissu (mm)<input type="number" id="length" min="1" value="1560" required></label>
-        <label>Marge périphérique (mm)<input type="number" id="margin" min="0" value="5" required></label>
+        <label>Marge sur les bords opposés à l’origine (mm)<input type="number" id="margin" min="0" value="5" required></label>
         <label>Écart entre pièces (mm)<input type="number" id="gap" min="0" value="5" required></label>
         <label>Rotations autorisées
           <select id="angles"><option value="0">0°</option><option value="0,180">0° et 180°</option><option value="0,90,180,270" selected>Quarts de tour</option></select>
@@ -164,7 +164,7 @@ window.addEventListener('load',()=>{
         <label>Après chaque planche
           <select id="finish">
             <option value="roll" selected>Coupe droite · largeur de la table</option>
-            <option value="frame">Cadre autour de la planche</option>
+            <option value="frame">Cadre sur les deux bords opposés</option>
             <option value="none">Aucune coupe ajoutée</option>
           </select>
         </label>
