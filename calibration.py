@@ -178,30 +178,81 @@ def motion_pattern(params, width, height):
     if x + extent[0] > width or y + extent[1] > height:
         raise ValueError("La mire dépasse la table. Déplace son départ ou change son orientation.")
 
-    def xy(a, b):
-        u, v = (a, b) if axis == "X" else (19 - b, a)
-        return f"X{numeric(x + u)} Y{numeric(y + v)}"
-
     lines = ["G21", "G90", "M5"]
-
-    def start(a, b):
-        lines.extend((f"G0 {xy(a, b)} F3000", "M3 S255"))
-
-    # Two semicircles make both the direction and the extent explicit.
-    start(18, 12)
-    for endpoint in [(6, 12), (18, 12)]:
-        offset = -6 if endpoint[0] == 6 else 6
-        center = f"I{offset} J0" if axis == "X" else f"I0 J{offset}"
-        lines.append(f"G3 {xy(*endpoint)} {center} F{speed}")
-    lines.append("M5")
-
-    for path in (((24, 19), (20, 6), (28, 6), (24, 19)),
-                 ((35, 5), (100, 5), (100, 17), (35, 17), (35, 5))):
-        start(*path[0])
-        lines.extend(f"G1 {xy(*point)} F{speed}" for point in path[1:])
-        lines.append("M5")
+    lines.extend(motion_sample(speed, x, y, axis))
     lines.append("G0 X0 Y0 F3000")
     return ("\n".join(lines) + "\n").encode("ascii"), {
         "mode": "motion", "speed": speed, "x": x, "y": y, "axis": axis,
         "power": 100, "startup_delay": 0, "samples": [],
+    }
+
+
+def motion_sample(speed, x, y, axis="X", *, label=False, point_delay=None):
+    def xy(a, b):
+        u, v = (a, b) if axis == "X" else (19 - b, a)
+        return f"X{numeric(x + u)} Y{numeric(y + v)}"
+
+    lines = []
+
+    def start(a, b):
+        lines.extend((f"G0 {xy(a, b)} F3000", "M3 S255"))
+
+    def trace(path):
+        start(*path[0])
+        lines.extend(f"G1 {xy(*point)} F{speed}" for point in path[1:])
+        lines.append("M5")
+
+    if label:
+        digits = str(speed)
+        left = 35 + (65 - (3 * len(digits) - 1)) / 2
+        for index, digit in enumerate(digits):
+            for stroke in DIGITS[digit]:
+                trace(tuple((left + 3 * index + a, 9.5 + b) for a, b in stroke))
+    if point_delay is not None:
+        start(31, 11)
+        lines.extend((f"G4 P{point_delay}", "M5"))
+
+    start(18, 12)
+    for endpoint, offset in [((6, 12), -6), ((18, 12), 6)]:
+        center = f"I{offset} J0" if axis == "X" else f"I0 J{offset}"
+        lines.append(f"G3 {xy(*endpoint)} {center} F{speed}")
+    lines.append("M5")
+
+    trace(((24, 19), (20, 6), (28, 6), (24, 19)))
+    trace(((35, 5), (100, 5), (100, 17), (35, 17), (35, 5)))
+    return lines
+
+
+def speed_coupon_pattern(params, width, height):
+    minimum = positive(params.get("minimum"), "Vitesse minimale")
+    maximum = positive(params.get("maximum"), "Vitesse maximale")
+    increment = positive(params.get("increment"), "Pas de vitesse")
+    if maximum < minimum:
+        raise ValueError("La vitesse maximale doit être au moins égale à la vitesse minimale.")
+    x = bounded(params.get("x", 5), 0, width - 1, "Départ X (mm)")
+    y = bounded(params.get("y", 5), 0, height - 1, "Départ Y (mm)")
+    gap = bounded(params.get("gap", 5), 0, height, "Écart entre rangées (mm)")
+    first_delay = bounded(params.get("first_delay", 1), 1, 1000, "Premier délai (ms)")
+    delay_step = bounded(params.get("delay_step", 1), 1, 1000, "Incrément du délai (ms)")
+    steps, remainder = divmod(maximum - minimum, increment)
+    count = steps + 1 + bool(remainder)
+    last_delay = first_delay + (count - 1) * delay_step
+    if x + 100 > width or y + (count - 1) * (19 + gap) + 19 > height:
+        raise ValueError("La série dépasse la table. Réduis le nombre de vitesses ou décale le départ.")
+    if last_delay > 1000:
+        raise ValueError("Le délai du dernier point dépasse 1 000 ms.")
+    speeds = list(range(minimum, maximum + 1, increment))
+    if speeds[-1] != maximum:
+        speeds.append(maximum)
+    lines, samples = ["G21", "G90", "M5"], []
+    for index, speed in enumerate(speeds):
+        row_y = y + index * (19 + gap)
+        delay = first_delay + index * delay_step
+        lines.extend(motion_sample(speed, x, row_y, label=True, point_delay=delay))
+        samples.append(dict(x=x + 31, y=row_y + 11, speed=speed, duration=delay))
+    lines.append("G0 X0 Y0 F3000")
+    return ("\n".join(lines) + "\n").encode("ascii"), {
+        "mode": "speed-coupons", "minimum": minimum, "maximum": maximum, "increment": increment,
+        "x": x, "y": y, "gap": gap, "first_delay": first_delay, "delay_step": delay_step,
+        "power": 100, "startup_delay": 0, "samples": samples,
     }

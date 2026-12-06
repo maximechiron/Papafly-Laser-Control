@@ -130,3 +130,26 @@ class MotionCalibrationTests(unittest.TestCase):
                                 if line.startswith(("G1 ", "G3 "))))
         with self.assertRaisesRegex(ValueError, "dépasse"):
             motion_pattern(dict(params, x=105), 200, 150)
+
+
+class SpeedCouponTests(unittest.TestCase):
+    def test_x_rows_are_stacked_and_only_points_receive_increasing_delays(self):
+        from calibration import speed_coupon_pattern
+
+        params = dict(minimum=1200, maximum=1450, increment=100, first_delay=2, delay_step=3)
+        raw, figure = speed_coupon_pattern(params, 200, 150)
+        self.assertEqual([(point["x"], point["y"], point["speed"], point["duration"])
+                          for point in figure["samples"]],
+                         [(36, 16, 1200, 2), (36, 40, 1300, 5), (36, 64, 1400, 8), (36, 88, 1450, 11)])
+        plan = prepare(raw, 200, 150, 600)
+        self.assertEqual(plan.peak, (105, 96))
+        self.assertEqual(plan.final_position, [0, 0])
+        dwells = [i for i, line in enumerate(plan.sd_lines) if line.startswith("G4 ")]
+        self.assertEqual([plan.sd_lines[i] for i in dwells], ["G4 P2", "G4 P5", "G4 P8", "G4 P11"])
+        for i in dwells:
+            self.assertEqual(plan.sd_lines[i-1:i+2:2], ["M3 S255", "M5"])
+        label = b"G0 X67 Y16.5 F3000"
+        self.assertIn(label, raw)
+        self.assertLess(raw.index(label), raw.index(b"G0 X40 Y10 F3000"))
+        with self.assertRaisesRegex(ValueError, "dépasse la table"):
+            speed_coupon_pattern(params, 200, 95)

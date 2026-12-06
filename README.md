@@ -122,6 +122,13 @@ indépendamment de l’écart entre échantillons. À l’échelle de référenc
 figure. **Pause à l’allumage** programme une attente après chaque commande
 d’allumage et avant le déplacement. Sa valeur par défaut est 0 ms.
 
+Dans **Étalonnage des vitesses · mires sur X**, chaque rangée reproduit
+le cercle, la pointe et le rectangle sur X. Les rangées se placent les unes
+au-dessus des autres sur Y. La vitesse est inscrite dans le rectangle avant
+sa découpe. Chaque rangée a un point dont le délai augmente selon
+l’incrément choisi. Les contours et l’inscription s’exécutent à 100 %,
+sans pause programmée.
+
 ## Comparer les accélérations et le passage des angles
 
 Dans **Étalonnage des accélérations et des angles**, prépare une mire avec

@@ -491,7 +491,26 @@ details[open] summary{margin-bottom:8px}
 <div class="page-panels" data-app-page="etalonnage" aria-label="Étalonnage" hidden>
 <section class="panel" id="calibration-panel" aria-label="Étalonnage des vitesses">
     <details open>
-      <summary>Étalonnage des vitesses</summary>
+      <summary>Étalonnage des vitesses · mires sur X</summary>
+      <p class="compact">Un cercle, une pointe et un rectangle par vitesse. Les rangées s’empilent sur Y. La vitesse est inscrite dans le rectangle avant sa découpe.</p>
+      <form id="coupon-calibration-form">
+        <div class="fields">
+          <label>Minimum (mm/min)<input name="minimum" type="number" min="1" value="500" required></label>
+          <label>Maximum (mm/min)<input name="maximum" type="number" min="1" value="1000" required></label>
+          <label>Pas (mm/min)<input name="increment" type="number" min="1" value="100" required></label>
+          <label>Premier point (ms)<input name="first_delay" type="number" min="1" max="1000" value="1" required></label>
+          <label>Délai ajouté par rangée (ms)<input name="delay_step" type="number" min="1" max="1000" value="1" required></label>
+          <label>Écart entre rangées (mm)<input name="gap" type="number" min="0" value="5" required></label>
+          <label>Départ X (mm)<input name="x" type="number" min="0" value="5" required></label>
+          <label>Départ Y (mm)<input name="y" type="number" min="0" value="5" required></label>
+        </div>
+        <p class="compact">Laser à 100 %. Seuls les points ont une pause programmée.</p>
+        <button id="coupon-calibration-prepare" type="submit">Préparer les mires</button>
+        <p id="coupon-calibration-message" class="compact status" role="status"></p>
+      </form>
+    </details>
+    <details>
+      <summary>Étalonnage des vitesses · pointillés</summary>
       <form id="calibration-form">
         <div class="fields">
           <label>Minimum (mm/min)<input name="minimum" type="number" min="1" step="1" value="500" required></label>
@@ -852,12 +871,12 @@ function draw() {
     ctx.setLineDash([]);ctx.strokeRect(x1-4,y1-4,8,8);
   }
   const figure=dryState.calibration;
-  if(cut&&calibration&&figure.mode==='points'){
+  if(cut&&calibration&&['points','speed-coupons'].includes(figure.mode)){
     ctx.fillStyle=colors.cut;ctx.font='12px system-ui';
     for(const {x,y,duration} of figure.samples){
       const [screenX,screenY]=world([x,y]);
       ctx.beginPath();ctx.arc(screenX,screenY,3,0,Math.PI*2);ctx.fill();
-      if(figure.gap*view.scale>27)ctx.fillText(duration+' ms',screenX+6,screenY-6);
+      if((figure.mode==='speed-coupons'?figure.gap+19:figure.gap)*view.scale>27)ctx.fillText(duration+' ms',screenX+6,screenY-6);
     }
   }
   drawHead();
@@ -1078,7 +1097,7 @@ async function showDry(state, forceFit=false) {
       ...figure.samples.map(sample=>new Option(sample.duration+' ms',String(sample.duration))));
   }
   $('job-recipe').textContent=figure
-    ?figure.mode==='motion'?'Rectangle · cercle · pointe · Axe '+figure.axis+' · '+figure.speed+' mm/min · 100 % · Pause 0 ms':pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min · Pause laser '+(figure.startup_delay??0)+' ms'
+    ?figure.mode==='speed-coupons'?figure.samples.length+' rangées · '+figure.minimum+' à '+figure.maximum+' mm/min · Points '+figure.first_delay+' à '+figure.samples.at(-1).duration+' ms':figure.mode==='motion'?'Rectangle · cercle · pointe · Axe '+figure.axis+' · '+figure.speed+' mm/min · 100 % · Pause 0 ms':pointSeries?figure.samples.length+' points · Axe '+figure.axis+' · '+figure.minimum+' à '+figure.maximum+' ms':figure.samples.length+' échantillons · Axe '+figure.axis+' · '+(figure.scale??30)+' % · Tiret '+Number((figure.dash_length*(figure.scale??30)/30).toFixed(2))+' mm · '+figure.minimum+' à '+figure.maximum+' mm/min · Pause laser '+(figure.startup_delay??0)+' ms'
     :state.filename?'Coupe '+speedLabel(state.cut_speed)+' · À vide '+speedLabel(state.travel_speed)+nominal:'';
   updateLaunch();
   if(forceFit)fit();else if(previous.progress!==state.progress)draw();
@@ -1116,12 +1135,12 @@ function updateLaunch(){
   else reason='Fichier sur la carte SD. Home auto confirmé.';
   $('launch-reason').textContent=reason;
   for(const id of ['dry-file','table-x','table-y','material','job-cut-feed','job-travel-feed','job-power-cap','dxf-power'])$(id).disabled=activeDry()||sdBusy();
-  $('motion-calibration-prepare').disabled=$('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
+  $('coupon-calibration-prepare').disabled=$('motion-calibration-prepare').disabled=$('point-calibration-prepare').disabled=$('calibration-prepare').disabled=activeDry()||sdBusy();
   if(projectTicket&&projectRevision===dryState.revision){
     for(const id of ['material','job-cut-feed','job-travel-feed','job-power-cap'])$(id).disabled=true;
   }
   $('job-cut-feed').disabled=$('job-cut-feed').disabled||Boolean(calibrationSource);
-  if(calibrationSource?.mode==='motion')for(const id of ['material','job-travel-feed','job-power-cap'])$(id).disabled=true;
+  if(['motion','speed-coupons'].includes(calibrationSource?.mode))for(const id of ['material','job-travel-feed','job-power-cap'])$(id).disabled=true;
   $('sd-download').hidden=!verified||!dryState.can_download;
   if(verified&&dryState.download_name)$('sd-download').textContent='Télécharger '+dryState.download_name;
 }
@@ -1138,7 +1157,7 @@ async function verifySelected(){
       const file=$('dry-file').files[0], saved=librarySource, figure=calibrationSource;
       if(!file&&!saved&&!figure)break;
       $('dry-error').textContent='';
-      const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':figure?.mode==='motion'?'motion-calibration-message':'calibration-message');
+      const calibrationMessage=$(figure?.mode==='points'?'point-calibration-message':figure?.mode==='motion'?'motion-calibration-message':figure?.mode==='speed-coupons'?'coupon-calibration-message':'calibration-message');
       calibrationMessage.textContent=figure?'Vérification de la figure…':'';
       $('dry-status').textContent='Vérification en cours…';
       const headers={'X-Width':$('table-x').value,'X-Height':$('table-y').value,'X-Speed':'600',
@@ -1183,7 +1202,7 @@ function submitCalibration(event, mode){
   if(activeDry()||sdBusy())return;
   calibrationSource=Object.fromEntries([...new FormData(event.currentTarget)].map(([key,value])=>[key,key==='axis'?value:Number(value)]));
   if(mode)calibrationSource.mode=mode;
-  if(mode==='motion'){
+  if(['motion','speed-coupons'].includes(mode)){
     for(const id of ['job-cut-feed','job-travel-feed','job-power-cap'])$(id).value='';
   }
   librarySource=null;
@@ -1193,6 +1212,7 @@ function submitCalibration(event, mode){
 $('calibration-form').onsubmit=event=>submitCalibration(event);
 $('point-calibration-form').onsubmit=event=>submitCalibration(event,'points');
 $('motion-calibration-form').onsubmit=event=>submitCalibration(event,'motion');
+$('coupon-calibration-form').onsubmit=event=>submitCalibration(event,'speed-coupons');
 for(const id of ['table-x','table-y','job-cut-feed','job-travel-feed','job-power-cap','dxf-power']){
   $(id).addEventListener('change',()=>{if(!$('dry-file').files.length&&!librarySource&&!calibrationSource)fit();verifySelected();});
 }
@@ -2495,7 +2515,7 @@ async function initialize(){
         const {samples,...settings}=state.calibration;
         calibrationSource=settings;
         for(const [key,value] of Object.entries(settings)){
-          const field=$(settings.mode==='points'?'point-calibration-form':settings.mode==='motion'?'motion-calibration-form':'calibration-form').elements.namedItem(key);
+          const field=$(settings.mode==='points'?'point-calibration-form':settings.mode==='motion'?'motion-calibration-form':settings.mode==='speed-coupons'?'coupon-calibration-form':'calibration-form').elements.namedItem(key);
           if(field)field.value=value;
         }
       }
